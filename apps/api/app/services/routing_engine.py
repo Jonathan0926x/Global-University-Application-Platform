@@ -26,14 +26,30 @@ from app.models.routing import ApplicationRoute, ApplicationStatusHistory
 
 CANONICAL_LIFECYCLE_STATES = (
     "not_started",
+    "interested",
+    "researching",
     "preparing",
     "ready_to_apply",
     "redirected_to_external_portal",
     "student_reported_submitted",
     "submission_confirmed",
+    "under_review",
+    "accepted",
+    "rejected",
+    "withdrawn",
 )
 
-STUDENT_PREP_STATES = ("not_started", "preparing", "ready_to_apply")
+STUDENT_PREP_STATES = (
+    "not_started",
+    "interested",
+    "researching",
+    "preparing",
+    "ready_to_apply",
+    "under_review",
+    "accepted",
+    "rejected",
+    "withdrawn",
+)
 
 
 def normalize_legacy_status(status: str) -> str:

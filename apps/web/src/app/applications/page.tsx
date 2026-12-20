@@ -30,9 +30,11 @@ import {
 import {
   ApplicationRouteItem,
   ApplicationWorkspace,
+  CountryItem,
   createApplication,
   deleteApplicationWorkspace,
   fetchApplications,
+  fetchCountries,
   fetchInstitutionRouting,
   fetchInstitutions,
   fetchRoutingDirectory,
@@ -47,63 +49,57 @@ import {
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
 
-const LIFECYCLE_STEPS = [
-  { key: "not_started", label: "Not Started" },
-  { key: "preparing", label: "Preparing" },
-  { key: "ready_to_apply", label: "Ready to Apply" },
-  { key: "redirected_to_external_portal", label: "Redirected to Portal" },
-  { key: "student_reported_submitted", label: "Reported Submitted" },
-  { key: "submission_confirmed", label: "Confirmed" },
-];
+const LIFECYCLE_STEP_KEYS = [
+  "not_started",
+  "interested",
+  "researching",
+  "preparing",
+  "ready_to_apply",
+  "redirected_to_external_portal",
+  "student_reported_submitted",
+  "submission_confirmed",
+  "under_review",
+  "accepted",
+  "rejected",
+  "withdrawn",
+] as const;
 
-const STATUS_BADGE_STYLE: Record<string, { bg: string; text: string; border: string; label: string }> = {
-  not_started: {
-    bg: "bg-zinc-100",
-    text: "text-zinc-700",
-    border: "border-zinc-200",
-    label: "Not Started",
-  },
-  preparing: {
-    bg: "bg-sky-50",
-    text: "text-sky-800",
-    border: "border-sky-200",
-    label: "Preparing Materials",
-  },
-  ready_to_apply: {
-    bg: "bg-indigo-50",
-    text: "text-indigo-800",
-    border: "border-indigo-200",
-    label: "Ready to Apply",
-  },
-  redirected_to_external_portal: {
-    bg: "bg-amber-50",
-    text: "text-amber-800",
-    border: "border-amber-200",
-    label: "Redirected Externally (Not Yet Submitted)",
-  },
-  student_reported_submitted: {
-    bg: "bg-violet-50",
-    text: "text-violet-800",
-    border: "border-violet-200",
-    label: "Student-Reported Submitted (Awaiting Confirmation)",
-  },
-  submission_confirmed: {
-    bg: "bg-emerald-50",
-    text: "text-emerald-800",
-    border: "border-emerald-200",
-    label: "Submission Confirmed",
-  },
+const STATUS_BADGE_STYLE: Record<string, { bg: string; text: string; border: string }> = {
+  not_started: { bg: "bg-zinc-100", text: "text-zinc-700", border: "border-zinc-200" },
+  interested: { bg: "bg-cyan-50", text: "text-cyan-800", border: "border-cyan-200" },
+  researching: { bg: "bg-blue-50", text: "text-blue-800", border: "border-blue-200" },
+  preparing: { bg: "bg-sky-50", text: "text-sky-800", border: "border-sky-200" },
+  ready_to_apply: { bg: "bg-indigo-50", text: "text-indigo-800", border: "border-indigo-200" },
+  redirected_to_external_portal: { bg: "bg-amber-50", text: "text-amber-800", border: "border-amber-200" },
+  student_reported_submitted: { bg: "bg-violet-50", text: "text-violet-800", border: "border-violet-200" },
+  submission_confirmed: { bg: "bg-emerald-50", text: "text-emerald-800", border: "border-emerald-200" },
+  under_review: { bg: "bg-orange-50", text: "text-orange-800", border: "border-orange-200" },
+  accepted: { bg: "bg-green-50", text: "text-green-800", border: "border-green-200" },
+  rejected: { bg: "bg-red-50", text: "text-red-800", border: "border-red-200" },
+  withdrawn: { bg: "bg-stone-100", text: "text-stone-700", border: "border-stone-200" },
 };
 
 function formatDateShort(iso?: string | null): string {
-  if (!iso) return "N/A";
+  if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toISOString().slice(0, 10);
 }
 
 function ApplicationsWorkspaceContent() {
-  const { direction, t } = useI18n();
+  const { direction, t, language } = useI18n();
+  const localizeTerm = (term?: string | null) => {
+    if (!term) return t("common.tbd", "TBD");
+    const slug = term.toLowerCase().replace(/\s+/g, "_");
+    return t(`term.${slug}`, term);
+  };
+  const displayCountryName = (code: string, fallback: string) => {
+    try {
+      return new Intl.DisplayNames([language.tag], { type: "region" }).of(code.toUpperCase()) || fallback;
+    } catch {
+      return fallback;
+    }
+  };
   const searchParams = useSearchParams();
 
   const initialTab = searchParams.get("tab") === "directory" ? "directory" : "tracker";
@@ -127,10 +123,11 @@ function ApplicationsWorkspaceContent() {
 
   // Start New Application workspace controls
   const [catalogInstitutions, setCatalogInstitutions] = useState<Institution[]>([]);
+  const [countries, setCountries] = useState<CountryItem[]>([]);
   const [selectedInstId, setSelectedInstId] = useState(prefillInstitutionId);
   const [newPathway, setNewPathway] = useState<"first_year" | "transfer">(prefillPathway);
-  const [newMajor, setNewMajor] = useState("Computer Science");
-  const [newTerm, setNewTerm] = useState("Fall 2027");
+  const [newMajor, setNewMajor] = useState("");
+  const [newTerm, setNewTerm] = useState("");
   const [instResolution, setInstResolution] = useState<InstitutionRoutingResolution | null>(null);
   const [creatingApp, setCreatingApp] = useState(false);
 
@@ -153,7 +150,7 @@ function ApplicationsWorkspaceContent() {
       const data = await fetchApplications();
       setApplications(data);
     } catch (e) {
-      setBanner({ type: "error", text: e instanceof Error ? e.message : "Failed to load applications" });
+      setBanner({ type: "error", text: e instanceof Error ? e.message : t("app.notice_load_error", "Failed to load applications.") });
     } finally {
       setLoadingApps(false);
     }
@@ -179,6 +176,7 @@ function ApplicationsWorkspaceContent() {
 
   useEffect(() => {
     loadApplications();
+    fetchCountries().then(setCountries).catch(() => {});
     fetchInstitutions()
       .then((list) => {
         setCatalogInstitutions(list);
@@ -230,10 +228,12 @@ function ApplicationsWorkspaceContent() {
       setActiveTab("tracker");
       setBanner({
         type: "info",
-        text: `Application workspace active for ${created.institution?.official_name || "selected university"} (${pathway.replace("_", "-")}).`,
+        text: t("app.notice_workspace_active", "Application workspace active for {name} ({pathway}).")
+          .replace("{name}", created.institution?.official_name || t("dash.institution_fallback", "Institution"))
+          .replace("{pathway}", pathway === "transfer" ? t("common.transfer", "Transfer") : t("common.first_year", "First-Year")),
       });
     } catch (e) {
-      setBanner({ type: "error", text: e instanceof Error ? e.message : "Could not start workspace" });
+      setBanner({ type: "error", text: e instanceof Error ? e.message : t("app.notice_create_error", "Could not start workspace.") });
     } finally {
       setCreatingApp(false);
     }
@@ -254,7 +254,7 @@ function ApplicationsWorkspaceContent() {
     } catch (e) {
       setBanner({
         type: "warning",
-        text: e instanceof Error ? e.message : "External redirect blocked until destination is verified.",
+        text: e instanceof Error ? e.message : t("app.notice_redirect_blocked", "External redirect blocked until destination is verified."),
       });
     } finally {
       setActionBusy((prev) => ({ ...prev, [app.id]: false }));
@@ -270,7 +270,7 @@ function ApplicationsWorkspaceContent() {
     if (!confNum && !file && !note) {
       setBanner({
         type: "warning",
-        text: "Enter your confirmation number, note, or upload your confirmation screenshot/email receipt.",
+        text: t("app.notice_evidence_required", "Enter your confirmation number, a note, or upload a confirmation screenshot/PDF."),
       });
       return;
     }
@@ -301,7 +301,10 @@ function ApplicationsWorkspaceContent() {
       setSubmissionFormOpen((prev) => ({ ...prev, [app.id]: false }));
       setBanner({
         type: "info",
-        text: "Self-reported external submission saved cleanly (`student_reported_submitted`). Final `submission_confirmed` awaits verifier review of your Document Vault proof.",
+        text: t(
+          "app.notice_report_saved",
+          "Self-reported external submission saved. Final confirmation awaits verifier review of your Document Vault proof."
+        ),
       });
     } catch (e) {
       setBanner({ type: "error", text: e instanceof Error ? e.message : "Failed to save submission report" });
@@ -318,7 +321,7 @@ function ApplicationsWorkspaceContent() {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-semibold text-emerald-800">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Honest External Routing &amp; Evidence Vault
+              {t("app.badge_honest", "Honest External Routing & Evidence Vault")}
             </div>
             <h1 className="mt-2.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
               {t("applications.title", "Application Routing & Submission Tracker")}
@@ -337,28 +340,28 @@ function ApplicationsWorkspaceContent() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
             >
               <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-              Match Engine
+              {t("nav.matching", "Match Engine")}
             </Link>
             <Link
               href="/documents"
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
             >
               <FileText className="h-3.5 w-3.5 text-emerald-600" />
-              Document Vault
+              {t("nav.documents", "Document Vault")}
             </Link>
             <Link
               href="/operations"
               className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
             >
               <ShieldCheck className="h-3.5 w-3.5 text-amber-700" />
-              Verifier Operations
+              {t("app.nav_verifier_ops", "Verifier Operations")}
             </Link>
             <Link
               href="/counselor"
               className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
             >
               <Bot className="h-3.5 w-3.5" />
-              AI Counselor
+              {t("nav.counselor", "AI Counselor")}
             </Link>
           </div>
         </div>
@@ -367,21 +370,25 @@ function ApplicationsWorkspaceContent() {
         <div className="mt-6 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs text-indigo-950 flex items-start gap-3">
           <ShieldAlert className="h-4 w-4 text-indigo-700 mt-0.5 shrink-0" />
           <div>
-            <span className="font-semibold">Transparent External Submission Policy:</span> UniGlobe links exclusively to
-            verified official portals and centralized platforms where confirmed, never fabricates URLs, and never claims an
-            application was submitted when you click an external link. External submission moves first to{" "}
+            <span className="font-semibold">
+              {t("app.honesty_title", "Transparent External Submission Policy:")}
+            </span>{" "}
+            {t(
+              "app.honesty_body",
+              "UniGlobe never submits applications automatically on your behalf and never fabricates portal URLs. Clicking an official portal link moves your tracker to"
+            )}{" "}
             <code className="font-mono text-[11px] bg-white px-1 py-0.5 rounded border border-indigo-200">
               redirected_to_external_portal
             </code>
-            , then{" "}
+            , {t("app.honesty_then", "then")}{" "}
             <code className="font-mono text-[11px] bg-white px-1 py-0.5 rounded border border-indigo-200">
               student_reported_submitted
             </code>{" "}
-            when you report it, and{" "}
+            {t("app.honesty_confirm", "when you report it, and")}{" "}
             <code className="font-mono text-[11px] bg-white px-1 py-0.5 rounded border border-indigo-200">
               submission_confirmed
             </code>{" "}
-            only after Document Vault confirmation proof is verified.
+            {t("app.honesty_end", "only after Document Vault confirmation proof is verified.")}
           </div>
         </div>
 
@@ -402,7 +409,7 @@ function ApplicationsWorkspaceContent() {
               onClick={() => setBanner(null)}
               className="text-[11px] font-bold underline shrink-0"
             >
-              Dismiss
+              {t("common.dismiss", "Dismiss")}
             </button>
           </div>
         )}
@@ -434,9 +441,9 @@ function ApplicationsWorkspaceContent() {
             <div className="flex items-center gap-1.5">
               {(
                 [
-                  { id: "all", label: "All Pathways" },
-                  { id: "first_year", label: "First-Year" },
-                  { id: "transfer", label: "Transfer" },
+                  { id: "all", label: t("app.all_pathways", "All Pathways") },
+                  { id: "first_year", label: t("common.first_year", "First-Year") },
+                  { id: "transfer", label: t("common.transfer", "Transfer") },
                 ] as const
               ).map((pill) => (
                 <button
@@ -465,10 +472,10 @@ function ApplicationsWorkspaceContent() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
-                      Target Institution
+                      {t("app.target_institution", "Target Institution")}
                     </label>
                     <select
-                      aria-label="Target Institution"
+                      aria-label={t("app.target_institution", "Target Institution")}
                       value={selectedInstId}
                       onChange={(e) => setSelectedInstId(e.target.value)}
                       className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900"
@@ -483,41 +490,41 @@ function ApplicationsWorkspaceContent() {
 
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
-                      Applicant Pathway
+                      {t("app.applicant_pathway", "Applicant Pathway")}
                     </label>
                     <select
-                      aria-label="Applicant Pathway"
+                      aria-label={t("app.applicant_pathway", "Applicant Pathway")}
                       value={newPathway}
                       onChange={(e) => setNewPathway(e.target.value as "first_year" | "transfer")}
                       className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900"
                     >
-                      <option value="first_year">First-Year Applicant</option>
-                      <option value="transfer">Transfer Applicant</option>
+                      <option value="first_year">{t("common.first_year_applicant", "First-Year Applicant")}</option>
+                      <option value="transfer">{t("common.transfer_applicant", "Transfer Applicant")}</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
-                      Intended Major
+                      {t("app.intended_major", "Intended Major")}
                     </label>
                     <input
                       type="text"
                       value={newMajor}
                       onChange={(e) => setNewMajor(e.target.value)}
-                      placeholder="e.g. Computer Science"
+                      placeholder={t("prof.intended_major_placeholder", "e.g. Computer Science, Medicine, Law...")}
                       className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900"
                     />
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
-                      Intended Term
+                      {t("app.intended_term", "Intended Term")}
                     </label>
                     <input
                       type="text"
                       value={newTerm}
                       onChange={(e) => setNewTerm(e.target.value)}
-                      placeholder="Fall 2027"
+                      placeholder={t("term.fall_2027", "Fall 2027")}
                       className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900"
                     />
                   </div>
@@ -532,7 +539,7 @@ function ApplicationsWorkspaceContent() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50 shrink-0"
                 >
                   <Plus className="h-4 w-4" />
-                  {creatingApp ? "Creating..." : "Start Application Workspace"}
+                  {creatingApp ? t("common.creating", "Creating...") : t("app.start_workspace", "Start Application Workspace")}
                 </button>
               </div>
 
@@ -541,7 +548,7 @@ function ApplicationsWorkspaceContent() {
                   {instResolution.has_verified_destination ? (
                     <span className="inline-flex items-center gap-1.5 text-emerald-800 font-medium">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                      Verified portal available:{" "}
+                      {t("app.verified_portal_available", "Verified portal available:")}{" "}
                       <strong>{instResolution.verified_routes[0]?.platform_name}</strong> (
                       <span dir="ltr" className="font-mono text-[11px]">
                         {instResolution.verified_routes[0]?.official_url}
@@ -561,20 +568,22 @@ function ApplicationsWorkspaceContent() {
             {/* Active Applications List */}
             {loadingApps ? (
               <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center text-sm text-zinc-500">
-                Loading your application workspaces...
+                {t("dash.loading", "Loading your application workspaces...")}
               </div>
             ) : filteredApplications.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center">
                 <Compass className="h-8 w-8 text-zinc-400 mx-auto" />
-                <p className="mt-2 text-sm font-semibold text-zinc-900">No application workspaces in this view yet</p>
+                <p className="mt-2 text-sm font-semibold text-zinc-900">
+                  {t("app.empty_tracker_title", "No application workspaces in this view yet")}
+                </p>
                 <p className="mt-1 text-xs text-zinc-500">
-                  Select a target institution above or browse verified portals in the Official Routing Directory.
+                  {t("app.empty_tracker_desc", "Select a target institution above or browse verified portals in the Official Routing Directory.")}
                 </p>
               </div>
             ) : (
               filteredApplications.map((app) => {
                 const badge = STATUS_BADGE_STYLE[app.status] || STATUS_BADGE_STYLE.not_started;
-                const currentStepIndex = LIFECYCLE_STEPS.findIndex((s) => s.key === app.status);
+                const currentStepIndex = LIFECYCLE_STEP_KEYS.findIndex((k) => k === app.status);
                 const verifiedRoutes = app.verified_routes || [];
                 const needsVerifRoutes = app.needs_verification_routes || [];
                 const deadlines = app.deadlines || [];
@@ -603,26 +612,29 @@ function ApplicationsWorkspaceContent() {
                             ) : (
                               <GraduationCap className="h-3 w-3" />
                             )}
-                            {app.applicant_type === "transfer" ? "Transfer" : "First-Year"}
+                            {app.applicant_type === "transfer" ? t("common.transfer", "Transfer") : t("common.first_year", "First-Year")}
                           </span>
 
                           <span
                             className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.bg} ${badge.text} ${badge.border}`}
                           >
-                            {badge.label}
+                            {t(`app.status.${app.status}`, app.status)}
                           </span>
 
                           <span className="text-[11px] font-semibold text-zinc-500">
-                            Readiness: <strong className="text-zinc-900">{app.readiness_pct}%</strong>
+                            {t("app.readiness_label", "Readiness")}: <strong className="text-zinc-900">{app.readiness_pct}%</strong>
                           </span>
                         </div>
 
                         <h2 className="mt-2 text-lg font-extrabold text-zinc-900">
-                          {app.institution?.official_name || "Institution"}
+                          {app.institution?.official_name || t("dash.institution_fallback", "Institution")}
                         </h2>
                         <p className="text-xs text-zinc-600 mt-0.5">
-                          Major: <strong className="text-zinc-800">{app.intended_major || "Undeclared"}</strong> • Term:{" "}
-                          <strong className="text-zinc-800">{app.intended_term || "Fall 2027"}</strong> • Country:{" "}
+                          {t("dash.intended_major", "Intended Major")}:{" "}
+                          <strong className="text-zinc-800">{app.intended_major || t("common.undeclared", "Undeclared")}</strong> •{" "}
+                          {t("dash.target_term", "Target Term")}:{" "}
+                          <strong className="text-zinc-800">{localizeTerm(app.intended_term)}</strong> •{" "}
+                          {t("app.country_label", "Country")}:{" "}
                           <span dir="ltr">{app.institution?.country_code || "—"}</span>
                         </p>
                       </div>
@@ -636,23 +648,23 @@ function ApplicationsWorkspaceContent() {
                           }}
                           className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50"
                         >
-                          Sync Checklist
+                          {t("app.sync_checklist", "Sync Checklist")}
                         </button>
                         <Link
                           href={`/universities/${app.institution_id}`}
                           className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50"
                         >
-                          University Requirements
+                          {t("app.university_requirements", "University Requirements")}
                         </Link>
                         <Link
                           href={`/counselor?institution_id=${app.institution_id}&pathway=${app.applicant_type}`}
                           className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50"
                         >
-                          Ask Counselor
+                          {t("app.ask_counselor", "Ask Counselor")}
                         </Link>
                         <button
                           type="button"
-                          aria-label={`Remove workspace ${app.institution?.official_name || ""}`}
+                          aria-label={`${t("app.remove_workspace", "Remove workspace")} ${app.institution?.official_name || ""}`}
                           onClick={async () => {
                             await deleteApplicationWorkspace(app.id);
                             setApplications((prev) => prev.filter((item) => item.id !== app.id));
@@ -664,18 +676,18 @@ function ApplicationsWorkspaceContent() {
                       </div>
                     </div>
 
-                    {/* 6-State Honest Lifecycle Stepper */}
+                    {/* 12-State Honest Lifecycle Stepper */}
                     <div>
                       <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-2">
-                        Honest Application Lifecycle
+                        {t("app.lifecycle_heading", "Application Lifecycle")}
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                        {LIFECYCLE_STEPS.map((step, idx) => {
-                          const isCurrent = step.key === app.status;
+                        {LIFECYCLE_STEP_KEYS.map((stepKey, idx) => {
+                          const isCurrent = stepKey === app.status;
                           const isDone = currentStepIndex >= idx && currentStepIndex !== -1;
                           return (
                             <div
-                              key={step.key}
+                              key={stepKey}
                               className={`rounded-lg border px-2.5 py-2 text-[11px] font-semibold flex items-center gap-1.5 ${
                                 isCurrent
                                   ? "border-zinc-900 bg-zinc-900 text-white"
@@ -687,7 +699,7 @@ function ApplicationsWorkspaceContent() {
                               <span className="h-4 w-4 rounded-full bg-black/10 flex items-center justify-center text-[10px] shrink-0">
                                 {idx + 1}
                               </span>
-                              <span className="truncate">{step.label}</span>
+                              <span className="truncate">{t(`app.status.${stepKey}`, stepKey)}</span>
                             </div>
                           );
                         })}
@@ -699,7 +711,7 @@ function ApplicationsWorkspaceContent() {
                       <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5">
                         <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-2 flex items-center gap-1.5">
                           <Calendar className="h-3.5 w-3.5" />
-                          Verified Deadlines &amp; Countdowns
+                          {t("app.deadlines_heading", "Verified Deadlines & Countdowns")}
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                           {deadlines.map((dl) => (
@@ -709,10 +721,10 @@ function ApplicationsWorkspaceContent() {
                             >
                               <div>
                                 <div className="font-semibold text-zinc-900">
-                                  {dl.intake_term} — {dl.deadline_type.replace(/_/g, " ")}
+                                  {localizeTerm(dl.intake_term)} — {t(`dl.type.${dl.deadline_type}`, dl.deadline_type.replace(/_/g, " "))}
                                 </div>
                                 <div className="text-[11px] text-zinc-500">
-                                  <span dir="ltr">{dl.deadline_date || "TBD"}</span> • Source: {dl.source_name}
+                                  <span dir="ltr">{dl.deadline_date || t("common.tbd", "TBD")}</span> • {t("app.source_label", "Source")}: {dl.source_name}
                                 </div>
                               </div>
                               <span
@@ -726,10 +738,10 @@ function ApplicationsWorkspaceContent() {
                                 }`}
                               >
                                 {dl.days_remaining === null || dl.days_remaining === undefined
-                                  ? "Rolling / TBD"
+                                  ? t("app.rolling_tbd", "Rolling / TBD")
                                   : dl.is_passed
-                                    ? `Passed (${Math.abs(dl.days_remaining)}d ago)`
-                                    : `${dl.days_remaining}d left`}
+                                    ? t("app.passed_ago", "Passed ({days}d ago)").replace("{days}", String(Math.abs(dl.days_remaining)))
+                                    : t("dash.deadline_days_left", "{days}d left").replace("{days}", String(dl.days_remaining))}
                               </span>
                             </div>
                           ))}
@@ -742,13 +754,13 @@ function ApplicationsWorkspaceContent() {
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div>
                           <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                            Official External Application Destination
+                            {t("app.portal_heading", "Official External Application Destination")}
                           </div>
                           {verifiedRoutes.length > 0 ? (
                             <div className="mt-1 space-y-1">
                               {verifiedRoutes.length > 1 && (
                                 <select
-                                  aria-label="Select Verified Application Portal"
+                                  aria-label={t("app.select_portal", "Select Verified Application Portal")}
                                   value={selectedRouteByApp[app.id] || verifiedRoutes[0].id}
                                   onChange={(e) =>
                                     setSelectedRouteByApp((prev) => ({ ...prev, [app.id]: e.target.value }))
@@ -787,7 +799,8 @@ function ApplicationsWorkspaceContent() {
                               <div className="flex items-start gap-2">
                                 <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
                                 <span>
-                                  <strong>Needs Verification:</strong> Registry lists{" "}
+                                  <strong>{t("app.needs_verification_label", "Needs Verification:")}</strong>{" "}
+                                  {t("app.registry_lists", "Registry lists")}{" "}
                                   <span dir="ltr" className="font-mono text-[11px] underline">
                                     {needsVerifRoutes[0].official_url}
                                   </span>
@@ -802,7 +815,7 @@ function ApplicationsWorkspaceContent() {
                                     setAckUnverified((prev) => ({ ...prev, [app.id]: e.target.checked }))
                                   }
                                 />
-                                I understand this registry URL is unverified and want to record navigation anyway.
+                                {t("app.ack_unverified", "I understand this registry URL is unverified and want to record navigation anyway.")}
                               </label>
                             </div>
                           ) : (
@@ -810,7 +823,7 @@ function ApplicationsWorkspaceContent() {
                               <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
                               <span>
                                 {app.routing_notice ||
-                                  "No verified application URL exists yet. Check this university's admissions office directly."}
+                                  t("app.no_verified_url", "No verified application URL exists yet. Check this university's admissions office directly.")}
                               </span>
                             </div>
                           )}
@@ -833,7 +846,7 @@ function ApplicationsWorkspaceContent() {
                               }}
                               className="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
                             >
-                              Mark Ready to Apply
+                              {t("app.mark_ready", "Mark Ready to Apply")}
                             </button>
                           ) : null}
 
@@ -866,9 +879,12 @@ function ApplicationsWorkspaceContent() {
 
                       {app.redirected_at && (
                         <div className="text-[11px] text-zinc-600 border-t border-zinc-200/70 pt-2">
-                          Last external redirect recorded: <strong dir="ltr">{formatDateShort(app.redirected_at)}</strong> via{" "}
-                          <strong>{app.external_platform_name || "External Portal"}</strong>. Clicking redirect does NOT mark
-                          your application submitted.
+                          {t(
+                            "app.last_redirect_note",
+                            "Last external redirect recorded on {date} via {platform}. Clicking redirect does NOT mark your application submitted."
+                          )
+                            .replace("{date}", formatDateShort(app.redirected_at))
+                            .replace("{platform}", app.external_platform_name || "External Portal")}
                         </div>
                       )}
                     </div>
@@ -878,17 +894,17 @@ function ApplicationsWorkspaceContent() {
                       <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-4 space-y-3">
                         <div className="flex items-center justify-between">
                           <h3 className="text-xs font-extrabold uppercase tracking-wider text-violet-950">
-                            Report External Submission &amp; Upload Private Confirmation Evidence
+                            {t("app.report_drawer_title", "Report External Submission & Upload Private Confirmation Evidence")}
                           </h3>
                           <span className="text-[11px] font-semibold text-violet-800">
-                            Moves to Student-Reported Submitted (Proof stored in Document Vault)
+                            {t("app.report_drawer_sub", "Moves to Student-Reported Submitted (Proof stored in Document Vault)")}
                           </span>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                           <div>
                             <label className="block text-[11px] font-bold text-zinc-700 mb-1">
-                              External Confirmation Number (optional)
+                              {t("app.conf_number", "External Confirmation Number (optional)")}
                             </label>
                             <input
                               type="text"
@@ -904,7 +920,7 @@ function ApplicationsWorkspaceContent() {
 
                           <div>
                             <label className="block text-[11px] font-bold text-zinc-700 mb-1">
-                              Platform / Portal Used
+                              {t("app.platform_used", "Platform / Portal Used")}
                             </label>
                             <input
                               type="text"
@@ -912,27 +928,27 @@ function ApplicationsWorkspaceContent() {
                               onChange={(e) =>
                                 setSubmittedViaByApp((prev) => ({ ...prev, [app.id]: e.target.value }))
                               }
-                              placeholder="e.g. Common App / UCAS / MyMIT"
+                              placeholder={t("app.dir_search_placeholder", "Campus France, OUAC, Common App, UCAS...")}
                               className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900"
                             />
                           </div>
 
                           <div>
                             <label className="block text-[11px] font-bold text-zinc-700 mb-1">
-                              Confirmation Proof Type
+                              {t("app.proof_type", "Confirmation Proof Type")}
                             </label>
                             <select
-                              aria-label="Confirmation Proof Type"
+                              aria-label={t("app.proof_type", "Confirmation Proof Type")}
                               value={evidenceTypeByApp[app.id] || "portal_screenshot"}
                               onChange={(e) =>
                                 setEvidenceTypeByApp((prev) => ({ ...prev, [app.id]: e.target.value }))
                               }
                               className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900"
                             >
-                              <option value="portal_screenshot">Portal Confirmation Screenshot</option>
-                              <option value="confirmation_email">Confirmation Email / Receipt</option>
-                              <option value="pdf_receipt">Downloaded Application PDF Receipt</option>
-                              <option value="payment_receipt">Application Fee Receipt</option>
+                              <option value="portal_screenshot">{t("app.proof_screenshot", "Portal Confirmation Screenshot")}</option>
+                              <option value="confirmation_email">{t("app.proof_email", "Confirmation Email / Receipt")}</option>
+                              <option value="pdf_receipt">{t("app.proof_pdf", "Downloaded Application PDF Receipt")}</option>
+                              <option value="payment_receipt">{t("app.proof_payment", "Application Fee Receipt")}</option>
                             </select>
                           </div>
                         </div>
@@ -940,12 +956,12 @@ function ApplicationsWorkspaceContent() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-[11px] font-bold text-zinc-700 mb-1">
-                              Upload Confirmation File to Private Vault (PNG, PDF, TXT)
+                              {t("app.upload_proof_label", "Upload Confirmation File to Private Vault (PNG, PDF, TXT)")}
                             </label>
                             <label className="flex items-center gap-2 rounded-lg border border-dashed border-violet-300 bg-white px-3 py-2 text-xs text-zinc-700 cursor-pointer hover:bg-violet-50/40">
                               <UploadCloud className="h-4 w-4 text-violet-700 shrink-0" />
                               <span className="truncate">
-                                {evidenceFileByApp[app.id]?.name || "Choose private confirmation screenshot or PDF..."}
+                                {evidenceFileByApp[app.id]?.name || t("app.choose_proof_file", "Choose private confirmation screenshot or PDF...")}
                               </span>
                               <input
                                 type="file"
@@ -961,14 +977,16 @@ function ApplicationsWorkspaceContent() {
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-bold text-zinc-700 mb-1">Notes</label>
+                            <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                              {t("app.notes_label", "Notes")}
+                            </label>
                             <input
                               type="text"
                               value={subNoteByApp[app.id] || ""}
                               onChange={(e) =>
                                 setSubNoteByApp((prev) => ({ ...prev, [app.id]: e.target.value }))
                               }
-                              placeholder="Optional note on submission date or fee waiver"
+                              placeholder={t("app.notes_placeholder", "Optional note on submission date or fee waiver")}
                               className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900"
                             />
                           </div>
@@ -980,7 +998,7 @@ function ApplicationsWorkspaceContent() {
                             onClick={() => setSubmissionFormOpen((prev) => ({ ...prev, [app.id]: false }))}
                             className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700"
                           >
-                            Cancel
+                            {t("common.cancel", "Cancel")}
                           </button>
                           <button
                             type="button"
@@ -988,7 +1006,7 @@ function ApplicationsWorkspaceContent() {
                             onClick={() => handleReportSubmissionAndEvidence(app)}
                             className="rounded-lg bg-violet-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-violet-800 disabled:opacity-50"
                           >
-                            {actionBusy[app.id] ? "Saving..." : "Submit Self-Report & Proof"}
+                            {actionBusy[app.id] ? t("common.saving", "Saving...") : t("app.submit_self_report", "Submit Self-Report & Proof")}
                           </button>
                         </div>
                       </div>
@@ -998,7 +1016,7 @@ function ApplicationsWorkspaceContent() {
                     {evidence.length > 0 && (
                       <div className="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2">
                         <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                          Document Vault Confirmation Evidence ({evidence.length})
+                          {t("app.evidence_heading", "Document Vault Confirmation Evidence")} ({evidence.length})
                         </div>
                         {evidence.map((ev) => (
                           <div
@@ -1024,12 +1042,12 @@ function ApplicationsWorkspaceContent() {
                                 </div>
                                 {ev.rejection_reason_label && (
                                   <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-[11px] font-bold text-red-800">
-                                    Rejection Reason: {ev.rejection_reason_label}
+                                    {t("app.rejection_reason", "Rejection Reason:")} {ev.rejection_reason_label}
                                   </div>
                                 )}
                                 {ev.reviewer_notes && (
                                   <p className="text-[11px] text-zinc-700 mt-1">
-                                    <strong>Reviewer Feedback:</strong> {ev.reviewer_notes}
+                                    <strong>{t("app.reviewer_feedback", "Reviewer Feedback:")}</strong> {ev.reviewer_notes}
                                   </p>
                                 )}
                               </div>
@@ -1043,7 +1061,7 @@ function ApplicationsWorkspaceContent() {
                                     }
                                     className="rounded-lg bg-violet-700 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-violet-800"
                                   >
-                                    Re-upload Proof
+                                    {t("app.reupload_proof", "Re-upload Proof")}
                                   </button>
                                 )}
                                 <span
@@ -1084,7 +1102,7 @@ function ApplicationsWorkspaceContent() {
                     {/* Interactive Checklist Preview */}
                     <div>
                       <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-2">
-                        Preparation Requirements Checklist ({app.requirements_status.length})
+                        {t("app.checklist_heading", "Preparation Requirements Checklist")} ({app.requirements_status.length})
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                         {app.requirements_status.map((req) => (
@@ -1095,11 +1113,11 @@ function ApplicationsWorkspaceContent() {
                             <div className="min-w-0">
                               <div className="font-semibold text-zinc-900 truncate">{req.title}</div>
                               <div className="text-[11px] text-zinc-500">
-                                {req.importance} • {req.category}
+                                {t(`req.imp.${req.importance}`, req.importance)} • {t(`req.cat.${req.category}`, req.category)}
                               </div>
                             </div>
                             <select
-                              aria-label={`Status for ${req.title}`}
+                              aria-label={t("app.status_aria", "Status for {title}").replace("{title}", req.title)}
                               value={
                                 req.status === "completed" || req.status === "in_progress" ? req.status : "pending"
                               }
@@ -1117,9 +1135,9 @@ function ApplicationsWorkspaceContent() {
                               }}
                               className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-800 shrink-0"
                             >
-                              <option value="pending">Pending</option>
-                              <option value="in_progress">In Progress</option>
-                              <option value="completed">Completed</option>
+                              <option value="pending">{t("app.req_pending", "Pending")}</option>
+                              <option value="in_progress">{t("app.req_in_progress", "In Progress")}</option>
+                              <option value="completed">{t("app.req_completed", "Completed")}</option>
                             </select>
                           </div>
                         ))}
@@ -1136,8 +1154,10 @@ function ApplicationsWorkspaceContent() {
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900"
                       >
                         <History className="h-3.5 w-3.5" />
-                        {expandedHistory[app.id] ? "Hide Status Audit History" : "View Status Audit History"} (
-                        {history.length})
+                        {expandedHistory[app.id]
+                          ? t("app.hide_history", "Hide Status Audit History")
+                          : t("app.view_history", "View Status Audit History")}{" "}
+                        ({history.length})
                       </button>
 
                       {expandedHistory[app.id] && (
@@ -1175,7 +1195,7 @@ function ApplicationsWorkspaceContent() {
             <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
               <div className="lg:col-span-2">
                 <label className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
-                  Search Institution or Centralized Platform
+                  {t("app.dir_search_label", "Search Institution or Centralized Platform")}
                 </label>
                 <div className="relative">
                   <Search className="h-4 w-4 text-zinc-400 absolute start-3 top-2.5" />
@@ -1183,7 +1203,7 @@ function ApplicationsWorkspaceContent() {
                     type="text"
                     value={dirSearch}
                     onChange={(e) => setDirSearch(e.target.value)}
-                    placeholder="Common App, UCAS, MIT, Berkeley, Oxford..."
+                    placeholder={t("app.dir_search_placeholder", "Campus France, OUAC, Common App, UCAS...")}
                     className="w-full rounded-lg border border-zinc-300 bg-white ps-9 pe-3 py-2 text-xs text-zinc-900"
                   />
                 </div>
@@ -1191,37 +1211,36 @@ function ApplicationsWorkspaceContent() {
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
-                  Country
+                  {t("app.dir_country_label", "Country")}
                 </label>
                 <select
-                  aria-label="Filter Routing by Country"
+                  aria-label={t("app.dir_country_label", "Country")}
                   value={dirCountry}
                   onChange={(e) => setDirCountry(e.target.value)}
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900"
                 >
-                  <option value="">All Countries</option>
-                  <option value="US">United States (US)</option>
-                  <option value="GB">United Kingdom (GB)</option>
-                  <option value="CA">Canada (CA)</option>
-                  <option value="FR">France (FR)</option>
-                  <option value="DE">Germany (DE)</option>
-                  <option value="AU">Australia (AU)</option>
+                  <option value="">{t("univ.filter_country", "All Countries")}</option>
+                  {countries.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {displayCountryName(c.code, c.name)} ({c.code})
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
-                  Pathway
+                  {t("app.dir_pathway_label", "Pathway")}
                 </label>
                 <select
-                  aria-label="Filter Routing by Pathway"
+                  aria-label={t("app.dir_pathway_label", "Pathway")}
                   value={dirPathway}
                   onChange={(e) => setDirPathway(e.target.value as "all" | "first_year" | "transfer")}
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900"
                 >
-                  <option value="all">All Pathways</option>
-                  <option value="first_year">First-Year</option>
-                  <option value="transfer">Transfer</option>
+                  <option value="all">{t("app.all_pathways", "All Pathways")}</option>
+                  <option value="first_year">{t("common.first_year", "First-Year")}</option>
+                  <option value="transfer">{t("common.transfer", "Transfer")}</option>
                 </select>
               </div>
 
@@ -1231,18 +1250,17 @@ function ApplicationsWorkspaceContent() {
                   checked={dirVerifiedOnly}
                   onChange={(e) => setDirVerifiedOnly(e.target.checked)}
                 />
-                Verified URLs Only
+                {t("app.dir_verified_only", "Verified URLs Only")}
               </label>
             </div>
 
             {loadingRoutes ? (
               <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
-                Loading official destinations...
+                {t("app.dir_loading", "Loading official destinations...")}
               </div>
             ) : routes.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center text-sm text-zinc-600">
-                No official portals matched your filters. Unverified placeholder links are excluded when &ldquo;Verified URLs
-                Only&rdquo; is active.
+                {t("app.dir_empty", 'No official portals matched your filters. Unverified placeholder links are excluded when "Verified URLs Only" is active.')}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1276,8 +1294,9 @@ function ApplicationsWorkspaceContent() {
                       <h3 className="mt-2.5 text-base font-extrabold text-zinc-900">{rt.platform_name}</h3>
                       <p className="text-xs font-medium text-zinc-600 mt-0.5 flex items-center gap-1.5">
                         <Building2 className="h-3.5 w-3.5 text-zinc-400" />
-                        {rt.institution_name || "Centralized Regional Platform"} • Pathway:{" "}
-                        <span className="capitalize">{rt.applicant_type.replace(/_/g, " ")}</span>
+                        {rt.institution_name || t("app.dir_centralized", "Centralized Regional Platform")} •{" "}
+                        {t("app.dir_pathway_label", "Pathway")}:{" "}
+                        <span>{rt.applicant_type === "transfer" ? t("common.transfer", "Transfer") : t("common.first_year", "First-Year")}</span>
                       </p>
 
                       <div
@@ -1289,14 +1308,15 @@ function ApplicationsWorkspaceContent() {
 
                       {rt.international_instructions && (
                         <p className="mt-2.5 text-xs text-zinc-700 leading-relaxed bg-sky-50/60 border border-sky-100 rounded-lg p-2.5">
-                          <strong className="text-sky-900">International Guidance:</strong> {rt.international_instructions}
+                          <strong className="text-sky-900">{t("app.dir_intl_guidance", "International Guidance:")}</strong> {rt.international_instructions}
                         </p>
                       )}
                     </div>
 
                     <div className="pt-3 border-t border-zinc-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
                       <span>
-                        Source: <strong className="text-zinc-700">{rt.source_name}</strong> • Verified:{" "}
+                        {t("app.source_label", "Source")}: <strong className="text-zinc-700">{rt.source_name}</strong> •{" "}
+                        {t("app.dir_verified_date", "Verified")}:{" "}
                         <span dir="ltr">{formatDateShort(rt.verified_at || rt.last_checked_at)}</span>
                       </span>
 
@@ -1314,7 +1334,7 @@ function ApplicationsWorkspaceContent() {
                             className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-zinc-800"
                           >
                             <Send className="h-3 w-3" />
-                            Start Workspace
+                            {t("app.dir_start_workspace", "Start Workspace")}
                           </button>
                         )}
                         <a
@@ -1323,7 +1343,7 @@ function ApplicationsWorkspaceContent() {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100"
                         >
-                          Official Site <ExternalLink className="h-3 w-3" />
+                          {t("app.dir_official_site", "Official Site")} <ExternalLink className="h-3 w-3" />
                         </a>
                       </div>
                     </div>
@@ -1343,7 +1363,8 @@ export default function ApplicationsPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-[#fafafc] flex items-center justify-center text-sm text-zinc-600">
-          Loading Application Routing &amp; Tracker...
+          {""}
+          Loading…
         </div>
       }
     >

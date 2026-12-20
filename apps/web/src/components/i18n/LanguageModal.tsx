@@ -53,20 +53,20 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
     switch (tier) {
       case "fully_supported":
         return (
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-            Fully Supported
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            {t("lang.tier_full", "Fully Supported")}
           </span>
         );
       case "beta_preview":
         return (
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-            Beta Preview
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+            {t("lang.tier_beta", "Beta Preview")}
           </span>
         );
       case "discovery":
         return (
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-            Catalog Registered
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+            {t("lang.tier_discovery", "Catalog Registered")}
           </span>
         );
     }
@@ -74,51 +74,51 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden text-slate-900">
         {/* Header */}
-        <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="p-5 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800 flex items-center justify-center text-brand-600 dark:text-brand-400">
+            <div className="w-10 h-10 rounded-xl bg-brand-50 border border-brand-200 flex items-center justify-center text-brand-600">
               <Globe2 className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                Global Language & Regional Settings
+              <h2 className="text-lg font-bold text-slate-900">
+                {t("lang.modal_title", "Global Language & Regional Settings")}
               </h2>
               <p className="text-xs text-slate-500">
-                Choose your preferred language and regional formatting conventions.
+                {t("lang.modal_subtitle", "Choose your preferred language and regional formatting conventions.")}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tab switch */}
-        <div className="flex border-b border-slate-200 dark:border-slate-800 px-6 gap-6 text-xs font-semibold">
+        <div className="flex border-b border-slate-200 px-6 gap-6 text-xs font-semibold">
           <button
             onClick={() => setActiveTab("languages")}
             className={`py-3 border-b-2 flex items-center gap-2 transition-colors ${
               activeTab === "languages"
-                ? "border-brand-600 text-brand-600 dark:text-brand-400"
-                : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                ? "border-brand-600 text-brand-600"
+                : "border-transparent text-slate-500 hover:text-slate-900"
             }`}
           >
-            <Languages className="w-4 h-4" /> Global Language Library ({filteredLanguages.length})
+            <Languages className="w-4 h-4" /> {t("lang.tab_languages", "Global Language Library")} ({filteredLanguages.length})
           </button>
           <button
             onClick={() => setActiveTab("regional")}
             className={`py-3 border-b-2 flex items-center gap-2 transition-colors ${
               activeTab === "regional"
-                ? "border-brand-600 text-brand-600 dark:text-brand-400"
-                : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                ? "border-brand-600 text-brand-600"
+                : "border-transparent text-slate-500 hover:text-slate-900"
             }`}
           >
-            <SlidersHorizontal className="w-4 h-4" /> Regional Formats & Calendars
+            <SlidersHorizontal className="w-4 h-4" /> {t("lang.tab_regional", "Regional Formats & Calendars")}
           </button>
         </div>
 
@@ -130,10 +130,10 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Search languages by English name, native script, or BCP 47 code..."
+                placeholder={t("lang.search_placeholder", "Search languages by English name, native script, or BCP 47 code...")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
 
@@ -150,22 +150,22 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
                     }}
                     className={`pt-2 pb-2 px-3 rounded-xl flex items-center justify-between cursor-pointer transition-all ${
                       isSelected
-                        ? "bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800"
-                        : "hover:bg-slate-50 dark:hover:bg-slate-850/60"
+                        ? "bg-brand-50/70 border border-brand-200"
+                        : "hover:bg-slate-50"
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <span className="text-xl shrink-0">{lang.flagEmoji}</span>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                          <span className="text-sm font-semibold text-slate-900">
                             {lang.nativeName}
                           </span>
                           <span className="text-xs text-slate-500">
                             ({lang.englishName})
                           </span>
                           {lang.direction === "rtl" && (
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
                               RTL
                             </span>
                           )}
@@ -173,7 +173,7 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
                         <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-2">
                           <span>BCP 47: {lang.tag}</span>
                           <span>&bull;</span>
-                          <span>Script: {lang.script}</span>
+                          <span>{t("lang.script_label", "Script")}: {lang.script}</span>
                         </div>
                       </div>
                     </div>
@@ -192,13 +192,19 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
             </div>
 
             {/* Preferences note */}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-850 text-xs text-slate-500 flex items-center justify-between">
-              <span>{manualOverrideSet ? "Manual preference locked" : "Browser auto-detect active"}</span>
+            <div className="pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
+              <span>
+                {manualOverrideSet
+                  ? t("lang.manual_locked", "Manual preference locked")
+                  : t("lang.auto_active", "Browser auto-detect active")}
+              </span>
               <button
                 onClick={() => setAutoDetectEnabled(!autoDetectEnabled)}
-                className="text-brand-600 dark:text-brand-400 font-semibold hover:underline"
+                className="text-brand-600 font-semibold hover:underline"
               >
-                {autoDetectEnabled ? "Disable Auto-Detect" : "Enable Auto-Detect"}
+                {autoDetectEnabled
+                  ? t("lang.disable_auto", "Disable Auto-Detect")
+                  : t("lang.enable_auto", "Enable Auto-Detect")}
               </button>
             </div>
           </div>
@@ -209,14 +215,14 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
           <div className="p-6 space-y-6 overflow-y-auto">
             {/* Locale Setting */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-brand-600" />
-                Regional Formatting Locale
+                {t("lang.regional_locale", "Regional Formatting Locale")}
               </label>
               <select
                 value={locale}
                 onChange={(e) => setLocale(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-sm"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm"
               >
                 <option value="en-US">United States (en-US) — 1,234.56 &bull; MM/DD/YYYY</option>
                 <option value="fr-FR">France (fr-FR) — 1 234,56 &bull; DD/MM/YYYY</option>
@@ -226,20 +232,20 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
                 <option value="hi-IN">India (hi-IN) — 1,23,456.00 &bull; DD/MM/YYYY</option>
               </select>
               <p className="text-[11px] text-slate-500 mt-1">
-                Controls decimal and thousand separators and regional date patterns.
+                {t("lang.regional_locale_desc", "Controls decimal and thousand separators and regional date patterns.")}
               </p>
             </div>
 
             {/* Independent Currency Setting */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
                 <Coins className="w-3.5 h-3.5 text-brand-600" />
-                Display Reference Currency
+                {t("lang.display_currency", "Display Reference Currency")}
               </label>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-sm"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm"
               >
                 <option value="USD">USD ($) — US Dollar</option>
                 <option value="EUR">EUR (€) — Euro</option>
@@ -249,21 +255,21 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
                 <option value="INR">INR (₹) — Indian Rupee</option>
                 <option value="SAR">SAR (﷼) — Saudi Riyal</option>
               </select>
-              <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
-                Important: Language and display currency are strictly isolated. Changing currency never silently recalculates official university tuition costs.
+              <p className="text-[11px] text-amber-700 mt-1">
+                {t("lang.currency_isolation_note", "Important: Language and display currency are strictly isolated. Changing currency never silently recalculates official university tuition costs.")}
               </p>
             </div>
 
             {/* Regional Calendar */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
                 <CalendarIcon className="w-3.5 h-3.5 text-brand-600" />
-                Regional Calendar System
+                {t("lang.calendar_system", "Regional Calendar System")}
               </label>
               <select
                 value={calendar}
                 onChange={(e) => setCalendar(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-sm"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm"
               >
                 <option value="gregory">Gregorian Calendar (Standard Global)</option>
                 <option value="islamic-umalqura">Islamic Hijri Calendar (Umm al-Qura)</option>
@@ -277,7 +283,7 @@ export function LanguageModal({ isOpen, onClose }: LanguageModalProps) {
                 onClick={onClose}
                 className="px-5 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700"
               >
-                Apply & Close
+                {t("lang.apply_close", "Apply & Close")}
               </button>
             </div>
           </div>

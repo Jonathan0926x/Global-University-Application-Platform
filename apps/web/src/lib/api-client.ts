@@ -24,6 +24,7 @@ export interface StudentProfile {
     institution_name_manual?: string;
     enrollment_type: string;
     cumulative_gpa?: number;
+    gpa_scale?: number;
     total_credits_earned?: number;
     courses?: Array<{
       id: string;
@@ -323,6 +324,7 @@ export async function addEnrollment(enrollmentData: {
   degree_type?: string;
   major?: string;
   cumulative_gpa?: number;
+  gpa_scale?: number;
   total_credits_earned?: number;
   is_current_institution?: boolean;
 }) {
@@ -760,6 +762,8 @@ export interface InstitutionFilterOptions {
   total_institutions: number;
   us_institutions: number;
   countries: Array<{ code: string; count: number }>;
+  regions?: Array<{ region: string; count: number }>;
+  languages?: string[];
   us_states: string[];
   institution_types: Array<{ type: string; count: number }>;
 }
@@ -787,6 +791,9 @@ export async function fetchInstitutionFilters(): Promise<InstitutionFilterOption
 export async function searchInstitutions(params: {
   q?: string;
   country?: string;
+  region?: string;
+  language?: string;
+  degree_level?: string;
   state?: string;
   type?: string;
   control?: string;
@@ -801,6 +808,9 @@ export async function searchInstitutions(params: {
   const qs = new URLSearchParams();
   if (params.q) qs.append("q", params.q);
   if (params.country) qs.append("country", params.country);
+  if (params.region) qs.append("region", params.region);
+  if (params.language) qs.append("language", params.language);
+  if (params.degree_level) qs.append("degree_level", params.degree_level);
   if (params.state) qs.append("state", params.state);
   if (params.type) qs.append("type", params.type);
   if (params.control) qs.append("control", params.control);

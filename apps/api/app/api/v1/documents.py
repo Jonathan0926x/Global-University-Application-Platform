@@ -23,6 +23,7 @@ from app.services.document_vault import (
     DocumentVaultService,
     LocalVaultStorageProvider,
     get_vault_storage_provider,
+    is_production_document_vault_ready,
 )
 
 router = APIRouter()
@@ -35,6 +36,12 @@ async def upload_academic_document(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    vault_ready, vault_reason = is_production_document_vault_ready()
+    if not vault_ready:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=vault_reason,
+        )
     profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
     if not profile:
         raise HTTPException(

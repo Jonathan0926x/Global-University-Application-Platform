@@ -5,74 +5,85 @@ import Link from "next/link";
 import {
   User,
   GraduationCap,
-  BookOpen,
-  Globe,
   Plus,
   CheckCircle2,
   AlertCircle,
   Building2,
-  Calendar,
   Layers,
   Sparkles,
   Save,
-  ArrowRight
+  ArrowRight,
 } from "lucide-react";
 import {
   fetchProfile,
+  fetchCountries,
   createOrUpdateProfile,
   addEnrollment,
-  addCourse,
-  StudentProfile
+  StudentProfile,
+  CountryItem,
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
 
 export default function ProfilePage() {
-  const { t } = useI18n();
+  const { t, formatNumber, language } = useI18n();
+  const localizeTerm = (term?: string | null) => {
+    if (!term) return t("common.tbd", "TBD");
+    const slug = term.toLowerCase().replace(/\s+/g, "_");
+    return t(`term.${slug}`, term);
+  };
+  const displayCountryName = (code: string, fallback: string) => {
+    try {
+      return new Intl.DisplayNames([language.tag], { type: "region" }).of(code.toUpperCase()) || fallback;
+    } catch {
+      return fallback;
+    }
+  };
   const [profile, setProfile] = useState<StudentProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [countries, setCountries] = useState<CountryItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"general" | "academic" | "pathway">("general");
 
-  // Form state
-  const [firstName, setFirstName] = useState("Alexandre");
-  const [lastName, setLastName] = useState("Mercer");
-  const [preferredName, setPreferredName] = useState("Alex");
-  const [countryCode, setCountryCode] = useState("US");
-  const [countryResidence, setCountryResidence] = useState("US");
-  const [applicantType, setApplicantType] = useState<"first_year" | "transfer" | "both">("both");
-  const [intendedMajor, setIntendedMajor] = useState("Computer Science & Data Intelligence");
+  // Form state (blank honest defaults — never fabricate personal identity)
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [preferredName, setPreferredName] = useState("");
+  const [countryCode, setCountryCode] = useState("HT");
+  const [countryResidence, setCountryResidence] = useState("HT");
+  const [applicantType, setApplicantType] = useState<"first_year" | "transfer" | "both">("first_year");
+  const [intendedMajor, setIntendedMajor] = useState("");
   const [intendedTerm, setIntendedTerm] = useState("Fall 2027");
 
-  // Modal / Add Enrollment state
+  // Add Enrollment state
   const [showAddEnrollment, setShowAddEnrollment] = useState(false);
   const [instName, setInstName] = useState("");
-  const [instType, setInstType] = useState("community_college");
-  const [instDegree, setInstDegree] = useState("Associate Degree for Transfer");
-  const [instGPA, setInstGPA] = useState("3.88");
-  const [instCredits, setInstCredits] = useState("48");
+  const [instType, setInstType] = useState("secondary");
+  const [instDegree, setInstDegree] = useState("Baccalauréat (Philo / NSIV)");
+  const [instGPA, setInstGPA] = useState("");
+  const [instScale, setInstScale] = useState("20");
+  const [instCredits, setInstCredits] = useState("0");
 
   useEffect(() => {
     async function loadData() {
       try {
-        const p = await fetchProfile();
+        const [p, countryList] = await Promise.all([fetchProfile(), fetchCountries()]);
+        setCountries(countryList);
         if (p) {
           setProfile(p);
-          setFirstName(p.first_name || "Alexandre");
-          setLastName(p.last_name || "Mercer");
-          setPreferredName(p.preferred_first_name || "Alex");
+          setFirstName(p.first_name || "");
+          setLastName(p.last_name || "");
+          setPreferredName(p.preferred_first_name || "");
           if (p.country_code) setCountryCode(p.country_code);
           if (p.country_of_residence) setCountryResidence(p.country_of_residence);
           if (p.applicant_type && p.applicant_type !== "undecided") {
-            setApplicantType(p.applicant_type as any);
+            setApplicantType(p.applicant_type as "first_year" | "transfer" | "both");
           }
           if (p.intended_major) setIntendedMajor(p.intended_major);
           if (p.intended_enrollment_term) setIntendedTerm(p.intended_enrollment_term);
         }
       } catch (err) {
         console.error("Failed to load profile:", err);
-      } finally {
-        setLoading(false);
       }
     }
     loadData();
@@ -82,6 +93,7 @@ export default function ProfilePage() {
     e.preventDefault();
     setSaving(true);
     setSaveSuccess(false);
+    setSaveError(null);
     try {
       const updated = await createOrUpdateProfile({
         first_name: firstName,
@@ -98,6 +110,7 @@ export default function ProfilePage() {
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err) {
       console.error("Save failed:", err);
+      setSaveError(t("prof.save_error", "Could not save profile. Please sign in and try again."));
     } finally {
       setSaving(false);
     }
@@ -105,27 +118,62 @@ export default function ProfilePage() {
 
   const handleAddEnrollment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!instName) return;
+    if (!instName.trim()) return;
+    setSaveError(null);
+    const parsedGpa = instGPA.trim() ? parseFloat(instGPA.replace(",", ".")) : undefined;
+    const parsedScale = parseFloat(instScale) || 20;
+    const parsedCredits = instCredits.trim() ? parseFloat(instCredits.replace(",", ".")) : 0;
+
     try {
       await addEnrollment({
-        institution_name_manual: instName,
+        institution_name_manual: instName.trim(),
+        institution_country: countryResidence || countryCode || "HT",
         enrollment_type: instType,
-        degree_type: instDegree,
-        cumulative_gpa: parseFloat(instGPA) || 3.5,
-        total_credits_earned: parseFloat(instCredits) || 0,
+        degree_type: instDegree.trim() || undefined,
+        cumulative_gpa: parsedGpa !== undefined && Number.isFinite(parsedGpa) ? parsedGpa : undefined,
+        gpa_scale: parsedScale,
+        total_credits_earned: Number.isFinite(parsedCredits) ? parsedCredits : 0,
         is_current_institution: true,
       });
-      // Reload profile
       const reloaded = await fetchProfile();
       if (reloaded) setProfile(reloaded);
       setShowAddEnrollment(false);
       setInstName("");
+      setInstGPA("");
+      setInstCredits("0");
     } catch (err) {
       console.error("Add enrollment failed:", err);
+      setSaveError(t("prof.save_error", "Could not save profile. Please sign in and try again."));
     }
   };
 
-  const completionPct = profile?.profile_completion_pct || 65;
+  const completionPct = profile?.profile_completion_pct ?? 0;
+  const fullName = `${firstName} ${lastName}`.trim();
+  const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+
+  const enrollmentTypeLabel = (type: string) => {
+    if (type === "secondary" || type === "high_school") {
+      return t("prof.inst_type_secondary", "Secondary / High School");
+    }
+    if (type === "community_college") {
+      return t("prof.inst_type_cc", "Community College / Junior College");
+    }
+    return t("prof.inst_type_ug", "University / Four-Year College");
+  };
+
+  const countryOptions =
+    countries.length > 0
+      ? countries
+      : [
+          { code: "HT", name: "Haiti" },
+          { code: "FR", name: "France" },
+          { code: "CA", name: "Canada" },
+          { code: "US", name: "United States" },
+          { code: "BE", name: "Belgium" },
+          { code: "CH", name: "Switzerland" },
+          { code: "GB", name: "United Kingdom" },
+          { code: "DE", name: "Germany" },
+        ];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -133,20 +181,21 @@ export default function ProfilePage() {
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center text-white font-bold text-2xl shadow-md">
-              {firstName.charAt(0)}{lastName.charAt(0)}
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center text-white font-bold text-2xl shadow-md shrink-0">
+              {initials || <User className="w-7 h-7" />}
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  {firstName} {lastName}
+                  {fullName || t("prof.unnamed_student", "Your Student Profile")}
                 </h1>
                 <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" /> {t("profile.badge", "Universal Profile Active")}
                 </span>
               </div>
               <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-                Targeting: {intendedMajor} &bull; {intendedTerm}
+                {t("prof.targeting", "Targeting")}: {intendedMajor || t("common.not_set", "Not set")} &bull;{" "}
+                {localizeTerm(intendedTerm)}
               </p>
             </div>
           </div>
@@ -164,13 +213,16 @@ export default function ProfilePage() {
               />
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              {t("profile.subtitle", "A reusable, globally recognized student profile that adapts across university admissions requirements worldwide.")}
+              {t(
+                "profile.subtitle",
+                "A reusable, globally recognized student profile that adapts across university admissions requirements worldwide."
+              )}
             </p>
           </div>
         </div>
 
         {/* Tab navigation */}
-        <div className="flex border-b border-slate-200 dark:border-slate-800 mt-6 -mb-2 gap-8 text-sm">
+        <div className="flex flex-wrap border-b border-slate-200 dark:border-slate-800 mt-6 -mb-2 gap-6 sm:gap-8 text-sm">
           <button
             onClick={() => setActiveTab("general")}
             className={`pb-3 font-medium transition-colors border-b-2 flex items-center gap-2 ${
@@ -179,7 +231,7 @@ export default function ProfilePage() {
                 : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            <User className="w-4 h-4" /> Identity & Demographics
+            <User className="w-4 h-4" /> {t("prof.tab_identity", "Identity & Demographics")}
           </button>
           <button
             onClick={() => setActiveTab("pathway")}
@@ -189,7 +241,7 @@ export default function ProfilePage() {
                 : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            <Layers className="w-4 h-4" /> Pathway & Strategy
+            <Layers className="w-4 h-4" /> {t("prof.tab_pathway", "Pathway & Strategy")}
           </button>
           <button
             onClick={() => setActiveTab("academic")}
@@ -199,7 +251,7 @@ export default function ProfilePage() {
                 : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            <GraduationCap className="w-4 h-4" /> Academic History & Courses
+            <GraduationCap className="w-4 h-4" /> {t("prof.tab_academic", "Academic History & Courses")}
           </button>
         </div>
       </div>
@@ -207,23 +259,50 @@ export default function ProfilePage() {
       {saveSuccess && (
         <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-800 dark:text-emerald-300 text-sm flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          Universal Profile successfully synchronized across all active university applications!
+          {t("prof.saved", "Profile saved!")}
         </div>
       )}
 
+      {saveError && (
+        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-800 text-sm flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+          <span>{saveError}</span>
+        </div>
+      )}
+
+      <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs text-indigo-900">
+        <p className="font-semibold">{t("prof.haiti_note_title", "Support for Haitian & International Credentials")}</p>
+        <p className="mt-1 text-indigo-800">
+          {t(
+            "prof.haiti_note_body",
+            "Enter your school and grading scale honestly (e.g., Haitian Baccalauréat Philo / NSIV on 0–20, US GPA on 4.0, or IB). When official equivalency data is unavailable, each university must confirm eligibility."
+          )}
+        </p>
+      </div>
+
       {/* Main Content Sections */}
       {activeTab === "general" && (
-        <form onSubmit={handleSaveProfile} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
+        <form
+          onSubmit={handleSaveProfile}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6"
+        >
           <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Legal Identity & International Demographics</h2>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              {t("prof.identity_title", "Legal Identity & International Demographics")}
+            </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Adheres to international identity standards with multi-script and localized naming formats.
+              {t(
+                "prof.identity_subtitle",
+                "Adheres to international identity standards with multi-script and localized naming formats."
+              )}
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">First / Given Name</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                {t("prof.first_name", "First / Given Name")}
+              </label>
               <input
                 type="text"
                 value={firstName}
@@ -233,7 +312,9 @@ export default function ProfilePage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Last / Family Name</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                {t("prof.last_name", "Last / Family Name")}
+              </label>
               <input
                 type="text"
                 value={lastName}
@@ -243,7 +324,9 @@ export default function ProfilePage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Preferred First Name</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                {t("prof.preferred_name", "Preferred First Name")}
+              </label>
               <input
                 type="text"
                 value={preferredName}
@@ -252,35 +335,35 @@ export default function ProfilePage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Primary Citizenship (ISO-3166)</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                {t("prof.citizenship", "Primary Citizenship (ISO-3166)")}
+              </label>
               <select
                 value={countryCode}
                 onChange={(e) => setCountryCode(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
-                <option value="US">United States (US)</option>
-                <option value="HT">Haiti (HT)</option>
-                <option value="CA">Canada (CA)</option>
-                <option value="GB">United Kingdom (GB)</option>
-                <option value="IN">India (IN)</option>
-                <option value="FR">France (FR)</option>
-                <option value="DE">Germany (DE)</option>
+                {countryOptions.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {displayCountryName(c.code, c.name)} ({c.code})
+                  </option>
+                ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Country of Permanent Residence</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                {t("prof.residency", "Country of Residence")}
+              </label>
               <select
                 value={countryResidence}
                 onChange={(e) => setCountryResidence(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
-                <option value="US">United States (US)</option>
-                <option value="HT">Haiti (HT)</option>
-                <option value="CA">Canada (CA)</option>
-                <option value="GB">United Kingdom (GB)</option>
-                <option value="IN">India (IN)</option>
-                <option value="FR">France (FR)</option>
-                <option value="DE">Germany (DE)</option>
+                {countryOptions.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {displayCountryName(c.code, c.name)} ({c.code})
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -289,21 +372,29 @@ export default function ProfilePage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm flex items-center gap-2 shadow-sm transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm flex items-center gap-2 shadow-sm transition-colors disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
-              {saving ? "Saving..." : "Save Identity Changes"}
+              {saving ? t("common.saving", "Saving...") : t("prof.save_identity", "Save Identity Changes")}
             </button>
           </div>
         </form>
       )}
 
       {activeTab === "pathway" && (
-        <form onSubmit={handleSaveProfile} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
+        <form
+          onSubmit={handleSaveProfile}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6"
+        >
           <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Admissions Pathway & Major Strategy</h2>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+              {t("prof.pathway_title", "Admissions Pathway & Major Strategy")}
+            </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Select your application mode. UniGlobe supports simultaneous first-year and transfer tracking in one profile.
+              {t(
+                "prof.pathway_subtitle",
+                "Select your application mode. UniGlobe supports simultaneous first-year and transfer tracking in one profile."
+              )}
             </p>
           </div>
 
@@ -324,11 +415,14 @@ export default function ProfilePage() {
                 className="sr-only"
               />
               <div className="font-semibold text-slate-900 dark:text-white text-sm flex items-center justify-between">
-                Dual Pathway (Recommended)
+                {t("prof.pathway_both_title", "Dual Pathway (Recommended)")}
                 {applicantType === "both" && <CheckCircle2 className="w-4 h-4 text-brand-600" />}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Apply directly to four-year universities while maintaining transfer eligibility from community colleges.
+                {t(
+                  "prof.pathway_both_desc",
+                  "Apply directly to four-year universities while maintaining transfer eligibility options."
+                )}
               </p>
             </label>
 
@@ -348,11 +442,14 @@ export default function ProfilePage() {
                 className="sr-only"
               />
               <div className="font-semibold text-slate-900 dark:text-white text-sm flex items-center justify-between">
-                Transfer Applicant
+                {t("common.transfer_applicant", "Transfer Applicant")}
                 {applicantType === "transfer" && <CheckCircle2 className="w-4 h-4 text-brand-600" />}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Optimized for community college and cross-institution articulation with course equivalency tracking.
+                {t(
+                  "prof.pathway_transfer_desc",
+                  "For community college or university students transferring earned credits to another institution."
+                )}
               </p>
             </label>
 
@@ -372,35 +469,43 @@ export default function ProfilePage() {
                 className="sr-only"
               />
               <div className="font-semibold text-slate-900 dark:text-white text-sm flex items-center justify-between">
-                First-Year Applicant
+                {t("common.first_year_applicant", "First-Year Applicant")}
                 {applicantType === "first_year" && <CheckCircle2 className="w-4 h-4 text-brand-600" />}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                For secondary school graduates entering undergraduate higher education for the first time.
+                {t(
+                  "prof.pathway_fy_desc",
+                  "For secondary school graduates entering undergraduate higher education for the first time."
+                )}
               </p>
             </label>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Intended Field of Study / Major</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                {t("prof.intended_major", "Intended Field of Study / Major")}
+              </label>
               <input
                 type="text"
                 value={intendedMajor}
                 onChange={(e) => setIntendedMajor(e.target.value)}
+                placeholder={t("prof.intended_major_placeholder", "e.g. Computer Science, Medicine, Law...")}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Target Matriculation Term</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                {t("prof.target_term", "Target Matriculation Term")}
+              </label>
               <select
                 value={intendedTerm}
                 onChange={(e) => setIntendedTerm(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
-                <option value="Fall 2027">Fall 2027</option>
-                <option value="Spring 2028">Spring 2028</option>
-                <option value="Fall 2028">Fall 2028</option>
+                <option value="Fall 2027">{t("term.fall_2027", "Fall 2027")}</option>
+                <option value="Spring 2028">{t("term.spring_2028", "Spring 2028")}</option>
+                <option value="Fall 2028">{t("term.fall_2028", "Fall 2028")}</option>
               </select>
             </div>
           </div>
@@ -409,10 +514,10 @@ export default function ProfilePage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm flex items-center gap-2 shadow-sm transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm flex items-center gap-2 shadow-sm transition-colors disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
-              {saving ? "Saving..." : "Update Strategy"}
+              {saving ? t("common.saving", "Saving...") : t("prof.update_strategy", "Update Strategy")}
             </button>
           </div>
         </form>
@@ -423,29 +528,41 @@ export default function ProfilePage() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Institutional Enrollment History</h2>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  {t("prof.history_title", "Institutional Enrollment History")}
+                </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Add all secondary schools, community colleges, and higher education institutions attended.
+                  {t(
+                    "prof.history_subtitle",
+                    "Add all secondary schools, community colleges, and higher education institutions attended."
+                  )}
                 </p>
               </div>
               <button
                 onClick={() => setShowAddEnrollment(!showAddEnrollment)}
                 className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto hover:opacity-90"
               >
-                <Plus className="w-3.5 h-3.5" /> Add Institution
+                <Plus className="w-3.5 h-3.5" /> {t("prof.add_institution", "Add Institution")}
               </button>
             </div>
 
-            {/* Add Enrollment Modal / Form */}
+            {/* Add Enrollment Form */}
             {showAddEnrollment && (
-              <form onSubmit={handleAddEnrollment} className="mt-6 p-4 rounded-xl border border-brand-200 dark:border-brand-900 bg-brand-50/30 dark:bg-brand-950/10 space-y-4">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-brand-700 dark:text-brand-400">Add Academic Institution</h3>
+              <form
+                onSubmit={handleAddEnrollment}
+                className="mt-6 p-4 rounded-xl border border-brand-200 dark:border-brand-900 bg-brand-50/30 dark:bg-brand-950/10 space-y-4"
+              >
+                <h3 className="text-xs font-bold uppercase tracking-wider text-brand-700 dark:text-brand-400">
+                  {t("prof.add_institution_heading", "Add Academic Institution")}
+                </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Institution Name</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t("prof.inst_name", "Institution Name")}
+                    </label>
                     <input
                       type="text"
-                      placeholder="e.g. De Anza College or Lycée Français"
+                      placeholder={t("prof.inst_name_placeholder", "e.g. Lycée Alexandre Pétion, Collège Canado-Haïtien...")}
                       value={instName}
                       onChange={(e) => setInstName(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
@@ -453,28 +570,60 @@ export default function ProfilePage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Institution Type</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t("prof.inst_type", "Institution Type")}
+                    </label>
                     <select
                       value={instType}
                       onChange={(e) => setInstType(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                     >
-                      <option value="community_college">Community College / Junior College</option>
-                      <option value="secondary">Secondary / High School</option>
-                      <option value="undergraduate">University / Four-Year College</option>
+                      <option value="secondary">{t("prof.inst_type_secondary", "Secondary / High School")}</option>
+                      <option value="community_college">{t("prof.inst_type_cc", "Community College / Junior College")}</option>
+                      <option value="undergraduate">{t("prof.inst_type_ug", "University / Four-Year College")}</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Cumulative GPA</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t("prof.degree_type", "Diploma / Qualification")}
+                    </label>
                     <input
                       type="text"
-                      value={instGPA}
-                      onChange={(e) => setInstGPA(e.target.value)}
+                      value={instDegree}
+                      onChange={(e) => setInstDegree(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Credits Earned / Hours</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t("prof.gpa_scale_label", "Grading Scale")}
+                    </label>
+                    <select
+                      value={instScale}
+                      onChange={(e) => setInstScale(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+                    >
+                      <option value="20">{t("prof.scale_20", "0–20 (Haitian / French Baccalauréat)")}</option>
+                      <option value="4">{t("prof.scale_4", "0–4.0 (US GPA)")}</option>
+                      <option value="100">{t("prof.scale_100", "0–100 (Percentage)")}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t("prof.gpa_label", "Grade Average / GPA")}
+                    </label>
+                    <input
+                      type="text"
+                      value={instGPA}
+                      onChange={(e) => setInstGPA(e.target.value)}
+                      placeholder={instScale === "20" ? "15.5" : instScale === "100" ? "85" : "3.6"}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {t("prof.credits_label", "Credits Earned / Hours")}
+                    </label>
                     <input
                       type="text"
                       value={instCredits}
@@ -489,19 +638,19 @@ export default function ProfilePage() {
                     onClick={() => setShowAddEnrollment(false)}
                     className="px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium"
                   >
-                    Cancel
+                    {t("common.cancel", "Cancel")}
                   </button>
                   <button
                     type="submit"
                     className="px-4 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700"
                   >
-                    Save Institution
+                    {t("prof.save_institution", "Save Institution")}
                   </button>
                 </div>
               </form>
             )}
 
-            {/* List of Enrollments */}
+            {/* List of Enrollments (strictly honest — zero fake GPA/credits or fake verification badge) */}
             <div className="divide-y divide-slate-100 dark:divide-slate-800 mt-4">
               {profile?.enrollments && profile.enrollments.length > 0 ? (
                 profile.enrollments.map((enr) => (
@@ -511,54 +660,68 @@ export default function ProfilePage() {
                         <Building2 className="w-5 h-5" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
                             {enr.institution_name_manual}
                           </h4>
                           <span className="text-[10px] font-medium uppercase px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                            {enr.enrollment_type.replace("_", " ")}
+                            {enrollmentTypeLabel(enr.enrollment_type)}
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          GPA: <span className="font-semibold text-slate-700 dark:text-slate-300">{enr.cumulative_gpa || "3.85"}</span> &bull; Credits: {enr.total_credits_earned || "45.0"} sem hrs
+                          {t("prof.grade_label", "Average")}:{" "}
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">
+                            {enr.cumulative_gpa != null
+                              ? `${enr.cumulative_gpa} / ${enr.gpa_scale ?? 4.0}`
+                              : t("common.not_provided", "Not provided")}
+                          </span>{" "}
+                          &bull; {formatNumber(enr.total_credits_earned ?? 0)}{" "}
+                          {t("prof.credits_unit", "credits")}
                         </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                        Transcript Verified
+                      <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                        {t("prof.self_reported", "Self-Reported")}
                       </span>
                     </div>
                   </div>
                 ))
               ) : (
                 <div className="py-8 text-center text-slate-500 text-xs">
-                  No academic institutions recorded yet. Click &quot;Add Institution&quot; above to initialize your course history.
+                  {t(
+                    "prof.empty_enrollments",
+                    'No academic institutions recorded yet. Click "Add Institution" above to add your school history.'
+                  )}
                 </div>
               )}
             </div>
           </div>
 
-          {/* Transfer Articulation & Course Equivalence Preview */}
-          <div className="bg-gradient-to-r from-blue-900/10 via-indigo-900/10 to-brand-900/10 border border-blue-200/60 dark:border-blue-900/50 rounded-2xl p-6">
+          {/* Honest Credential & Transfer Reference Card */}
+          <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-6">
             <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
                 <Sparkles className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Intelligent International & Transfer Articulation Engine
+                <h3 className="text-sm font-semibold text-slate-900">
+                  {t("prof.articulation_title", "International & Transfer Credential Reference")}
                 </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  UniGlobe automatically maps your coursework against California IGETC/CSU-GE pathways, European ECTS credit conversions, and international French Baccalauréat / IB equivalencies in real time.
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  {t(
+                    "prof.articulation_body",
+                    "Review documented credit pathways and credential references for US, European, and Haitian/French diplomas. When official equivalency is unavailable, each university must confirm eligibility."
+                  )}
                 </p>
                 <div className="pt-2">
                   <Link
-                    href="/transfer"
-                    className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1"
+                    href="/credentials"
+                    className="text-xs font-semibold text-indigo-700 hover:underline flex items-center gap-1"
                   >
-                    View course-by-course articulation matrix <ArrowRight className="w-3 h-3" />
+                    {t("prof.articulation_link", "View credential & transfer equivalency tools")}{" "}
+                    <ArrowRight className="w-3 h-3" />
                   </Link>
                 </div>
               </div>

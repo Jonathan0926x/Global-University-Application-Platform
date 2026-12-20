@@ -523,8 +523,36 @@ class S3CompatibleVaultStorageProvider(IVaultStorageProvider):
         )
 
 
-def get_vault_storage_provider() -> IVaultStorageProvider:
+def is_production_document_vault_ready() -> tuple[bool, str]:
+    """Check whether encrypted private object storage + ClamAV are active for staging/production."""
+    env = (settings.ENVIRONMENT or "development").strip().lower()
+    if env not in ("production", "prod", "staging"):
+        return True, "ok"
+    if not settings.ENABLE_DOCUMENT_UPLOADS:
+        return False, "Document uploads are disabled until private storage and ClamAV scanning are enabled."
     backend = (settings.STORAGE_PROVIDER or "local").strip().lower()
+    if backend not in ("s3", "cloudflare_r2", "r2"):
+        return False, "Private object storage (S3 or Cloudflare R2) is required in staging/production."
+    if not (
+        settings.STORAGE_BUCKET_NAME
+        and settings.STORAGE_ACCESS_KEY_ID
+        and settings.STORAGE_SECRET_ACCESS_KEY
+    ):
+        return False, "Object storage bucket credentials are incomplete for staging/production."
+    scanner = (settings.SCANNER_BACKEND or "").strip().lower()
+    if scanner != "clamav":
+        return False, "ClamAV malware scanning is required in staging/production."
+    return True, "ok"
+
+
+def get_vault_storage_provider() -> IVaultStorageProvider:
+    env = (settings.ENVIRONMENT or "development").strip().lower()
+    backend = (settings.STORAGE_PROVIDER or "local").strip().lower()
+    if env in ("production", "prod", "staging"):
+        if backend not in ("s3", "cloudflare_r2", "r2"):
+            raise RuntimeError(
+                f"STORAGE_PROVIDER='{backend}' is prohibited in '{env}'; private S3/R2 storage is required."
+            )
     if backend in ("s3", "cloudflare_r2", "r2"):
         return S3CompatibleVaultStorageProvider(backend_name=backend)
     return LocalVaultStorageProvider()

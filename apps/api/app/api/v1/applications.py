@@ -614,6 +614,14 @@ async def upload_or_attach_submission_evidence(
     attached_doc: Optional[Document] = None
 
     if file is not None:
+        from app.services.document_vault import is_production_document_vault_ready
+
+        vault_ready, vault_reason = is_production_document_vault_ready()
+        if not vault_ready:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=vault_reason,
+            )
         ingested = await DocumentVaultService.validate_and_ingest_file(str(profile.id), file)
         if ingested["scan_status"] != "scan_clean":
             raise HTTPException(

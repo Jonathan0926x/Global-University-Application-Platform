@@ -16,6 +16,7 @@
 
 import { OPERATIONS_TRANSLATIONS } from "./operations-translations.ts";
 import { PHASE4_TRANSLATIONS } from "./phase4-translations.ts";
+import { MVP_TRANSLATIONS } from "./mvp-translations.ts";
 
 export const UI_TRANSLATIONS: Record<string, Record<string, string>> = {
   // Brand & Master Statement
@@ -144,7 +145,7 @@ export const UI_TRANSLATIONS: Record<string, Record<string, string>> = {
   "nav.backend_connected": {
     "en-US": "Backend Connected",
     "es-419": "Backend Conectado",
-    "fr-FR": "Backend Connecté",
+    "fr-FR": "Connecté",
     "ht-HT": "Sèvè Konekte",
     "ar-SA": "الخادم متصل",
     "zh-Hans": "后端已连接",
@@ -1079,6 +1080,7 @@ export const UI_TRANSLATIONS: Record<string, Record<string, string>> = {
   },
   ...OPERATIONS_TRANSLATIONS,
   ...PHASE4_TRANSLATIONS,
+  ...MVP_TRANSLATIONS,
 };
 
 /**

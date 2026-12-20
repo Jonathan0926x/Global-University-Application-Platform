@@ -44,6 +44,10 @@ async def get_current_user_claims(
         )
 
     claims = await provider.verify_token(authorization)
+    if not claims and (settings.AUTH_PROVIDER or "mock").strip().lower() == "mock":
+        # Allow real local_jwt sessions during development/testing alongside mock tokens
+        from app.core.auth_provider import LocalJWTAuthProvider
+        claims = await LocalJWTAuthProvider().verify_token(authorization)
     if not claims:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

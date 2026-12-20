@@ -202,6 +202,22 @@ def test_44_e2e_staging_clerk_jwt_workflows_and_document_gates(client, monkeypat
     monkeypatch.setattr(settings, "CLAMAV_HOST", "127.0.0.1")
     monkeypatch.setattr(settings, "CLAMAV_PORT", clam_port)
 
+    # Supply synthetic local storage stub in staging test harness (production/staging fail closed without S3/R2)
+    from app.api.v1 import documents as documents_api
+    from app.services import document_vault
+
+    monkeypatch.setattr(documents_api, "is_production_document_vault_ready", lambda: (True, "ok"))
+    monkeypatch.setattr(
+        document_vault,
+        "get_vault_storage_provider",
+        lambda: document_vault.LocalVaultStorageProvider(),
+    )
+    monkeypatch.setattr(
+        documents_api,
+        "get_vault_storage_provider",
+        lambda: document_vault.LocalVaultStorageProvider(),
+    )
+
     uid = uuid.uuid4().hex[:8]
     tok_a = _sign_clerk_jwt(priv, "staging-k1", f"clerk_stu_a_{uid}", f"stu_a_{uid}@pilot.uniglobe.edu", "student", iss, aud)
     tok_b = _sign_clerk_jwt(priv, "staging-k1", f"clerk_stu_b_{uid}", f"stu_b_{uid}@pilot.uniglobe.edu", "student", iss, aud)

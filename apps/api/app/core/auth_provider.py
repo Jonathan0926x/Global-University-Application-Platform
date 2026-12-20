@@ -425,6 +425,33 @@ class ClerkAuthProvider(IAuthProvider):
             )
 
 
+class LocalJWTAuthProvider(IAuthProvider):
+    """
+    Self-hosted email/password JWT authentication provider.
+    Uses PyJWT HS256 with `settings.JWT_SECRET_KEY` (>= 32 chars required in staging/production).
+    """
+
+    async def verify_token(self, token: str) -> Optional[UserClaims]:
+        from app.core.password_auth import verify_access_token
+
+        payload = verify_access_token(token)
+        if not payload:
+            return None
+        sub = payload.get("sub")
+        if not isinstance(sub, str) or not sub.strip():
+            return None
+        return UserClaims(
+            user_id=sub.strip(),
+            email=str(payload.get("email") or f"{sub}@uniglobe.local"),
+            email_verified=True,
+            role=_normalize_role(payload.get("role")),
+            auth_method="local_jwt",
+        )
+
+    async def get_user_by_id(self, external_id: str) -> Optional[UserClaims]:
+        return None
+
+
 _CACHED_CLERK_PROVIDER: Optional[ClerkAuthProvider] = None
 
 
@@ -438,15 +465,29 @@ def get_auth_provider() -> IAuthProvider:
     env = (settings.ENVIRONMENT or "development").strip().lower()
     provider_name = (settings.AUTH_PROVIDER or "mock").strip().lower()
 
-    if env in _PRODUCTION_ENVS and provider_name != "clerk":
+    if env in _PRODUCTION_ENVS:
+        if provider_name == "clerk":
+            if _CACHED_CLERK_PROVIDER is None:
+                _CACHED_CLERK_PROVIDER = ClerkAuthProvider()
+            return _CACHED_CLERK_PROVIDER
+        if provider_name == "local_jwt":
+            secret = (settings.JWT_SECRET_KEY or "").strip()
+            if len(secret) < 32:
+                raise SecurityConfigurationError(
+                    "JWT_SECRET_KEY (>= 32 characters) must be configured for AUTH_PROVIDER='local_jwt' in staging/production."
+                )
+            return LocalJWTAuthProvider()
         raise SecurityConfigurationError(
-            f"AUTH_PROVIDER='{provider_name}' is prohibited in '{env}' environment; 'clerk' is required."
+            f"AUTH_PROVIDER='{provider_name}' is prohibited in '{env}' environment; 'clerk' or 'local_jwt' is required."
         )
 
     if provider_name == "clerk":
         if _CACHED_CLERK_PROVIDER is None:
             _CACHED_CLERK_PROVIDER = ClerkAuthProvider()
         return _CACHED_CLERK_PROVIDER
+
+    if provider_name == "local_jwt":
+        return LocalJWTAuthProvider()
 
     if provider_name == "mock":
         if env not in _DEV_TEST_ENVS:

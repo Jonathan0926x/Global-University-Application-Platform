@@ -69,12 +69,22 @@ def get_institution_filter_options(db: Session = Depends(get_db)):
         .order_by(func.count(Institution.id).desc())
         .all()
     )
+    regions = (
+        db.query(Country.region, func.count(Institution.id))
+        .join(Institution, Institution.country_code == Country.code)
+        .filter(Institution.is_published == True, Country.region.isnot(None))
+        .group_by(Country.region)
+        .order_by(func.count(Institution.id).desc())
+        .all()
+    )
     return {
         "total_institutions": total_count,
         "us_institutions": us_count,
-        "countries": [{"code": c, "count": n} for c, n in countries],
+        "countries": [{"code": c.strip(), "count": n} for c, n in countries],
+        "regions": [{"region": r, "count": n} for r, n in regions],
         "us_states": [s[0] for s in states if s[0] and len(s[0]) <= 10],
         "institution_types": [{"type": t, "count": n} for t, n in types],
+        "languages": ["en", "fr", "ht", "es", "de", "nl", "it", "sv", "no", "fi", "da", "ja", "ko", "zh", "ar", "pt", "hi", "he"],
     }
 
 
@@ -82,6 +92,9 @@ def get_institution_filter_options(db: Session = Depends(get_db)):
 def search_institutions(
     q: Optional[str] = Query(None, description="Full-text and fuzzy search query"),
     country: Optional[str] = Query(None, description="ISO 3166-1 alpha-2 country code"),
+    region: Optional[str] = Query(None, description="Geographic region filter (e.g., Europe, Asia, Africa, North America)"),
+    language: Optional[str] = Query(None, description="Primary instruction/country language ISO 639-1 code (e.g., fr, en, de)"),
+    degree_level: Optional[str] = Query(None, description="Degree level filter (undergraduate, bachelors, graduate, masters, doctoral)"),
     state: Optional[str] = Query(None, description="State or province"),
     type: Optional[str] = Query(None, description="Institution type"),
     control: Optional[str] = Query(None, description="Control type: public, private_nonprofit, private_forprofit"),
@@ -102,9 +115,34 @@ def search_institutions(
     Public endpoint: strictly institutional metadata only; zero student PII exposed.
     """
     query = db.query(Institution).filter(Institution.is_published == True)
+    joined_country = False
 
     if country:
         query = query.filter(Institution.country_code == country.strip().upper()[:2])
+    if region:
+        query = query.join(Country, Country.code == Institution.country_code).filter(
+            Country.region.ilike(f"%{region.strip()}%")
+        )
+        joined_country = True
+    if language:
+        lang_clean = language.strip().lower()[:5]
+        if not joined_country:
+            query = query.join(Country, Country.code == Institution.country_code)
+            joined_country = True
+        query = query.filter(
+            Country.primary_languages.contains([lang_clean])
+        )
+    if degree_level:
+        lvl = degree_level.strip().lower()
+        if lvl in ("undergraduate", "bachelors", "first_year", "associate"):
+            query = query.filter(Institution.accepts_first_year == True)
+        elif lvl in ("graduate", "masters", "doctoral", "phd"):
+            query = query.filter(
+                or_(
+                    Institution.institution_type.in_(["university", "technical_college", "specialized"]),
+                    Institution.graduate_enrollment > 0,
+                )
+            )
     if state:
         st_clean = state.strip()
         if len(st_clean) == 2:
