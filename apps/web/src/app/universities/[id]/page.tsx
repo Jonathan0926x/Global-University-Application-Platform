@@ -28,6 +28,7 @@ import {
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
 import { AdmissionsIntelligenceSection } from "@/components/universities/AdmissionsIntelligenceSection";
+import { OfficialPortalCard } from "@/components/universities/OfficialPortalCard";
 
 export default function InstitutionDetailPage() {
   const params = useParams();
@@ -382,6 +383,13 @@ export default function InstitutionDetailPage() {
           </dl>
         </div>
       </div>
+
+      {/* Stage 12: Official Application Portal Directory & External Handoff */}
+      <OfficialPortalCard
+        institutionId={inst.id}
+        institutionName={inst.official_name}
+        defaultPathway={inst.accepts_first_year ? "first_year" : "transfer"}
+      />
 
       {/* Admissions Requirements, Deadlines & Dynamic Checklist */}
       <AdmissionsIntelligenceSection

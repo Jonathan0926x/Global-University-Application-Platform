@@ -90,3 +90,12 @@ export function formatGPA(gpa: number, scale: number = 4.0, locale: string = "en
   const formattedScale = formatNumber(scale, { locale, minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return `${formattedVal} / ${formattedScale}`;
 }
+
+/**
+ * Convert an ISO-3166-1 alpha-2 country code to its regional flag emoji
+ */
+export function countryCodeToFlag(code?: string | null): string {
+  const clean = (code || "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(clean)) return "🌐";
+  return String.fromCodePoint(...[...clean].map((c) => 0x1f1e6 - 65 + c.charCodeAt(0)));
+}

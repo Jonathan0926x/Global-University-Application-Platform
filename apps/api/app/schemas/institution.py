@@ -96,6 +96,7 @@ class DataProvenanceSchema(BaseModel):
 class InstitutionSummaryV3Schema(BaseModel):
     id: UUID
     official_name: str
+    local_name: Optional[str] = None
     alternative_names: List[str] = []
     abbreviation: Optional[str] = None
     campus_name: Optional[str] = None
@@ -109,6 +110,11 @@ class InstitutionSummaryV3Schema(BaseModel):
     carnegie_classification: Optional[str] = None
     official_website: Optional[str] = None
     admissions_website: Optional[str] = None
+    undergraduate_admissions_website: Optional[str] = None
+    graduate_admissions_website: Optional[str] = None
+    transfer_admissions_website: Optional[str] = None
+    international_admissions_website: Optional[str] = None
+    application_portal_url: Optional[str] = None
     total_enrollment: Optional[int] = None
     undergraduate_enrollment: Optional[int] = None
     acceptance_rate: Optional[float] = None
@@ -193,6 +199,35 @@ class InstitutionSearchResponse(BaseModel):
     total: int
     page: int
     limit: int
+
+
+class InstitutionAutocompleteItemSchema(BaseModel):
+    id: UUID
+    official_name: str
+    local_name: Optional[str] = None
+    abbreviation: Optional[str] = None
+    campus_name: Optional[str] = None
+    country_code: str
+    country_name: Optional[str] = None
+    state_province: Optional[str] = None
+    city: Optional[str] = None
+    institution_type: str
+    control_type: Optional[str] = None
+    accepts_first_year: bool = True
+    accepts_transfer: bool = True
+    accepts_international: bool = True
+    is_verified: bool = True
+    catalog_status: str = "verified_catalog"
+    # verified_admissions | verified_catalog | needs_verification | incomplete
+    has_portal_or_admissions_url: bool = False
+
+
+class InstitutionAutocompleteResponse(BaseModel):
+    items: List[InstitutionAutocompleteItemSchema]
+    total: int
+    page: int
+    limit: int
+    has_more: bool
 
 
 class DataQualityFlagSchema(BaseModel):

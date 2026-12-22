@@ -1,0 +1,445 @@
+"use client";
+
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Building2, Check, ChevronDown, Loader2, Search, ShieldCheck, X } from "lucide-react";
+import {
+  autocompleteInstitutions,
+  countryCodeToFlag,
+  fetchInstitutionDetail,
+  InstitutionAutocompleteItem,
+} from "@/lib/api-client";
+import { useI18n } from "@/lib/i18n/context";
+
+export interface UniversityAutocompleteProps {
+  value: string;
+  onChange: (institutionId: string, item?: InstitutionAutocompleteItem) => void;
+  countryFilter?: string;
+  acceptsFirstYear?: boolean;
+  acceptsTransfer?: boolean;
+  acceptsInternational?: boolean;
+  placeholder?: string;
+  ariaLabel?: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+export function UniversityAutocomplete({
+  value,
+  onChange,
+  countryFilter,
+  acceptsFirstYear,
+  acceptsTransfer,
+  acceptsInternational,
+  placeholder,
+  ariaLabel,
+  disabled = false,
+  className = "",
+}: UniversityAutocompleteProps) {
+  const { t, language, formatNumber } = useI18n();
+  const listboxId = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [items, setItems] = useState<InstitutionAutocompleteItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [activeIndex, setActiveIndex] = useState<number>(-1);
+  const [selectedItem, setSelectedItem] = useState<InstitutionAutocompleteItem | null>(null);
+
+  const displayCountryName = useCallback(
+    (code: string, fallback?: string | null) => {
+      try {
+        return new Intl.DisplayNames([language.tag], { type: "region" }).of(code.toUpperCase()) || fallback || code;
+      } catch {
+        return fallback || code;
+      }
+    },
+    [language.tag]
+  );
+
+  // Hydrate label when an initial `value` (institution UUID) is supplied externally
+  useEffect(() => {
+    if (!value) {
+      setSelectedItem(null);
+      return;
+    }
+    if (selectedItem?.id === value) return;
+    const inList = items.find((i) => i.id === value);
+    if (inList) {
+      setSelectedItem(inList);
+      return;
+    }
+    let active = true;
+    fetchInstitutionDetail(value)
+      .then((detail) => {
+        if (!active) return;
+        setSelectedItem({
+          id: detail.id,
+          official_name: detail.official_name,
+          local_name: (detail as unknown as { local_name?: string }).local_name || null,
+          abbreviation: detail.abbreviation || null,
+          campus_name: detail.campus_name || null,
+          country_code: detail.country_code,
+          country_name: null,
+          state_province: detail.state_province || null,
+          city: detail.city || null,
+          institution_type: detail.institution_type,
+          control_type: detail.control_type || null,
+          accepts_first_year: detail.accepts_first_year,
+          accepts_transfer: detail.accepts_transfer,
+          accepts_international: detail.accepts_international,
+          is_verified: detail.is_verified,
+          catalog_status: detail.is_verified ? "verified_catalog" : "needs_verification",
+          has_portal_or_admissions_url: Boolean(detail.application_portal_url || detail.admissions_website),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [value, selectedItem?.id, items]);
+
+  // Debounce search input (260ms)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query.trim());
+    }, 260);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  // Fetch matching institutions when open or debouncedQuery changes
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    setLoading(true);
+    setPage(1);
+    autocompleteInstitutions({
+      q: debouncedQuery || undefined,
+      country: countryFilter || undefined,
+      accepts_first_year: acceptsFirstYear,
+      accepts_transfer: acceptsTransfer,
+      accepts_international: acceptsInternational,
+      page: 1,
+      limit: 15,
+    })
+      .then((res) => {
+        if (!active) return;
+        setItems(res.items);
+        setTotal(res.total);
+        setHasMore(res.has_more);
+        setActiveIndex(res.items.length > 0 ? 0 : -1);
+      })
+      .catch(() => {
+        if (!active) return;
+        setItems([]);
+        setTotal(0);
+        setHasMore(false);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, debouncedQuery, countryFilter, acceptsFirstYear, acceptsTransfer, acceptsInternational]);
+
+  const handleLoadMore = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (loadingMore || !hasMore) return;
+    const nextPage = page + 1;
+    setLoadingMore(true);
+    try {
+      const res = await autocompleteInstitutions({
+        q: debouncedQuery || undefined,
+        country: countryFilter || undefined,
+        accepts_first_year: acceptsFirstYear,
+        accepts_transfer: acceptsTransfer,
+        accepts_international: acceptsInternational,
+        page: nextPage,
+        limit: 15,
+      });
+      setItems((prev) => [...prev, ...res.items]);
+      setPage(nextPage);
+      setHasMore(res.has_more);
+      setTotal(res.total);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  // Close when clicking outside
+  useEffect(() => {
+    const onDocClick = (ev: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(ev.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  const selectOption = (item: InstitutionAutocompleteItem) => {
+    setSelectedItem(item);
+    setQuery("");
+    setIsOpen(false);
+    onChange(item.id, item);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!isOpen) {
+      if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        setIsOpen(true);
+        setTimeout(() => inputRef.current?.focus(), 10);
+      }
+      return;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setIsOpen(false);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((prev) => (items.length === 0 ? -1 : (prev + 1) % items.length));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((prev) => (items.length === 0 ? -1 : (prev - 1 + items.length) % items.length));
+    } else if (e.key === "Enter" && activeIndex >= 0 && activeIndex < items.length) {
+      e.preventDefault();
+      selectOption(items[activeIndex]);
+    }
+  };
+
+  const renderStatusBadge = (status: string) => {
+    if (status === "verified_admissions") {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+          <ShieldCheck className="h-2.5 w-2.5" />
+          {t("ac.status_verified_admissions", "Verified Admissions")}
+        </span>
+      );
+    }
+    if (status === "verified_catalog") {
+      return (
+        <span className="rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+          {t("ac.status_verified_catalog", "Verified Record")}
+        </span>
+      );
+    }
+    if (status === "incomplete") {
+      return (
+        <span className="rounded-full bg-zinc-100 border border-zinc-200 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
+          {t("ac.status_incomplete", "Incomplete Info")}
+        </span>
+      );
+    }
+    return (
+      <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+        {t("univ.badge_needs_verification", "NEEDS VERIFICATION")}
+      </span>
+    );
+  };
+
+  const activeOptionId = activeIndex >= 0 && items[activeIndex] ? `${listboxId}-opt-${items[activeIndex].id}` : undefined;
+
+  return (
+    <div ref={containerRef} className={`relative ${className}`}>
+      {/* Trigger / Combobox Input */}
+      {!isOpen ? (
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={ariaLabel || t("ac.aria_select", "Search and select university")}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          onClick={() => {
+            setIsOpen(true);
+            setTimeout(() => inputRef.current?.focus(), 15);
+          }}
+          onKeyDown={handleKeyDown}
+          data-testid="university-autocomplete-trigger"
+          className="w-full flex items-center justify-between gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-left text-xs text-zinc-900 hover:border-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+        >
+          {selectedItem ? (
+            <span className="flex items-center gap-2 min-w-0">
+              <span aria-hidden="true" className="text-sm shrink-0">
+                {countryCodeToFlag(selectedItem.country_code)}
+              </span>
+              <span className="truncate font-semibold text-zinc-900">
+                {selectedItem.official_name}
+                {selectedItem.campus_name && selectedItem.campus_name !== "Main Campus"
+                  ? ` — ${selectedItem.campus_name}`
+                  : ""}
+              </span>
+              <span className="text-[11px] text-zinc-500 shrink-0">
+                ({selectedItem.country_code})
+              </span>
+            </span>
+          ) : (
+            <span className="flex items-center gap-2 text-zinc-500 truncate">
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {placeholder ||
+                  t("ac.placeholder", "Search 7,400+ universities by name, city, country, or acronym...")}
+              </span>
+            </span>
+          )}
+          <ChevronDown className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+        </button>
+      ) : (
+        <div className="relative">
+          <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            aria-expanded={isOpen}
+            aria-controls={listboxId}
+            aria-activedescendant={activeOptionId}
+            aria-autocomplete="list"
+            aria-label={ariaLabel || t("ac.aria_select", "Search and select university")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={
+              placeholder ||
+              t("ac.input_placeholder", "Type Oxford, McGill, Montréal, UEH, Sorbonne, France...")
+            }
+            data-testid="university-autocomplete-input"
+            className="w-full rounded-lg border border-indigo-500 bg-white pl-8 pr-8 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none ring-2 ring-indigo-500/20"
+          />
+          <button
+            type="button"
+            aria-label={t("common.dismiss", "Close")}
+            onClick={() => {
+              setQuery("");
+              setIsOpen(false);
+            }}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Dropdown Listbox */}
+      {isOpen && (
+        <div
+          id={listboxId}
+          role="listbox"
+          data-testid="university-autocomplete-listbox"
+          className="absolute z-50 mt-1.5 w-full min-w-[300px] sm:min-w-[380px] max-h-80 overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-xl divide-y divide-zinc-100"
+        >
+          {/* Count header */}
+          <div className="px-3 py-2 bg-zinc-50 text-[11px] text-zinc-600 flex items-center justify-between">
+            <span>
+              {loading
+                ? t("ac.searching", "Searching global catalog...")
+                : `${formatNumber(total)} ${t("univ.matching_institutions", "matching institutions")}`}
+            </span>
+            {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />}
+          </div>
+
+          {!loading && items.length === 0 ? (
+            <div className="p-6 text-center space-y-1.5">
+              <Building2 className="h-6 w-6 text-zinc-400 mx-auto" />
+              <p className="text-xs font-semibold text-zinc-800">
+                {t("ac.empty_title", "No matching universities found")}
+              </p>
+              <p className="text-[11px] text-zinc-500">
+                {t("ac.empty_hint", "Try searching by official name, unaccented spelling, city, or 2-letter country code (e.g., FR, CA, HT).")}
+              </p>
+            </div>
+          ) : (
+            items.map((item, index) => {
+              const isSelected = selectedItem?.id === item.id;
+              const isActive = index === activeIndex;
+              const locationParts = [
+                item.city,
+                item.state_province,
+                displayCountryName(item.country_code, item.country_name),
+              ].filter(Boolean);
+
+              return (
+                <div
+                  key={item.id}
+                  id={`${listboxId}-opt-${item.id}`}
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    selectOption(item);
+                  }}
+                  className={`px-3 py-2.5 cursor-pointer transition-colors flex items-start justify-between gap-2 ${
+                    isActive ? "bg-indigo-50/80" : "hover:bg-zinc-50"
+                  }`}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <span aria-hidden="true" className="text-sm shrink-0">
+                        {countryCodeToFlag(item.country_code)}
+                      </span>
+                      <span className="text-xs font-bold text-zinc-900 truncate">
+                        {item.official_name}
+                      </span>
+                      {item.abbreviation && item.abbreviation !== item.official_name && (
+                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-zinc-100 text-zinc-600 shrink-0">
+                          {item.abbreviation}
+                        </span>
+                      )}
+                    </div>
+                    {item.local_name && item.local_name !== item.official_name && (
+                      <div className="text-[11px] text-zinc-600 truncate pl-5">{item.local_name}</div>
+                    )}
+                    <div className="text-[11px] text-zinc-500 flex flex-wrap items-center gap-1.5 pl-5">
+                      <span>{locationParts.join(", ")}</span>
+                      <span>•</span>
+                      <span className="capitalize">
+                        {t(`univ.type_${item.institution_type}`, item.institution_type.replace(/_/g, " "))}
+                      </span>
+                      {item.campus_name && item.campus_name !== "Main Campus" && (
+                        <>
+                          <span>•</span>
+                          <span className="text-indigo-700 font-medium">{item.campus_name}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    {renderStatusBadge(item.catalog_status)}
+                    {isSelected && <Check className="h-3.5 w-3.5 text-indigo-600" />}
+                  </div>
+                </div>
+              );
+            })
+          )}
+
+          {hasMore && (
+            <div className="p-2 bg-zinc-50 text-center">
+              <button
+                type="button"
+                onMouseDown={handleLoadMore}
+                disabled={loadingMore}
+                className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+              >
+                {loadingMore
+                  ? t("ac.loading_more", "Loading more...")
+                  : t("ac.load_more", "Load more universities ({shown} of {total})")
+                      .replace("{shown}", formatNumber(items.length))
+                      .replace("{total}", formatNumber(total))}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

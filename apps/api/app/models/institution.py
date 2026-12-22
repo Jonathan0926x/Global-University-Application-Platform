@@ -12,6 +12,7 @@ class Institution(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     official_name = Column(String(500), nullable=False, index=True)
+    local_name = Column(String(500), nullable=True)
     alternative_names = Column(JSONB, default=list)  # e.g. ["UC Berkeley", "Cal"]
     abbreviation = Column(String(50), nullable=True)
 
@@ -37,6 +38,9 @@ class Institution(Base):
     # Official presence
     official_website = Column(Text, nullable=True)
     admissions_website = Column(Text, nullable=True)
+    undergraduate_admissions_website = Column(Text, nullable=True)
+    graduate_admissions_website = Column(Text, nullable=True)
+    transfer_admissions_website = Column(Text, nullable=True)
     financial_aid_website = Column(Text, nullable=True)
     international_admissions_website = Column(Text, nullable=True)
     net_price_calculator_url = Column(Text, nullable=True)

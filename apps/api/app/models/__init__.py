@@ -32,6 +32,16 @@ from app.models.routing import (
     ApplicationSubmissionEvidence,
     EvidenceReviewAudit,
 )
+from app.models.workspace import (
+    SavedInstitution,
+    ApplicationQuestionPrompt,
+    StudentQuestionResponse,
+    StudentEssay,
+    StudentRecommender,
+    ApplicationRecommendation,
+    StudentDocumentRecord,
+    ApplicationDocumentLink,
+)
 
 __all__ = [
     "Base",
@@ -79,4 +89,12 @@ __all__ = [
     "ApplicationStatusHistory",
     "ApplicationSubmissionEvidence",
     "EvidenceReviewAudit",
+    "SavedInstitution",
+    "ApplicationQuestionPrompt",
+    "StudentQuestionResponse",
+    "StudentEssay",
+    "StudentRecommender",
+    "ApplicationRecommendation",
+    "StudentDocumentRecord",
+    "ApplicationDocumentLink",
 ]

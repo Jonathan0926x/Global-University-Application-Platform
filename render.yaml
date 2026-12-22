@@ -6,7 +6,7 @@ services:
     runtime: python
     rootDir: apps/api
     buildCommand: pip install -r requirements.txt
-    preDeployCommand: alembic upgrade head && python -m app.ingestion.global_mvp_seed && python -m app.ingestion.user_catalog_seed && python -m app.ingestion.priority8_enrichment_seed
+    preDeployCommand: alembic upgrade head && python -m app.ingestion.production_catalog_bootstrap
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/v1/health
     envVars:

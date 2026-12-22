@@ -1,3 +1,4 @@
+from datetime import date
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from typing import Optional
 from uuid import UUID
@@ -35,8 +36,15 @@ class RegisterRequest(BaseModel):
     password: str = Field(..., min_length=8, max_length=128)
     first_name: Optional[str] = Field(None, max_length=100)
     last_name: Optional[str] = Field(None, max_length=100)
+    preferred_first_name: Optional[str] = Field(None, max_length=100)
+    date_of_birth: Optional[date] = None
+    phone_number: Optional[str] = Field(None, max_length=20)
     preferred_language: str = Field("fr-FR", max_length=10)
     citizenship_country: Optional[str] = Field(None, max_length=2)
+    country_of_residence: Optional[str] = Field(None, max_length=2)
+    address_line_1: Optional[str] = Field(None, max_length=200)
+    city: Optional[str] = Field(None, max_length=100)
+    applicant_type: Optional[str] = Field(None, max_length=20)
 
 
 class LoginRequest(BaseModel):

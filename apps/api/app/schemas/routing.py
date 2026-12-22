@@ -10,6 +10,8 @@ class ApplicationRouteSchema(BaseModel):
     institution_name: Optional[str] = None
     platform_name: str
     platform_type: str
+    destination_type: str = "application_portal"
+    destination_domain: Optional[str] = None
     country_code: str
     applicant_type: str
     official_url: str
@@ -151,9 +153,20 @@ class InstitutionRoutingResolutionSchema(BaseModel):
     institution_name: str
     applicant_type: str
     routing_status: str  # verified_available | needs_verification_only | no_verified_destination
+    portal_status: str = "no_verified_destination"
+    # verified | admissions_page_only | needs_verification | no_verified_destination | link_unavailable
     has_verified_destination: bool
+    destination_domain: Optional[str] = None
+    official_website: Optional[str] = None
+    admissions_website: Optional[str] = None
+    undergraduate_admissions_website: Optional[str] = None
+    graduate_admissions_website: Optional[str] = None
+    transfer_admissions_website: Optional[str] = None
+    international_admissions_website: Optional[str] = None
+    fallback_message: Optional[str] = None
     verified_routes: List[ApplicationRouteSchema] = []
     needs_verification_routes: List[ApplicationRouteSchema] = []
+    country_system_routes: List[ApplicationRouteSchema] = []
     excluded_unverified: List[Dict[str, str]] = []
     notice: Optional[str] = None
 

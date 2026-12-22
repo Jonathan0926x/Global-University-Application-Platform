@@ -6,34 +6,90 @@ import { auth } from "./auth";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
 
+export interface ExtracurricularActivityItem {
+  id?: string;
+  category: string;
+  activity_name: string;
+  organization?: string;
+  role_title?: string;
+  description?: string;
+  hours_per_week?: number;
+  weeks_per_year?: number;
+  display_order?: number;
+}
+
+export interface StandardizedTestItem {
+  id?: string;
+  test_type: string;
+  test_name?: string;
+  test_date?: string;
+  total_score?: string;
+  section_scores?: Record<string, unknown>;
+  score_reporting_status?: string;
+}
+
 export interface StudentProfile {
   id: string;
   user_id: string;
   first_name: string;
+  middle_name?: string;
   last_name: string;
   preferred_first_name?: string;
+  preferred_last_name?: string;
   name_format: string;
-  applicant_type: "first_year" | "transfer" | "both" | "undecided";
+  full_name_native_script?: string;
+  date_of_birth?: string;
+  gender?: string;
+  pronouns?: string;
+  phone_country_code?: string;
+  phone_number?: string;
+  address_line_1?: string;
+  address_line_2?: string;
+  city?: string;
+  state_province?: string;
+  postal_code?: string;
+  applicant_type: "first_year" | "transfer" | "graduate" | "both" | "undecided";
   intended_major?: string;
+  intended_degree_level?: string;
   intended_enrollment_term?: string;
+  intended_enrollment_year?: number;
   country_code?: string;
   country_of_residence?: string;
+  residency_status?: string;
+  secondary_interests?: string[];
+  preferred_countries?: string[];
+  languages_spoken?: Array<{ code: string; proficiency: string }>;
+  personal_background?: string;
+  financial_aid_interest?: string;
+  annual_budget_amount?: number | null;
+  annual_budget_currency?: string;
   profile_completion_pct: number;
   enrollments?: Array<{
     id: string;
+    institution_id?: string;
     institution_name_manual?: string;
+    institution_country?: string;
+    institution_city?: string;
     enrollment_type: string;
+    degree_type?: string;
+    major?: string;
     cumulative_gpa?: number;
     gpa_scale?: number;
     total_credits_earned?: number;
+    is_current_institution?: boolean;
     courses?: Array<{
       id: string;
       course_name: string;
       course_code?: string;
+      department?: string;
       grade?: string;
       credit_hours?: number;
+      status?: string;
+      academic_term?: string;
     }>;
   }>;
+  extracurriculars?: ExtracurricularActivityItem[];
+  standardized_tests?: StandardizedTestItem[];
 }
 
 export interface Institution {
@@ -88,6 +144,8 @@ export interface ApplicationRouteItem {
   redirect_chain_length?: number | null;
   last_checked_at: string;
   is_active: boolean;
+  destination_type?: string | null;
+  destination_domain?: string | null;
 }
 
 export interface InstitutionRoutingResolution {
@@ -95,9 +153,25 @@ export interface InstitutionRoutingResolution {
   institution_name: string;
   applicant_type: string;
   routing_status: "verified_available" | "needs_verification_only" | "no_verified_destination" | string;
+  portal_status?:
+    | "verified"
+    | "admissions_page_only"
+    | "needs_verification"
+    | "no_verified_destination"
+    | "link_unavailable"
+    | string;
   has_verified_destination: boolean;
+  destination_domain?: string | null;
+  official_website?: string | null;
+  admissions_website?: string | null;
+  undergraduate_admissions_website?: string | null;
+  graduate_admissions_website?: string | null;
+  transfer_admissions_website?: string | null;
+  international_admissions_website?: string | null;
+  fallback_message?: string | null;
   verified_routes: ApplicationRouteItem[];
   needs_verification_routes: ApplicationRouteItem[];
+  country_system_routes?: ApplicationRouteItem[];
   excluded_unverified: Array<{ platform_name: string; reason: string; verification_status: string }>;
   notice?: string | null;
 }
@@ -256,7 +330,7 @@ export interface ApplicationWorkspace {
   id: string;
   profile_id?: string;
   institution_id: string;
-  applicant_type: "first_year" | "transfer";
+  applicant_type: "first_year" | "transfer" | "graduate" | string;
   status: string;
   intended_major?: string;
   intended_term?: string;
@@ -317,6 +391,7 @@ export async function createOrUpdateProfile(data: Partial<StudentProfile>): Prom
 }
 
 export async function addEnrollment(enrollmentData: {
+  institution_id?: string;
   institution_name_manual: string;
   institution_country?: string;
   institution_city?: string;
@@ -340,6 +415,15 @@ export async function addEnrollment(enrollmentData: {
   return res.json();
 }
 
+export async function deleteEnrollment(enrollmentId: string) {
+  const res = await fetch(`${API_BASE_URL}/profile/enrollments/${enrollmentId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) throw new Error("Failed to remove enrollment record");
+  return res.json();
+}
+
 export async function addCourse(enrollmentId: string, courseData: {
   course_name: string;
   course_code?: string;
@@ -358,6 +442,53 @@ export async function addCourse(enrollmentId: string, courseData: {
     body: JSON.stringify(courseData),
   });
   if (!res.ok) throw new Error("Failed to add course record");
+  return res.json();
+}
+
+export async function deleteCourse(courseId: string) {
+  const res = await fetch(`${API_BASE_URL}/profile/courses/${courseId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) throw new Error("Failed to remove course record");
+  return res.json();
+}
+
+export async function addProfileActivity(activity: ExtracurricularActivityItem): Promise<ExtracurricularActivityItem> {
+  const res = await fetch(`${API_BASE_URL}/profile/activities`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(activity),
+  });
+  if (!res.ok) throw new Error("Failed to save extracurricular activity");
+  return res.json();
+}
+
+export async function deleteProfileActivity(activityId: string) {
+  const res = await fetch(`${API_BASE_URL}/profile/activities/${activityId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) throw new Error("Failed to remove activity");
+  return res.json();
+}
+
+export async function addProfileTest(testData: StandardizedTestItem): Promise<StandardizedTestItem> {
+  const res = await fetch(`${API_BASE_URL}/profile/tests`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(testData),
+  });
+  if (!res.ok) throw new Error("Failed to save test score");
+  return res.json();
+}
+
+export async function deleteProfileTest(testId: string) {
+  const res = await fetch(`${API_BASE_URL}/profile/tests/${testId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) throw new Error("Failed to remove test score");
   return res.json();
 }
 
@@ -391,7 +522,7 @@ export async function fetchApplications(applicantType?: string): Promise<Applica
 
 export async function createApplication(
   institutionId: string,
-  applicantType: "first_year" | "transfer",
+  applicantType: "first_year" | "transfer" | "graduate",
   intendedMajor?: string,
   intendedTerm?: string,
   routeId?: string
@@ -577,7 +708,16 @@ export async function uploadDocument(
     },
     body: formData,
   });
-  if (!res.ok) throw new Error("Failed to upload document");
+  if (!res.ok) {
+    let detail = "Failed to upload document";
+    try {
+      const errJson = await res.json();
+      if (errJson?.detail) detail = String(errJson.detail);
+    } catch {
+      // ignore JSON parse failure
+    }
+    throw new Error(detail);
+  }
   return res.json();
 }
 
@@ -760,12 +900,77 @@ export interface InstitutionSearchResponse {
 
 export interface InstitutionFilterOptions {
   total_institutions: number;
+  published_institutions?: number;
+  verified_institutions?: number;
+  needs_verification_institutions?: number;
   us_institutions: number;
-  countries: Array<{ code: string; count: number }>;
+  international_institutions?: number;
+  countries: Array<{ code: string; name?: string; count: number }>;
   regions?: Array<{ region: string; count: number }>;
   languages?: string[];
   us_states: string[];
+  states_provinces?: Array<{ country_code: string; state_province: string }>;
   institution_types: Array<{ type: string; count: number }>;
+  control_types?: Array<{ control: string; count: number }>;
+  currencies?: Array<{ currency: string; count: number }>;
+  degree_levels?: string[];
+}
+
+export interface InstitutionAutocompleteItem {
+  id: string;
+  official_name: string;
+  local_name?: string | null;
+  abbreviation?: string | null;
+  campus_name?: string | null;
+  country_code: string;
+  country_name?: string | null;
+  state_province?: string | null;
+  city?: string | null;
+  institution_type: string;
+  control_type?: string | null;
+  accepts_first_year: boolean;
+  accepts_transfer: boolean;
+  accepts_international: boolean;
+  is_verified: boolean;
+  catalog_status: "verified_admissions" | "verified_catalog" | "needs_verification" | "incomplete" | string;
+  has_portal_or_admissions_url: boolean;
+}
+
+export interface InstitutionAutocompleteResponse {
+  items: InstitutionAutocompleteItem[];
+  total: number;
+  page: number;
+  limit: number;
+  has_more: boolean;
+}
+
+export function countryCodeToFlag(code?: string | null): string {
+  const clean = (code || "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(clean)) return "🌐";
+  return String.fromCodePoint(...[...clean].map((c) => 0x1f1e6 - 65 + c.charCodeAt(0)));
+}
+
+export async function autocompleteInstitutions(params: {
+  q?: string;
+  country?: string;
+  accepts_first_year?: boolean;
+  accepts_transfer?: boolean;
+  accepts_international?: boolean;
+  page?: number;
+  limit?: number;
+}): Promise<InstitutionAutocompleteResponse> {
+  const qs = new URLSearchParams();
+  if (params.q) qs.append("q", params.q);
+  if (params.country) qs.append("country", params.country);
+  if (params.accepts_first_year !== undefined) qs.append("accepts_first_year", String(params.accepts_first_year));
+  if (params.accepts_transfer !== undefined) qs.append("accepts_transfer", String(params.accepts_transfer));
+  if (params.accepts_international !== undefined) qs.append("accepts_international", String(params.accepts_international));
+  qs.append("page", String(params.page || 1));
+  qs.append("limit", String(params.limit || 15));
+
+  const res = await fetch(`${API_BASE_URL}/institutions/autocomplete?${qs.toString()}`);
+  if (!res.ok) throw new Error("Failed to autocomplete institutions");
+  return res.json();
 }
 
 export async function fetchCountries(): Promise<CountryItem[]> {
@@ -795,12 +1000,29 @@ export async function searchInstitutions(params: {
   language?: string;
   degree_level?: string;
   state?: string;
+  city?: string;
   type?: string;
   control?: string;
+  program?: string;
+  cip_code?: string;
+  delivery_mode?: string;
   accepts_transfer?: boolean;
   accepts_first_year?: boolean;
+  accepts_international?: boolean;
+  has_verified_portal?: boolean;
+  has_deadlines?: boolean;
+  open_admissions?: boolean;
+  test_policy?: string;
+  accreditation_status?: string;
+  tuition_min?: number;
   tuition_max?: number;
+  include_unreported_tuition?: boolean;
+  currency?: string;
+  has_financial_aid?: boolean;
+  has_scholarships?: boolean;
   enrollment_min?: number;
+  enrollment_max?: number;
+  size_bucket?: string;
   sort?: string;
   page?: number;
   limit?: number;
@@ -812,12 +1034,29 @@ export async function searchInstitutions(params: {
   if (params.language) qs.append("language", params.language);
   if (params.degree_level) qs.append("degree_level", params.degree_level);
   if (params.state) qs.append("state", params.state);
+  if (params.city) qs.append("city", params.city);
   if (params.type) qs.append("type", params.type);
   if (params.control) qs.append("control", params.control);
+  if (params.program) qs.append("program", params.program);
+  if (params.cip_code) qs.append("cip_code", params.cip_code);
+  if (params.delivery_mode) qs.append("delivery_mode", params.delivery_mode);
   if (params.accepts_transfer !== undefined) qs.append("accepts_transfer", String(params.accepts_transfer));
   if (params.accepts_first_year !== undefined) qs.append("accepts_first_year", String(params.accepts_first_year));
+  if (params.accepts_international !== undefined) qs.append("accepts_international", String(params.accepts_international));
+  if (params.has_verified_portal !== undefined) qs.append("has_verified_portal", String(params.has_verified_portal));
+  if (params.has_deadlines !== undefined) qs.append("has_deadlines", String(params.has_deadlines));
+  if (params.open_admissions !== undefined) qs.append("open_admissions", String(params.open_admissions));
+  if (params.test_policy) qs.append("test_policy", params.test_policy);
+  if (params.accreditation_status) qs.append("accreditation_status", params.accreditation_status);
+  if (params.tuition_min !== undefined) qs.append("tuition_min", String(params.tuition_min));
   if (params.tuition_max !== undefined) qs.append("tuition_max", String(params.tuition_max));
+  if (params.include_unreported_tuition) qs.append("include_unreported_tuition", "true");
+  if (params.currency) qs.append("currency", params.currency);
+  if (params.has_financial_aid !== undefined) qs.append("has_financial_aid", String(params.has_financial_aid));
+  if (params.has_scholarships !== undefined) qs.append("has_scholarships", String(params.has_scholarships));
   if (params.enrollment_min !== undefined) qs.append("enrollment_min", String(params.enrollment_min));
+  if (params.enrollment_max !== undefined) qs.append("enrollment_max", String(params.enrollment_max));
+  if (params.size_bucket) qs.append("size_bucket", params.size_bucket);
   if (params.sort) qs.append("sort", params.sort);
   qs.append("page", String(params.page || 1));
   qs.append("limit", String(params.limit || 24));
@@ -1006,6 +1245,7 @@ export async function fetchPersonalizedChecklist(
   id: string,
   params?: { applicant_type?: string; major?: string; academic_year?: string }
 ): Promise<DynamicChecklistResponse | null> {
+  if (!auth.getSession().isAuthenticated) return null;
   try {
     const qs = new URLSearchParams();
     if (params?.applicant_type) qs.append("applicant_type", params.applicant_type);
@@ -1405,10 +1645,10 @@ export async function fetchRoutingDirectory(params?: {
 
 export async function fetchInstitutionRouting(
   institutionId: string,
-  applicantType: "first_year" | "transfer" = "first_year"
+  applicantType: "first_year" | "transfer" | "graduate" | "international_first_year" | string = "first_year"
 ): Promise<InstitutionRoutingResolution | null> {
   const res = await fetch(
-    `${API_BASE_URL}/routing/institutions/${institutionId}?applicant_type=${applicantType}`
+    `${API_BASE_URL}/routing/institutions/${institutionId}?applicant_type=${encodeURIComponent(applicantType)}`
   );
   if (!res.ok) return null;
   return res.json();
@@ -2236,4 +2476,518 @@ export async function fetchCatalogCoverageAudit(): Promise<CatalogCoverageAuditR
   });
   if (!res.ok) throw new Error("Failed to fetch catalog coverage audit");
   return res.json();
+}
+
+// ============================================================================
+// Phase 5 & 6: Common App-Inspired Unified International Application Workspace
+// ============================================================================
+
+export interface SavedInstitutionItem {
+  id: string;
+  institution_id: string;
+  official_name: string;
+  country_code: string;
+  city?: string | null;
+  state_province?: string | null;
+  institution_type: string;
+  is_verified: boolean;
+  priority_tier: string;
+  notes?: string | null;
+  created_at: string;
+}
+
+export interface QuestionPromptWithResponse {
+  prompt_id: string;
+  institution_id?: string | null;
+  institution_name?: string | null;
+  question_key: string;
+  scope: "shared" | "institution_specific" | string;
+  applicant_type: string;
+  category: string;
+  input_type: "short_answer" | "long_essay" | "multiple_choice" | "yes_no" | "date" | string;
+  prompt_text: string;
+  prompt_translations: Record<string, string>;
+  options_json: string[];
+  word_limit?: number | null;
+  char_limit?: number | null;
+  is_required: boolean;
+  verification_status: string;
+  shared_response_text?: string | null;
+  shared_response_json?: unknown;
+  application_response_text?: string | null;
+  application_response_json?: unknown;
+  effective_response_text?: string | null;
+  effective_response_json?: unknown;
+  is_reused_from_shared: boolean;
+  has_application_override: boolean;
+  status: string;
+}
+
+export interface StudentEssayItem {
+  id: string;
+  profile_id: string;
+  application_id?: string | null;
+  institution_name?: string | null;
+  parent_essay_id?: string | null;
+  essay_type: string;
+  title: string;
+  prompt_text?: string | null;
+  body_text: string;
+  word_count: number;
+  char_count: number;
+  word_limit?: number | null;
+  char_limit?: number | null;
+  over_word_limit: boolean;
+  over_char_limit: boolean;
+  status: "draft" | "in_review" | "final" | string;
+  required_by_applications: Array<{ application_id: string; institution_name: string; applicant_type: string }>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RecommenderItem {
+  id: string;
+  recommender_type: string;
+  full_name: string;
+  title_or_subject?: string | null;
+  institution_or_organization?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  relationship_description?: string | null;
+  years_known?: number | null;
+  notes?: string | null;
+  created_at: string;
+}
+
+export interface ApplicationRecommendationItem {
+  id: string;
+  application_id: string;
+  institution_name?: string | null;
+  recommender_id: string;
+  recommender_name: string;
+  recommender_type: string;
+  recommender_email?: string | null;
+  requirement_role: string;
+  status: string;
+  delivery_mode: string;
+  submission_instructions?: string | null;
+  notes?: string | null;
+  updated_at: string;
+}
+
+export interface DocumentChecklistRecord {
+  id: string;
+  document_category: string;
+  title: string;
+  issuing_institution?: string | null;
+  country_code?: string | null;
+  document_language?: string | null;
+  needs_certified_translation: boolean;
+  needs_credential_evaluation: boolean;
+  readiness_status: string;
+  expiration_or_due_date?: string | null;
+  notes?: string | null;
+  linked_applications: Array<{
+    link_id: string;
+    application_id: string;
+    institution_name: string;
+    portal_submission_status: string;
+  }>;
+  updated_at: string;
+}
+
+export interface UnifiedDeadlineEvent {
+  id: string;
+  source_kind: string;
+  application_id?: string | null;
+  institution_id?: string | null;
+  institution_name: string;
+  country_code?: string | null;
+  title: string;
+  deadline_type: string;
+  intake_term?: string | null;
+  deadline_date?: string | null;
+  timezone?: string | null;
+  days_remaining?: number | null;
+  status_bucket: "upcoming" | "urgent" | "overdue" | "rolling" | "not_verified" | string;
+  verification_status: string;
+  source_name?: string | null;
+  source_url?: string | null;
+  notes?: string | null;
+}
+
+export interface ApplicationReadinessReview {
+  application_id: string;
+  institution_id: string;
+  institution_name: string;
+  country_code: string;
+  applicant_type: string;
+  intended_major?: string | null;
+  intended_term?: string | null;
+  status: string;
+  overall_readiness_pct: number;
+  is_ready_for_portal_handoff: boolean;
+  completed_requirements: Array<{ id: string; title: string; category: string; verification_status?: string }>;
+  missing_requirements: Array<{ id: string; title: string; category: string; importance: string; status: string }>;
+  questions_completed: number;
+  questions_total: number;
+  incomplete_questions: string[];
+  essays_linked: number;
+  incomplete_essays: Array<{ id: string; title: string; status: string; word_count: number; word_limit?: number | null; over_limit: boolean }>;
+  documents_linked: number;
+  missing_documents: string[];
+  recommendations_summary: Array<{ id: string; recommender_name: string; role: string; status: string }>;
+  deadlines: DeadlineCountdownItem[];
+  portal_status: string;
+  destination_domain?: string | null;
+  portal_url?: string | null;
+  admissions_website?: string | null;
+  fallback_message?: string | null;
+  warnings: string[];
+}
+
+export interface UnifiedDashboardSummary {
+  counters: {
+    total_selected: number;
+    saved_shortlist: number;
+    in_progress: number;
+    awaiting_documents: number;
+    ready_for_submission: number;
+    upcoming_deadlines: number;
+    reported_submitted: number;
+    requiring_attention: number;
+  };
+  applications: Array<{
+    application_id: string;
+    institution_id: string;
+    institution_name: string;
+    country_code: string;
+    city?: string | null;
+    degree_level: string;
+    applicant_type: string;
+    intended_major?: string | null;
+    intended_term?: string | null;
+    status: string;
+    readiness_pct: number;
+    requirements_completed: number;
+    requirements_total: number;
+    missing_documents_count: number;
+    next_deadline_date?: string | null;
+    next_deadline_days?: number | null;
+    deadline_verified: boolean;
+    portal_status: string;
+    destination_domain?: string | null;
+    portal_url?: string | null;
+    admissions_website?: string | null;
+  }>;
+}
+
+export async function fetchSavedInstitutions(): Promise<SavedInstitutionItem[]> {
+  if (!auth.getSession().isAuthenticated) return [];
+  try {
+    const res = await fetch(`${API_BASE_URL}/workspace/saved-institutions`, {
+      headers: { ...auth.getAuthHeader() },
+    });
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}
+
+export async function saveInstitutionToShortlist(
+  institutionId: string,
+  priorityTier: string = "interested",
+  notes?: string
+): Promise<SavedInstitutionItem> {
+  const res = await fetch(`${API_BASE_URL}/workspace/saved-institutions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify({ institution_id: institutionId, priority_tier: priorityTier, notes }),
+  });
+  if (!res.ok) throw new Error("Please sign in to save universities to your shortlist.");
+  return res.json();
+}
+
+export async function removeSavedInstitution(institutionId: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/workspace/saved-institutions/${institutionId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) throw new Error("Failed to remove saved university");
+}
+
+export async function fetchApplicationQuestions(applicationId?: string): Promise<QuestionPromptWithResponse[]> {
+  const url = applicationId
+    ? `${API_BASE_URL}/workspace/questions?application_id=${applicationId}`
+    : `${API_BASE_URL}/workspace/questions`;
+  const res = await fetch(url, { headers: { ...auth.getAuthHeader() } });
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function saveQuestionResponse(payload: {
+  question_key: string;
+  prompt_id?: string;
+  application_id?: string;
+  response_text?: string;
+  response_json?: unknown;
+  save_as_shared?: boolean;
+  status?: string;
+}) {
+  const res = await fetch(`${API_BASE_URL}/workspace/questions/respond`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error("Failed to save question response");
+  return res.json();
+}
+
+export async function fetchStudentEssays(applicationId?: string): Promise<StudentEssayItem[]> {
+  const url = applicationId
+    ? `${API_BASE_URL}/workspace/essays?application_id=${applicationId}`
+    : `${API_BASE_URL}/workspace/essays`;
+  const res = await fetch(url, { headers: { ...auth.getAuthHeader() } });
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function createStudentEssay(payload: {
+  title: string;
+  essay_type?: string;
+  prompt_text?: string;
+  body_text?: string;
+  application_id?: string;
+  word_limit?: number;
+  char_limit?: number;
+  status?: string;
+}): Promise<StudentEssayItem> {
+  const res = await fetch(`${API_BASE_URL}/workspace/essays`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error("Failed to create essay draft");
+  return res.json();
+}
+
+export async function updateStudentEssay(
+  essayId: string,
+  payload: Partial<{
+    title: string;
+    essay_type: string;
+    prompt_text: string;
+    body_text: string;
+    application_id: string | null;
+    word_limit: number | null;
+    char_limit: number | null;
+    status: string;
+  }>
+): Promise<StudentEssayItem> {
+  const res = await fetch(`${API_BASE_URL}/workspace/essays/${essayId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error("Failed to save essay draft");
+  return res.json();
+}
+
+export async function duplicateStudentEssay(
+  essayId: string,
+  targetApplicationId?: string,
+  newTitle?: string
+): Promise<StudentEssayItem> {
+  const res = await fetch(`${API_BASE_URL}/workspace/essays/${essayId}/duplicate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify({ target_application_id: targetApplicationId || null, new_title: newTitle }),
+  });
+  if (!res.ok) throw new Error("Failed to duplicate essay draft");
+  return res.json();
+}
+
+export async function deleteStudentEssay(essayId: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/workspace/essays/${essayId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) throw new Error("Failed to delete essay draft");
+}
+
+export async function fetchRecommenders(): Promise<{
+  email_delivery_configured: boolean;
+  delivery_notice: string;
+  items: RecommenderItem[];
+}> {
+  const res = await fetch(`${API_BASE_URL}/workspace/recommenders`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) return { email_delivery_configured: false, delivery_notice: "", items: [] };
+  return res.json();
+}
+
+export async function createRecommender(payload: {
+  recommender_type: string;
+  full_name: string;
+  title_or_subject?: string;
+  institution_or_organization?: string;
+  email?: string;
+  phone?: string;
+  relationship_description?: string;
+  years_known?: number;
+  notes?: string;
+}): Promise<RecommenderItem> {
+  const res = await fetch(`${API_BASE_URL}/workspace/recommenders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error("Failed to save recommender");
+  return res.json();
+}
+
+export async function deleteRecommender(recommenderId: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/workspace/recommenders/${recommenderId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) throw new Error("Failed to remove recommender");
+}
+
+export async function fetchApplicationRecommendations(applicationId?: string): Promise<ApplicationRecommendationItem[]> {
+  const url = applicationId
+    ? `${API_BASE_URL}/workspace/recommendations?application_id=${applicationId}`
+    : `${API_BASE_URL}/workspace/recommendations`;
+  const res = await fetch(url, { headers: { ...auth.getAuthHeader() } });
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function linkRecommenderToApplication(payload: {
+  application_id: string;
+  recommender_id: string;
+  requirement_role: string;
+  status?: string;
+  submission_instructions?: string;
+  notes?: string;
+}): Promise<ApplicationRecommendationItem> {
+  const res = await fetch(`${API_BASE_URL}/workspace/recommendations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error("Failed to assign recommender to application");
+  return res.json();
+}
+
+export async function updateApplicationRecommendation(
+  recommendationId: string,
+  payload: Partial<{ status: string; requirement_role: string; submission_instructions: string; notes: string }>
+): Promise<ApplicationRecommendationItem> {
+  const res = await fetch(`${API_BASE_URL}/workspace/recommendations/${recommendationId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error("Failed to update recommendation status");
+  return res.json();
+}
+
+export async function fetchDocumentChecklistRecords(): Promise<{
+  uploads_enabled: boolean;
+  upload_guard_notice?: string | null;
+  items: DocumentChecklistRecord[];
+}> {
+  const res = await fetch(`${API_BASE_URL}/workspace/document-records`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) return { uploads_enabled: false, items: [] };
+  return res.json();
+}
+
+export async function createDocumentChecklistRecord(payload: {
+  document_category: string;
+  title: string;
+  issuing_institution?: string;
+  country_code?: string;
+  document_language?: string;
+  needs_certified_translation?: boolean;
+  needs_credential_evaluation?: boolean;
+  readiness_status?: string;
+  expiration_or_due_date?: string;
+  notes?: string;
+  link_application_ids?: string[];
+}): Promise<DocumentChecklistRecord> {
+  const res = await fetch(`${API_BASE_URL}/workspace/document-records`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error("Failed to create document checklist record");
+  return res.json();
+}
+
+export async function updateDocumentChecklistRecord(
+  recordId: string,
+  payload: Partial<{ readiness_status: string; needs_certified_translation: boolean; needs_credential_evaluation: boolean; notes: string }>
+): Promise<DocumentChecklistRecord> {
+  const res = await fetch(`${API_BASE_URL}/workspace/document-records/${recordId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error("Failed to update document record");
+  return res.json();
+}
+
+export async function linkDocumentRecordToApplication(payload: {
+  document_record_id: string;
+  application_id: string;
+  portal_submission_status?: string;
+}) {
+  const res = await fetch(`${API_BASE_URL}/workspace/document-links`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error("Failed to link document to application");
+  return res.json();
+}
+
+export async function deleteDocumentChecklistRecord(recordId: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/workspace/document-records/${recordId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) throw new Error("Failed to delete document record");
+}
+
+export async function fetchUnifiedDeadlines(): Promise<UnifiedDeadlineEvent[]> {
+  const res = await fetch(`${API_BASE_URL}/workspace/deadlines`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function fetchApplicationReadinessReview(applicationId: string): Promise<ApplicationReadinessReview | null> {
+  const res = await fetch(`${API_BASE_URL}/workspace/applications/${applicationId}/readiness-review`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+export async function fetchUnifiedDashboardSummary(): Promise<UnifiedDashboardSummary | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/workspace/dashboard-summary`, {
+      headers: { ...auth.getAuthHeader() },
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
 }

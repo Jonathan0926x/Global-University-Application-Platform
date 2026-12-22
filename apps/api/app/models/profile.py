@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import Column, String, Integer, SmallInteger, Date, DateTime, ForeignKey, CHAR
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Column, String, Integer, SmallInteger, Date, DateTime, ForeignKey, CHAR, Numeric, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -47,6 +47,13 @@ class StudentProfile(Base):
     intended_enrollment_year = Column(Integer, nullable=True)
     intended_major = Column(String(200), nullable=True)
     intended_degree_level = Column(String(30), default="bachelors")
+    secondary_interests = Column(JSONB, default=list)
+    preferred_countries = Column(JSONB, default=list)
+    languages_spoken = Column(JSONB, default=list)
+    personal_background = Column(Text, nullable=True)
+    financial_aid_interest = Column(String(40), nullable=True)
+    annual_budget_amount = Column(Numeric(10, 2), nullable=True)
+    annual_budget_currency = Column(CHAR(3), default="USD", nullable=True)
 
     # Progress & Completion
     profile_completion_pct = Column(SmallInteger, default=0)

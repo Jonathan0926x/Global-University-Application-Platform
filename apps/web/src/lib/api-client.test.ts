@@ -277,6 +277,51 @@ test("Phase 4.2 structured eligibility reason codes and rule dimensions cover al
   assert.equal(arCitLabel, "الجنسية");
 });
 
+test("Master Directive: every MVP_TRANSLATIONS key has non-empty en-US, fr-FR, and ht-HT translations", async () => {
+  const { MVP_TRANSLATIONS } = await import("./i18n/mvp-translations.ts");
+  const REQUIRED_LOCALES = ["en-US", "fr-FR", "ht-HT"] as const;
+  const entries = Object.entries(MVP_TRANSLATIONS);
+  assert.ok(entries.length >= 250, `Expected >=250 translation keys, got ${entries.length}`);
 
+  for (const [key, map] of entries) {
+    for (const loc of REQUIRED_LOCALES) {
+      const val = map[loc];
+      assert.ok(val && val.trim().length > 0, `Missing or empty translation for key "${key}" in locale "${loc}"`);
+    }
+  }
 
+  // Verify Stage 12 exact fallback message in English and localized versions in FR/HT
+  assert.equal(
+    translate("portal.fallback_exact", "en-US"),
+    "We have not yet verified this university's application portal. Visit the official admissions website to locate its application instructions."
+  );
+  assert.equal(translate("portal.open_btn", "en-US"), "Open Official Application Portal");
+  assert.ok(translate("portal.open_btn", "fr-FR").toLowerCase().includes("portail officiel"));
+  assert.ok(translate("portal.open_btn", "ht-HT").toLowerCase().includes("pòtay"));
 
+  // Verify all 7 Section 7 dashboard counter keys translate in EN, FR, and HT
+  const counterKeys = [
+    "dash.cnt_total_selected",
+    "dash.cnt_in_progress",
+    "dash.cnt_awaiting_docs",
+    "dash.cnt_ready",
+    "dash.cnt_upcoming_deadlines",
+    "dash.cnt_reported_submitted",
+    "dash.cnt_attention",
+  ];
+  for (const k of counterKeys) {
+    for (const loc of REQUIRED_LOCALES) {
+      const v = translate(k, loc);
+      assert.ok(v && v !== k, `Dashboard counter key ${k} missing for ${loc}`);
+    }
+  }
+});
+
+test("Master Directive: countryCodeToFlag converts ISO-3166-1 alpha-2 codes cleanly", async () => {
+  const { countryCodeToFlag } = await import("./i18n/formatters.ts");
+  assert.equal(countryCodeToFlag("HT"), "🇭🇹");
+  assert.equal(countryCodeToFlag("ca"), "🇨🇦");
+  assert.equal(countryCodeToFlag("FR"), "🇫🇷");
+  assert.equal(countryCodeToFlag(""), "🌐");
+  assert.equal(countryCodeToFlag("INVALID"), "🌐");
+});

@@ -5,48 +5,31 @@ import Link from "next/link";
 import {
   GraduationCap,
   CheckCircle2,
-  AlertCircle,
   FileText,
   Building2,
-  Calendar,
   Send,
   Plus,
 } from "lucide-react";
 import {
-  fetchInstitutions,
   fetchApplications,
   createApplication,
   refreshApplicationChecklist,
-  Institution,
   ApplicationWorkspace,
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
+import { UniversityAutocomplete } from "@/components/universities/UniversityAutocomplete";
 
 export default function FirstYearPortalPage() {
   const { t } = useI18n();
-  const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [applications, setApplications] = useState<ApplicationWorkspace[]>([]);
   const [selectedInstId, setSelectedInstId] = useState<string>("");
-  const [major, setMajor] = useState("Computer Science");
+  const [major, setMajor] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    async function loadData() {
-      try {
-        const [instList, appList] = await Promise.all([
-          fetchInstitutions({ accepts_first_year: true }),
-          fetchApplications("first_year"),
-        ]);
-        setInstitutions(instList);
-        setApplications(appList);
-        if (instList.length > 0) {
-          setSelectedInstId(instList[0].id);
-        }
-      } catch (err) {
-        console.error("Error loading first-year data:", err);
-      }
-    }
-    loadData();
+    fetchApplications("first_year")
+      .then(setApplications)
+      .catch((err) => console.error("Error loading first-year data:", err));
   }, []);
 
   const handleCreateWorkspace = async (e: React.FormEvent) => {
@@ -54,8 +37,8 @@ export default function FirstYearPortalPage() {
     if (!selectedInstId) return;
     setSubmitting(true);
     try {
-      const newApp = await createApplication(selectedInstId, "first_year", major);
-      setApplications([newApp, ...applications]);
+      const newApp = await createApplication(selectedInstId, "first_year", major || undefined);
+      setApplications((prev) => [newApp, ...prev.filter((a) => a.id !== newApp.id)]);
     } catch (err) {
       console.error("Failed to create workspace:", err);
     } finally {
@@ -101,39 +84,34 @@ export default function FirstYearPortalPage() {
           <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs sticky top-24">
             <h2 className="text-base font-bold text-zinc-900 flex items-center gap-2">
               <Plus className="h-4 w-4 text-indigo-600" />
-              Add First-Year Target Institution
+              {t("fy.add_target_heading", "Add First-Year Target Institution")}
             </h2>
             <p className="mt-1 text-xs text-zinc-500">
-              Create an application workspace with auto-generated first-year checklists.
+              {t("fy.add_target_desc", "Search any university across the global catalog to generate a first-year checklist.")}
             </p>
 
             <form onSubmit={handleCreateWorkspace} className="mt-5 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  Select University
+                  {t("app.target_institution", "Target Institution")}
                 </label>
-                <select
+                <UniversityAutocomplete
                   value={selectedInstId}
-                  onChange={(e) => setSelectedInstId(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-indigo-600 focus:outline-hidden"
-                >
-                  {institutions.map((inst) => (
-                    <option key={inst.id} value={inst.id}>
-                      {inst.official_name} ({inst.state_province}, {inst.country_code})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(id) => setSelectedInstId(id)}
+                  acceptsFirstYear={true}
+                  ariaLabel={t("app.target_institution", "Target Institution")}
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  Intended Major
+                  {t("app.intended_major", "Intended Major")}
                 </label>
                 <input
                   type="text"
                   value={major}
                   onChange={(e) => setMajor(e.target.value)}
-                  placeholder="e.g. Electrical Engineering"
+                  placeholder={t("prof.intended_major_placeholder", "e.g. Computer Science, Medicine, Law...")}
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-indigo-600 focus:outline-hidden"
                 />
               </div>
@@ -143,7 +121,7 @@ export default function FirstYearPortalPage() {
                 disabled={submitting || !selectedInstId}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-zinc-800 disabled:opacity-50 transition-colors"
               >
-                {submitting ? "Initializing..." : "Create Application Workspace"}
+                {submitting ? t("common.creating", "Creating...") : t("app.start_workspace", "Create Application Workspace")}
               </button>
             </form>
           </div>
@@ -153,16 +131,22 @@ export default function FirstYearPortalPage() {
         <div className="lg:col-span-2 space-y-6">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-zinc-900">
-              Active First-Year Workspaces ({applications.length})
+              {t("fy.active_workspaces", "Active First-Year Workspaces")} ({applications.length})
             </h2>
-            <span className="text-xs text-zinc-500">All data automatically linked from your Universal Profile</span>
+            <span className="text-xs text-zinc-500">
+              {t("fy.linked_profile_note", "Linked from your Universal Student Profile")}
+            </span>
           </div>
 
           {applications.length === 0 ? (
             <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-10 text-center">
               <GraduationCap className="mx-auto h-8 w-8 text-zinc-400" />
-              <p className="mt-2 text-sm font-semibold text-zinc-700">No first-year workspaces created yet.</p>
-              <p className="text-xs text-zinc-500">Select an institution on the left to start your first application.</p>
+              <p className="mt-2 text-sm font-semibold text-zinc-700">
+                {t("app.empty_tracker_title", "No first-year workspaces created yet.")}
+              </p>
+              <p className="text-xs text-zinc-500">
+                {t("app.empty_tracker_desc", "Search and select an institution on the left to start your first application.")}
+              </p>
             </div>
           ) : (
             applications.map((app) => (
@@ -174,20 +158,24 @@ export default function FirstYearPortalPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="rounded-md bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700 uppercase">
-                        First-Year Portal
+                        {t("common.first_year", "First-Year")}
                       </span>
                       <h3 className="text-base font-bold text-zinc-900">
-                        {app.institution?.official_name || "University"}
+                        {app.institution?.official_name || t("dash.institution_fallback", "University")}
                       </h3>
                     </div>
                     <p className="mt-1 text-xs text-zinc-500">
-                      Major: <span className="font-semibold text-zinc-700">{app.intended_major}</span> • Term: {app.intended_term || "Fall 2027"}
+                      {t("dash.intended_major", "Major")}:{" "}
+                      <span className="font-semibold text-zinc-700">
+                        {app.intended_major || t("common.undeclared", "Undeclared")}
+                      </span>{" "}
+                      • {t("dash.target_term", "Term")}: {app.intended_term || "Fall 2027"}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-3 flex-wrap">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-zinc-500">Readiness:</span>
+                      <span className="text-xs font-medium text-zinc-500">{t("app.readiness_label", "Readiness")}:</span>
                       <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700 border border-emerald-200">
                         {app.readiness_pct}%
                       </span>
@@ -202,13 +190,13 @@ export default function FirstYearPortalPage() {
                       }}
                       className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50"
                     >
-                      Refresh Checklist
+                      {t("app.sync_checklist", "Sync Checklist")}
                     </button>
                     <Link
                       href={`/universities/${app.institution_id}`}
                       className="text-[11px] font-semibold text-indigo-600 hover:underline"
                     >
-                      Requirements Profile →
+                      {t("app.university_requirements", "University Requirements")} →
                     </Link>
                   </div>
                 </div>
@@ -216,7 +204,7 @@ export default function FirstYearPortalPage() {
                 {/* Requirement Checklist */}
                 <div className="mt-4">
                   <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                    Application Requirement Checklist
+                    {t("dash.req_progress", "Application Requirement Checklist")}
                   </span>
                   <div className="mt-3 space-y-2.5">
                     {app.requirements_status.map((req) => (
@@ -234,11 +222,11 @@ export default function FirstYearPortalPage() {
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-semibold text-zinc-900">{req.title}</span>
                               <span className="rounded-full bg-zinc-200 px-1.5 py-0.2 text-[9px] font-medium text-zinc-700 uppercase">
-                                {req.importance}
+                                {t(`req.imp.${req.importance}`, req.importance)}
                               </span>
                               {req.verification_status === "verified" && (
                                 <span className="rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 text-[9px] font-semibold text-emerald-700 uppercase">
-                                  verified
+                                  {t("univ.badge_verified", "VERIFIED")}
                                 </span>
                               )}
                             </div>
@@ -254,7 +242,7 @@ export default function FirstYearPortalPage() {
                               rel="noreferrer"
                               className="text-[10px] font-semibold text-indigo-600 hover:underline"
                             >
-                              Official Source ↗
+                              {t("app.source_label", "Source")} ↗
                             </a>
                           )}
                           <span className="font-medium capitalize text-zinc-600 text-[11px]">
@@ -266,18 +254,22 @@ export default function FirstYearPortalPage() {
                   </div>
                 </div>
 
-                {/* Official Routing Notice (Milestone 7 Honest External Destination) */}
+                {/* Official Routing Notice */}
                 <div className="mt-5 rounded-lg bg-zinc-50 border border-zinc-200/80 p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-zinc-600">
                     <Building2 className="h-4 w-4 text-zinc-400 shrink-0" />
                     {app.verified_routes && app.verified_routes.length > 0 ? (
                       <span>
-                        Verified Official Destination:{" "}
+                        {t("app.verified_portal_available", "Verified Official Destination:")}{" "}
                         <strong className="text-zinc-900">{app.verified_routes[0].platform_name}</strong>
                       </span>
                     ) : (
                       <span>
-                        {app.routing_notice || "Verify the institution's official destination in the Application Routing Tracker."}
+                        {app.routing_notice ||
+                          t(
+                            "portal.fallback_exact",
+                            "We have not yet verified this university's application portal. Visit the official admissions website to locate its application instructions."
+                          )}
                       </span>
                     )}
                   </div>
@@ -285,7 +277,7 @@ export default function FirstYearPortalPage() {
                     href={`/applications?pathway=first_year&institution_id=${app.institution_id}`}
                     className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-700 shrink-0"
                   >
-                    Open Routing & External Portal <Send className="h-3 w-3" />
+                    {t("portal.open_btn", "Open Official Application Portal")} <Send className="h-3 w-3" />
                   </Link>
                 </div>
               </div>

@@ -82,18 +82,56 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.flush()
 
     cit_code = payload.citizenship_country.strip().upper()[:2] if payload.citizenship_country else None
+    res_code = (
+        payload.country_of_residence.strip().upper()[:2]
+        if payload.country_of_residence
+        else cit_code
+    )
+    app_type = (
+        payload.applicant_type.strip().lower()
+        if payload.applicant_type in ("first_year", "transfer", "graduate", "both", "undecided")
+        else "undecided"
+    )
     profile = StudentProfile(
         user_id=user.id,
         first_name=(payload.first_name or "").strip() or None,
         last_name=(payload.last_name or "").strip() or None,
+        preferred_first_name=(payload.preferred_first_name or "").strip() or None,
+        date_of_birth=payload.date_of_birth,
+        phone_number=(payload.phone_number or "").strip() or None,
         country_code=cit_code,
-        applicant_type="undecided",
+        country_of_residence=res_code,
+        address_line_1=(payload.address_line_1 or "").strip() or None,
+        city=(payload.city or "").strip() or None,
+        applicant_type=app_type,
         profile_completion_pct=0,
     )
-    # Recompute honest completion percentage
-    completed_fields = sum(1 for v in (profile.first_name, profile.last_name, profile.country_code) if v)
-    profile.profile_completion_pct = int(round((completed_fields / 8) * 100))
+    completed_fields = sum(
+        1
+        for v in (
+            profile.first_name,
+            profile.last_name,
+            profile.country_code,
+            profile.country_of_residence,
+            profile.date_of_birth,
+            profile.phone_number,
+            profile.applicant_type if profile.applicant_type != "undecided" else None,
+        )
+        if v
+    )
+    profile.profile_completion_pct = min(100, int(round((completed_fields / 8) * 100)))
     db.add(profile)
+    db.flush()
+    if cit_code:
+        from app.models.profile import CitizenshipRecord
+        db.add(
+            CitizenshipRecord(
+                profile_id=profile.id,
+                country_code=cit_code,
+                citizenship_type="citizen",
+                is_primary="Y",
+            )
+        )
     db.commit()
     db.refresh(user)
     db.refresh(profile)

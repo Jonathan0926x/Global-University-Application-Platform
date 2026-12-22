@@ -5,8 +5,6 @@ import Link from "next/link";
 import {
   ArrowRightLeft,
   CheckCircle2,
-  AlertCircle,
-  FileText,
   Building2,
   Plus,
   BookOpen,
@@ -14,36 +12,36 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
-  fetchInstitutions,
   fetchApplications,
   createApplication,
   refreshApplicationChecklist,
-  Institution,
+  searchInstitutions,
   ApplicationWorkspace,
+  Institution,
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
 import { TransferCreditIntelligencePanel } from "@/components/transfer/TransferCreditIntelligencePanel";
+import { UniversityAutocomplete } from "@/components/universities/UniversityAutocomplete";
 
 export default function TransferPortalPage() {
   const { t } = useI18n();
-  const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [applications, setApplications] = useState<ApplicationWorkspace[]>([]);
   const [selectedInstId, setSelectedInstId] = useState<string>("");
+  const [selectedInstSummary, setSelectedInstSummary] = useState<Institution[]>([]);
   const [major, setMajor] = useState("Computer Science");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [instList, appList] = await Promise.all([
-          fetchInstitutions({ accepts_transfer: true }),
+        const [appList, ucbSearch] = await Promise.all([
           fetchApplications("transfer"),
+          searchInstitutions({ q: "University of California, Berkeley", accepts_transfer: true, limit: 1 }),
         ]);
-        setInstitutions(instList);
         setApplications(appList);
-        if (instList.length > 0) {
-          const berkeley = instList.find((i) => i.official_name.includes("Berkeley"));
-          setSelectedInstId(berkeley ? berkeley.id : instList[0].id);
+        if (ucbSearch.items[0]) {
+          setSelectedInstId(ucbSearch.items[0].id);
+          setSelectedInstSummary([ucbSearch.items[0]]);
         }
       } catch (err) {
         console.error("Error loading transfer data:", err);
@@ -58,7 +56,7 @@ export default function TransferPortalPage() {
     setSubmitting(true);
     try {
       const newApp = await createApplication(selectedInstId, "transfer", major);
-      setApplications([newApp, ...applications]);
+      setApplications((prev) => [newApp, ...prev.filter((a) => a.id !== newApp.id)]);
     } catch (err) {
       console.error("Failed to create workspace:", err);
     } finally {
@@ -104,39 +102,48 @@ export default function TransferPortalPage() {
           <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs sticky top-24">
             <h2 className="text-base font-bold text-zinc-900 flex items-center gap-2">
               <Plus className="h-4 w-4 text-sky-600" />
-              Add Transfer Target Destination
+              {t("transfer.add_target_heading", "Add Transfer Target Destination")}
             </h2>
             <p className="mt-1 text-xs text-zinc-500">
-              Initializes a transfer workspace with course articulation audits.
+              {t("transfer.add_target_desc", "Search any transfer-accepting institution worldwide to evaluate articulation and requirements.")}
             </p>
 
             <form onSubmit={handleCreateWorkspace} className="mt-5 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  Target Destination University
+                  {t("app.target_institution", "Target Destination University")}
                 </label>
-                <select
+                <UniversityAutocomplete
                   value={selectedInstId}
-                  onChange={(e) => setSelectedInstId(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-sky-600 focus:outline-hidden"
-                >
-                  {institutions.map((inst) => (
-                    <option key={inst.id} value={inst.id}>
-                      {inst.official_name} ({inst.state_province})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(id, item) => {
+                    setSelectedInstId(id);
+                    if (item) {
+                      setSelectedInstSummary([
+                        {
+                          id: item.id,
+                          official_name: item.official_name,
+                          country_code: item.country_code,
+                          state_province: item.state_province || undefined,
+                          city: item.city || undefined,
+                          institution_type: item.institution_type,
+                        },
+                      ]);
+                    }
+                  }}
+                  acceptsTransfer={true}
+                  ariaLabel={t("app.target_institution", "Target Destination University")}
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  Intended Major
+                  {t("app.intended_major", "Intended Major")}
                 </label>
                 <input
                   type="text"
                   value={major}
                   onChange={(e) => setMajor(e.target.value)}
-                  placeholder="e.g. Computer Science"
+                  placeholder={t("prof.intended_major_placeholder", "e.g. Computer Science")}
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-800 focus:border-sky-600 focus:outline-hidden"
                 />
               </div>
@@ -144,7 +151,10 @@ export default function TransferPortalPage() {
               <div className="rounded-lg bg-sky-50/60 p-3 text-[11px] text-sky-800 border border-sky-100 flex items-start gap-2">
                 <Sparkles className="h-4 w-4 shrink-0 text-sky-600 mt-0.5" />
                 <span>
-                  The Transfer Intelligence Engine will automatically compare your completed units against the receiving institution's degree requirements.
+                  {t(
+                    "transfer.engine_hint",
+                    "The Transfer Intelligence Engine compares your completed university courses against the receiving institution's degree requirements."
+                  )}
                 </span>
               </div>
 
@@ -153,7 +163,7 @@ export default function TransferPortalPage() {
                 disabled={submitting || !selectedInstId}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-zinc-800 disabled:opacity-50 transition-colors"
               >
-                {submitting ? "Initializing..." : "Create Transfer Workspace"}
+                {submitting ? t("common.creating", "Creating...") : t("transfer.create_btn", "Create Transfer Workspace")}
               </button>
             </form>
           </div>
@@ -163,16 +173,22 @@ export default function TransferPortalPage() {
         <div className="lg:col-span-2 space-y-6">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-zinc-900">
-              Active Transfer Workspaces ({applications.length})
+              {t("transfer.active_workspaces", "Active Transfer Workspaces")} ({applications.length})
             </h2>
-            <span className="text-xs text-zinc-500">Auto-evaluates credit mobility</span>
+            <span className="text-xs text-zinc-500">
+              {t("transfer.mobility_note", "Auto-evaluates credit mobility")}
+            </span>
           </div>
 
           {applications.length === 0 ? (
             <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-10 text-center">
               <ArrowRightLeft className="mx-auto h-8 w-8 text-zinc-400" />
-              <p className="mt-2 text-sm font-semibold text-zinc-700">No transfer workspaces active.</p>
-              <p className="text-xs text-zinc-500">Add a destination university on the left to start evaluating your transfer credits.</p>
+              <p className="mt-2 text-sm font-semibold text-zinc-700">
+                {t("transfer.empty_title", "No transfer workspaces active.")}
+              </p>
+              <p className="text-xs text-zinc-500">
+                {t("transfer.empty_desc", "Search and add a destination university on the left to start evaluating your transfer credits.")}
+              </p>
             </div>
           ) : (
             applications.map((app) => (
@@ -184,20 +200,24 @@ export default function TransferPortalPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="rounded-md bg-sky-50 border border-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-700 uppercase">
-                        Transfer Pathway
+                        {t("common.transfer", "Transfer")}
                       </span>
                       <h3 className="text-base font-bold text-zinc-900">
-                        {app.institution?.official_name || "Target Institution"}
+                        {app.institution?.official_name || t("dash.institution_fallback", "Target Institution")}
                       </h3>
                     </div>
                     <p className="mt-1 text-xs text-zinc-500">
-                      Major: <span className="font-semibold text-zinc-700">{app.intended_major}</span> • Target: {app.intended_term || "Fall 2027"}
+                      {t("dash.intended_major", "Major")}:{" "}
+                      <span className="font-semibold text-zinc-700">
+                        {app.intended_major || t("common.undeclared", "Undeclared")}
+                      </span>{" "}
+                      • {t("dash.target_term", "Target")}: {app.intended_term || "Fall 2027"}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-3 flex-wrap">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-zinc-500">Transfer Readiness:</span>
+                      <span className="text-xs font-medium text-zinc-500">{t("app.readiness_label", "Readiness")}:</span>
                       <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700 border border-emerald-200">
                         {app.readiness_pct}%
                       </span>
@@ -212,13 +232,13 @@ export default function TransferPortalPage() {
                       }}
                       className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50"
                     >
-                      Refresh Checklist
+                      {t("app.sync_checklist", "Sync Checklist")}
                     </button>
                     <Link
                       href={`/universities/${app.institution_id}`}
                       className="text-[11px] font-semibold text-sky-700 hover:underline"
                     >
-                      Requirements Profile →
+                      {t("app.university_requirements", "University Requirements")} →
                     </Link>
                   </div>
                 </div>
@@ -226,7 +246,7 @@ export default function TransferPortalPage() {
                 {/* Transfer Requirement Checklist */}
                 <div className="mt-4">
                   <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                    Transfer Admission Requirements
+                    {t("adm.tab_tr", "Transfer Admission Requirements")}
                   </span>
                   <div className="mt-3 space-y-2.5">
                     {app.requirements_status.map((req) => (
@@ -244,11 +264,11 @@ export default function TransferPortalPage() {
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-semibold text-zinc-900">{req.title}</span>
                               <span className="rounded-full bg-zinc-200 px-1.5 py-0.2 text-[9px] font-medium text-zinc-700 uppercase">
-                                {req.importance}
+                                {t(`req.imp.${req.importance}`, req.importance)}
                               </span>
                               {req.verification_status === "verified" && (
                                 <span className="rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 text-[9px] font-semibold text-emerald-700 uppercase">
-                                  verified
+                                  {t("univ.badge_verified", "VERIFIED")}
                                 </span>
                               )}
                             </div>
@@ -264,7 +284,7 @@ export default function TransferPortalPage() {
                               rel="noreferrer"
                               className="text-[10px] font-semibold text-sky-700 hover:underline"
                             >
-                              Official Source ↗
+                              {t("app.source_label", "Source")} ↗
                             </a>
                           )}
                           <span className="font-medium capitalize text-zinc-600 text-[11px]">
@@ -276,20 +296,22 @@ export default function TransferPortalPage() {
                   </div>
                 </div>
 
-                {/* Course Articulation Advisory */}
-                <div className="mt-5 rounded-lg bg-sky-50/50 border border-sky-100 p-3 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                {/* Official Destination Link */}
+                <div className="mt-5 rounded-lg bg-sky-50/50 border border-sky-100 p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-sky-900">
                     <Building2 className="h-4 w-4 text-sky-600 shrink-0" />
-                    <span>Official Articulation Data: Verified against ASSIST.org agreements</span>
+                    <span>
+                      {app.verified_routes?.[0]?.platform_name ||
+                        app.routing_notice ||
+                        t("portal.fallback_exact", "We have not yet verified this university's application portal. Visit the official admissions website to locate its application instructions.")}
+                    </span>
                   </div>
-                  <a
-                    href="https://assist.org"
-                    target="_blank"
-                    rel="noreferrer"
+                  <Link
+                    href={`/applications?pathway=transfer&institution_id=${app.institution_id}`}
                     className="inline-flex items-center gap-1 font-semibold text-sky-700 hover:text-sky-800 text-[11px]"
                   >
-                    Check ASSIST.org <Send className="h-3 w-3" />
-                  </a>
+                    {t("portal.open_btn", "Open Official Application Portal")} <Send className="h-3 w-3" />
+                  </Link>
                 </div>
               </div>
             ))
@@ -301,7 +323,7 @@ export default function TransferPortalPage() {
       <TransferCreditIntelligencePanel
         selectedTargetId={selectedInstId}
         intendedMajor={major}
-        targetOptions={institutions}
+        targetOptions={selectedInstSummary}
       />
     </div>
   );

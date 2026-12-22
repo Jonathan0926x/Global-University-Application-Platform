@@ -28,6 +28,34 @@ _RATE_LIMIT_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    env = (settings.ENVIRONMENT or "development").strip().lower()
+    if env in ("production", "staging"):
+        try:
+            from alembic import command as alembic_command
+            from alembic.config import Config as AlembicConfig
+            from sqlalchemy import func
+            from app.ingestion.production_catalog_bootstrap import bootstrap_production_catalog
+            from app.models.institution import Institution
+            from app.models.workspace import ApplicationQuestionPrompt
+
+            api_root = os.path.realpath(os.path.join(os.path.dirname(__file__), ".."))
+            alembic_cfg = AlembicConfig(os.path.join(api_root, "alembic.ini"))
+            alembic_cfg.set_main_option("script_location", os.path.join(api_root, "alembic"))
+            alembic_command.upgrade(alembic_cfg, "head")
+
+            db_boot = SessionLocal()
+            try:
+                inst_count = db_boot.query(func.count(Institution.id)).filter(Institution.is_published == True).scalar() or 0
+                prompt_count = db_boot.query(func.count(ApplicationQuestionPrompt.id)).scalar() or 0
+                if inst_count < 7400 or prompt_count == 0:
+                    logger.info("Running idempotent production catalog bootstrap (current published=%d)...", inst_count)
+                    stats = bootstrap_production_catalog(db_boot)
+                    logger.info("Production catalog bootstrap complete: %s", stats)
+            finally:
+                db_boot.close()
+        except Exception as exc:
+            logger.exception("Production startup migration/catalog check warning: %s", exc)
+
     db = SessionLocal()
     try:
         seed_sample_institutions_if_empty(db)

@@ -33,6 +33,8 @@ class ApplicationRoute(Base):
     platform_name = Column(String(200), nullable=False)
     platform_type = Column(String(50), default="direct_portal", nullable=False, index=True)
     # direct_portal | centralized_platform | country_platform | state_system
+    destination_type = Column(String(40), default="application_portal", nullable=False)
+    # application_portal | admissions_page_only | national_portal
 
     country_code = Column(String(2), nullable=False, index=True)
     applicant_type = Column(String(40), default="all", nullable=False, index=True)

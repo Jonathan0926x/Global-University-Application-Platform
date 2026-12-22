@@ -18,14 +18,14 @@ import {
 } from "lucide-react";
 import {
   CatalogCoverageAuditResponse,
-  Institution,
   NetPriceCalculationResponse,
   ScholarshipMatchResponse,
   calculateNetPrice,
   fetchCatalogCoverageAudit,
-  fetchInstitutions,
   matchScholarships,
+  searchInstitutions,
 } from "@/lib/api-client";
+import { UniversityAutocomplete } from "@/components/universities/UniversityAutocomplete";
 import { useI18n } from "@/lib/i18n/context";
 import { formatStructuredReason, localizeRuleDimension } from "@/lib/i18n/phase4-reason-codes";
 
@@ -58,7 +58,6 @@ export default function FinancialIntelligencePage() {
   const [schResult, setSchResult] = useState<ScholarshipMatchResponse | null>(null);
 
   // Net Price Calculator state
-  const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [selectedInstId, setSelectedInstId] = useState("");
   const [residencyClass, setResidencyClass] = useState<"in_state" | "out_of_state" | "international">("international");
   const [housingPref, setHousingPref] = useState<"on_campus" | "off_campus" | "with_family">("on_campus");
@@ -212,12 +211,10 @@ export default function FinancialIntelligencePage() {
 
   useEffect(() => {
     runScholarshipMatch();
-    fetchInstitutions()
-      .then((list) => {
-        setInstitutions(list);
-        const mit = list.find((i) => i.official_name.includes("Massachusetts Institute of Technology")) || list[0];
-        if (mit) {
-          setSelectedInstId(mit.id);
+    searchInstitutions({ q: "Massachusetts Institute of Technology", limit: 1 })
+      .then((res) => {
+        if (res.items[0]) {
+          setSelectedInstId(res.items[0].id);
         }
       })
       .catch(() => {});
@@ -616,21 +613,17 @@ export default function FinancialIntelligencePage() {
             ) : (
               <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end border-t border-zinc-100 pt-3">
                 <div className="lg:col-span-2">
-                  <label htmlFor="net-inst" className="block text-[11px] font-bold text-zinc-700 mb-1">
+                  <label className="block text-[11px] font-bold text-zinc-700 mb-1">
                     {t("fin.net_target_inst", "Target University")}
                   </label>
-                  <select
-                    id="net-inst"
+                  <UniversityAutocomplete
                     value={selectedInstId}
-                    onChange={(e) => setSelectedInstId(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
-                  >
-                    {institutions.map((i) => (
-                      <option key={i.id} value={i.id}>
-                        {i.official_name} ({i.country_code})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(id) => {
+                      setSelectedInstId(id);
+                      if (id) runNetCalculator(id);
+                    }}
+                    ariaLabel={t("fin.net_target_inst", "Target University")}
+                  />
                 </div>
                 <div>
                   <label htmlFor="net-degree-level" className="block text-[11px] font-bold text-zinc-700 mb-1">
