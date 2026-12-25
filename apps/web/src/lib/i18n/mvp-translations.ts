@@ -1586,4 +1586,84 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
     "fr-FR": "Favoris enregistrés",
     "ht-HT": "Inivèsite sove yo",
   },
+  "transfer.success_title": {
+    "en-US": "Transfer Workspace Ready",
+    "fr-FR": "Espace de transfert prêt",
+    "ht-HT": "Espas transfè a prè",
+  },
+  "transfer.success_msg": {
+    "en-US": "Transfer application workspace active for {name}. Review your transfer checklist on the right.",
+    "fr-FR": "Espace de candidature de transfert actif pour {name}. Consultez votre liste d'exigences à droite.",
+    "ht-HT": "Espas aplikasyon transfè aktif pou {name}. Verifye lis kondisyon ou yo adwat.",
+  },
+  "fy.success_msg": {
+    "en-US": "First-year application workspace ready for {name}.",
+    "fr-FR": "Espace de candidature de première année prêt pour {name}.",
+    "ht-HT": "Espas aplikasyon premye ane prè pou {name}.",
+  },
+  "transfer.err_auth_title": {
+    "en-US": "Student Sign-In Required",
+    "fr-FR": "Connexion étudiante requise",
+    "ht-HT": "Koneksyon etidyan obligatwa",
+  },
+  "transfer.err_auth_msg": {
+    "en-US": "Please sign in to your UniGlobe student account so your transfer checklist and credit evaluation are saved to your profile.",
+    "fr-FR": "Veuillez vous connecter à votre compte étudiant UniGlobe afin d'enregistrer votre liste de transfert et l'évaluation de vos crédits.",
+    "ht-HT": "Tanpri konekte sou kont etidyan UniGlobe ou pou lis transfè ak evalyasyon kredi ou sove nan pwofil ou.",
+  },
+  "transfer.err_profile_title": {
+    "en-US": "Complete Your Universal Student Profile First",
+    "fr-FR": "Complétez d'abord votre Profil Étudiant Universel",
+    "ht-HT": "Konplete Pwofil Etidyan Inivèsèl ou anvan",
+  },
+  "transfer.profile_req_identity": {
+    "en-US": "Legal first & last name, citizenship, and country of residence",
+    "fr-FR": "Prénom et nom officiels, nationalité et pays de résidence",
+    "ht-HT": "Non ofisyèl, nasyonalite ak peyi kote w ap viv",
+  },
+  "transfer.profile_req_academic": {
+    "en-US": "Applicant pathway (Transfer) and prior college/university enrollment record",
+    "fr-FR": "Parcours (Transfert) et établissement supérieur fréquenté",
+    "ht-HT": "Paskou (Transfè) ak inivèsite oswa kolèj ou te frekante",
+  },
+  "transfer.complete_profile_cta": {
+    "en-US": "Complete Universal Student Profile",
+    "fr-FR": "Compléter mon Profil Universel",
+    "ht-HT": "Konplete Pwofil Inivèsèl mwen",
+  },
+  "transfer.err_invalid_inst_title": {
+    "en-US": "Invalid Target University",
+    "fr-FR": "Université cible invalide",
+    "ht-HT": "Inivèsite sib la pa valid",
+  },
+  "transfer.err_invalid_inst_msg": {
+    "en-US": "The institution identifier in the URL is invalid. Please select a transfer-accepting university from the catalog.",
+    "fr-FR": "L'identifiant d'établissement dans l'URL est invalide. Veuillez sélectionner une université dans le catalogue.",
+    "ht-HT": "Idantifyan inivèsite nan URL la pa valid. Tanpri chwazi yon inivèsite nan katalòg la.",
+  },
+  "transfer.err_not_found_msg": {
+    "en-US": "The requested university could not be found in the published catalog. Please select another transfer destination.",
+    "fr-FR": "L'université demandée est introuvable dans le catalogue publié. Veuillez choisir un autre établissement.",
+    "ht-HT": "Inivèsite sa a pa jwenn nan katalòg pibliye a. Tanpri chwazi yon lòt destinasyon transfè.",
+  },
+  "transfer.err_select_inst_msg": {
+    "en-US": "Please search and select a valid transfer-accepting university before creating a workspace.",
+    "fr-FR": "Veuillez rechercher et sélectionner une université éligible au transfert avant de créer un espace.",
+    "ht-HT": "Tanpri chèche epi chwazi yon inivèsite ki aksepte transfè anvan ou kreye yon espas.",
+  },
+  "transfer.err_pathway_title": {
+    "en-US": "Transfer Pathway Unavailable",
+    "fr-FR": "Parcours de transfert non disponible",
+    "ht-HT": "Paskou transfè pa disponib",
+  },
+  "transfer.err_server_title": {
+    "en-US": "Could Not Create Transfer Workspace",
+    "fr-FR": "Impossible de créer l'espace de transfert",
+    "ht-HT": "Pa kapab kreye espas transfè a",
+  },
+  "transfer.err_server_fallback": {
+    "en-US": "An unexpected error occurred while creating your transfer workspace. Please try again.",
+    "fr-FR": "Une erreur inattendue s'est produite lors de la création de votre espace. Veuillez réessayer.",
+    "ht-HT": "Yon erè rive pandan kreyasyon espas transfè ou a. Tanpri eseye ankò.",
+  },
 };

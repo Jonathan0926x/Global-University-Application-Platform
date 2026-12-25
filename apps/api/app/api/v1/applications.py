@@ -254,210 +254,260 @@ def create_application_workspace(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    pathway = (app_in.applicant_type or "").strip().lower()
+    if pathway not in ("first_year", "transfer", "graduate"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid applicant_type. Must be 'first_year', 'transfer', or 'graduate'.",
+        )
+
     profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
     if not profile:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Student profile required to create an application workspace.",
+            detail=(
+                "Student profile required to create an application workspace. "
+                "Please complete your Universal Student Profile (personal details, citizenship/residency, "
+                "and academic background) at /profile first."
+            ),
         )
 
-    institution = db.query(Institution).filter(Institution.id == app_in.institution_id).first()
+    institution = (
+        db.query(Institution)
+        .filter(Institution.id == app_in.institution_id, Institution.is_published == True)
+        .first()
+    )
     if not institution:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Target institution not found.",
         )
 
-    if app_in.applicant_type == "transfer" and not institution.accepts_transfer:
+    if pathway == "transfer" and not institution.accepts_transfer:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"{institution.official_name} does not currently accept transfer applications.",
         )
-    if app_in.applicant_type == "first_year" and not institution.accepts_first_year:
+    if pathway == "first_year" and not institution.accepts_first_year:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"{institution.official_name} does not accept first-year applications.",
         )
 
-    resolved = resolve_institution_routing(db, institution, applicant_type=app_in.applicant_type)
-    chosen_route: Optional[ApplicationRoute] = None
-    if app_in.route_id:
-        chosen_route = (
-            db.query(ApplicationRoute)
-            .filter(ApplicationRoute.id == app_in.route_id, ApplicationRoute.is_active == True)
-            .first()
+    # Prevent duplicate active workspaces for the same (profile, institution, pathway)
+    existing_app = (
+        db.query(Application)
+        .filter(
+            Application.profile_id == profile.id,
+            Application.institution_id == institution.id,
+            Application.applicant_type == pathway,
+            Application.status != "withdrawn",
         )
-    if not chosen_route and resolved["verified_routes"]:
-        chosen_route = resolved["verified_routes"][0]
-
-    application = Application(
-        profile_id=profile.id,
-        institution_id=institution.id,
-        applicant_type=app_in.applicant_type,
-        status="not_started",
-        intended_major=app_in.intended_major or profile.intended_major,
-        intended_term=app_in.intended_term or profile.intended_enrollment_term or "Fall 2027",
-        academic_year=app_in.academic_year or "2026-2027",
-        readiness_pct=0,
-        selected_route_id=chosen_route.id if chosen_route else None,
-        external_portal_url=chosen_route.official_url if chosen_route else None,
-        external_platform_name=chosen_route.platform_name if chosen_route else None,
+        .order_by(Application.updated_at.desc(), Application.created_at.desc())
+        .first()
     )
-    db.add(application)
-    db.flush()
+    if existing_app:
+        updated_existing = False
+        if app_in.intended_major and app_in.intended_major.strip() and existing_app.intended_major != app_in.intended_major.strip():
+            existing_app.intended_major = app_in.intended_major.strip()
+            updated_existing = True
+        if app_in.intended_term and app_in.intended_term.strip() and existing_app.intended_term != app_in.intended_term.strip():
+            existing_app.intended_term = app_in.intended_term.strip()
+            updated_existing = True
+        if updated_existing:
+            db.commit()
+            db.refresh(existing_app)
+        return _serialize_application(db, existing_app)
 
-    checklist = evaluate_dynamic_checklist(
-        db=db,
-        institution=institution,
-        profile=profile,
-        applicant_type=app_in.applicant_type,
-        intended_major=application.intended_major,
-    )
-
-    checklist_items = []
-    if checklist.has_verified_requirements:
-        all_evals = (
-            checklist.completed_requirements
-            + checklist.missing_documents
-            + checklist.outstanding_prerequisites
-            + checklist.other_requirements
-            + checklist.not_applicable_requirements
-        )
-        for ev in all_evals:
-            checklist_items.append(
-                ApplicationRequirementStatus(
-                    application_id=application.id,
-                    institution_requirement_id=ev.requirement_id,
-                    title=ev.title,
-                    category=ev.category,
-                    importance=ev.effective_importance,
-                    status=ev.status,
-                    notes=ev.explanation,
-                    satisfied_by_document_id=ev.satisfied_by_document_id,
-                    satisfied_by_profile_field=ev.satisfied_by_profile_field,
-                    auto_matched=ev.auto_matched,
-                    verification_status=ev.verification_status,
-                    source_url=ev.source_url,
-                )
+    try:
+        resolved = resolve_institution_routing(db, institution, applicant_type=pathway)
+        chosen_route: Optional[ApplicationRoute] = None
+        if app_in.route_id:
+            chosen_route = (
+                db.query(ApplicationRoute)
+                .filter(ApplicationRoute.id == app_in.route_id, ApplicationRoute.is_active == True)
+                .first()
             )
-        application.readiness_pct = checklist.readiness_pct
-        if checklist.readiness_pct > 0:
-            application.status = "preparing"
-    elif app_in.applicant_type == "transfer":
-        is_intl = bool(
-            (profile.country_code and profile.country_code.strip().upper() != (institution.country_code or "").strip().upper())
-            or (profile.country_of_residence and profile.country_of_residence.strip().upper() != (institution.country_code or "").strip().upper())
+        if not chosen_route and resolved["verified_routes"]:
+            chosen_route = resolved["verified_routes"][0]
+
+        application = Application(
+            profile_id=profile.id,
+            institution_id=institution.id,
+            applicant_type=pathway,
+            status="not_started",
+            intended_major=(app_in.intended_major.strip() if app_in.intended_major else None) or profile.intended_major,
+            intended_term=(app_in.intended_term.strip() if app_in.intended_term else None) or profile.intended_enrollment_term or "Fall 2027",
+            academic_year=app_in.academic_year or "2026-2027",
+            readiness_pct=0,
+            selected_route_id=chosen_route.id if chosen_route else None,
+            external_portal_url=chosen_route.official_url if chosen_route else None,
+            external_platform_name=chosen_route.platform_name if chosen_route else None,
         )
-        checklist_items = [
-            ApplicationRequirementStatus(application_id=application.id, title="Official College Transcript(s) & Course Syllabi", category="document", importance="required", status="pending", verification_status="general_guideline"),
-            ApplicationRequirementStatus(application_id=application.id, title="Transfer Personal Statement / Statement of Purpose", category="document", importance="required", status="pending", verification_status="general_guideline"),
-            ApplicationRequirementStatus(
-                application_id=application.id,
-                title="Major Prerequisites & Transfer Credit Audit (60 transferable units benchmark for US upper-division)"
-                if (institution.country_code or "").strip() == "US"
-                else f"Transfer Credit & Prior University Coursework Evaluation ({(institution.country_code or '').strip()})",
-                category="academic",
-                importance="required",
-                status="pending",
-                verification_status="general_guideline",
-            ),
-            ApplicationRequirementStatus(application_id=application.id, title="Academic Professor Recommendation Letter", category="document", importance="recommended", status="pending", verification_status="general_guideline"),
-            ApplicationRequirementStatus(application_id=application.id, title="Application Fee or Approved Fee Waiver", category="administrative", importance="required", status="pending", verification_status="general_guideline"),
-        ]
-        if is_intl:
-            checklist_items.extend([
+        db.add(application)
+        db.flush()
+
+        checklist = evaluate_dynamic_checklist(
+            db=db,
+            institution=institution,
+            profile=profile,
+            applicant_type=pathway,
+            intended_major=application.intended_major,
+        )
+
+        checklist_items = []
+        if checklist.has_verified_requirements:
+            all_evals = (
+                checklist.completed_requirements
+                + checklist.missing_documents
+                + checklist.outstanding_prerequisites
+                + checklist.other_requirements
+                + checklist.not_applicable_requirements
+            )
+            for ev in all_evals:
+                checklist_items.append(
+                    ApplicationRequirementStatus(
+                        application_id=application.id,
+                        institution_requirement_id=ev.requirement_id,
+                        title=ev.title,
+                        category=ev.category,
+                        importance=ev.effective_importance,
+                        status=ev.status,
+                        notes=ev.explanation,
+                        satisfied_by_document_id=ev.satisfied_by_document_id,
+                        satisfied_by_profile_field=ev.satisfied_by_profile_field,
+                        auto_matched=ev.auto_matched,
+                        verification_status=ev.verification_status,
+                        source_url=ev.source_url,
+                    )
+                )
+            application.readiness_pct = checklist.readiness_pct
+            if checklist.readiness_pct > 0:
+                application.status = "preparing"
+        elif pathway == "transfer":
+            is_intl = bool(
+                (profile.country_code and profile.country_code.strip().upper() != (institution.country_code or "").strip().upper())
+                or (profile.country_of_residence and profile.country_of_residence.strip().upper() != (institution.country_code or "").strip().upper())
+            )
+            checklist_items = [
+                ApplicationRequirementStatus(application_id=application.id, title="Official College Transcript(s) & Course Syllabi", category="document", importance="required", status="pending", verification_status="general_guideline"),
+                ApplicationRequirementStatus(application_id=application.id, title="Transfer Personal Statement / Statement of Purpose", category="document", importance="required", status="pending", verification_status="general_guideline"),
                 ApplicationRequirementStatus(
                     application_id=application.id,
-                    title=f"Language Proficiency Proof for {(institution.country_code or '').strip()} Instruction (TOEFL/IELTS or TFI/DELF/DALF)",
-                    category="exam",
-                    importance="conditional",
-                    status="pending",
-                    verification_status="general_guideline",
-                ),
-                ApplicationRequirementStatus(
-                    application_id=application.id,
-                    title="Certified Transcript Translation & International Credential Evaluation (if foreign language/system)",
-                    category="document",
-                    importance="conditional",
-                    status="pending",
-                    verification_status="general_guideline",
-                ),
-                ApplicationRequirementStatus(
-                    application_id=application.id,
-                    title="Passport Copy & Study Permit Financial Documentation",
-                    category="financial",
+                    title="Major Prerequisites & Transfer Credit Audit (60 transferable units benchmark for US upper-division)"
+                    if (institution.country_code or "").strip() == "US"
+                    else f"Transfer Credit & Prior University Coursework Evaluation ({(institution.country_code or '').strip()})",
+                    category="academic",
                     importance="required",
                     status="pending",
                     verification_status="general_guideline",
                 ),
-            ])
-    elif app_in.applicant_type == "graduate":
-        checklist_items = [
-            ApplicationRequirementStatus(application_id=application.id, title="Official Bachelor's / University Transcripts & Degree Diploma", category="document", importance="required", status="pending", verification_status="general_guideline"),
-            ApplicationRequirementStatus(application_id=application.id, title="Graduate Statement of Purpose / Research Proposal", category="document", importance="required", status="pending", verification_status="general_guideline"),
-            ApplicationRequirementStatus(application_id=application.id, title="Academic / Research Letters of Recommendation (2–3)", category="document", importance="required", status="pending", verification_status="general_guideline"),
-            ApplicationRequirementStatus(application_id=application.id, title="Academic CV / Résumé", category="document", importance="required", status="pending", verification_status="general_guideline"),
-            ApplicationRequirementStatus(application_id=application.id, title="Language Proficiency & Graduate Entrance Exam Verification", category="exam", importance="conditional", status="pending", verification_status="general_guideline"),
-        ]
-    else:
-        tgt_cc = (institution.country_code or "US").strip().upper()
-        is_intl = bool(
-            (profile.country_code and profile.country_code.strip().upper() != tgt_cc)
-            or (profile.country_of_residence and profile.country_of_residence.strip().upper() != tgt_cc)
-        )
-        diploma_label = (
-            "Official High School Secondary Transcript & Baccalauréat / NS4 / Secondary Diploma"
-            if tgt_cc in ("FR", "CA", "BE", "CH", "HT")
-            else "Official High School Secondary Transcript & Graduation Diploma"
-        )
-        checklist_items = [
-            ApplicationRequirementStatus(application_id=application.id, title=diploma_label, category="document", importance="required", status="pending", verification_status="general_guideline"),
-            ApplicationRequirementStatus(application_id=application.id, title="Personal Essay / Motivation Statement", category="document", importance="required", status="pending", verification_status="general_guideline"),
-            ApplicationRequirementStatus(
-                application_id=application.id,
-                title="Standardized Exam Scores (SAT/ACT, Baccalauréat, A-Levels, or IB — check institutional policy)",
-                category="academic",
-                importance="recommended",
-                status="pending",
-                verification_status="general_guideline",
-            ),
-            ApplicationRequirementStatus(application_id=application.id, title="High School Counselor / Teacher Recommendation", category="document", importance="required", status="pending", verification_status="general_guideline"),
-            ApplicationRequirementStatus(application_id=application.id, title="Application Fee or Fee Waiver Request", category="administrative", importance="required", status="pending", verification_status="general_guideline"),
-        ]
-        if is_intl:
-            lang_title = (
-                "French Language Proficiency (DELF B2 / DALF C1 / TCF) or French-Medium Baccalauréat Exemption"
-                if tgt_cc in ("FR", "BE")
-                else (
-                    "English or French Proficiency Verification (TOEFL/IELTS or TFI/DELF depending on Canadian university track)"
-                    if tgt_cc == "CA"
-                    else "Language Proficiency Proof (TOEFL / IELTS / Duolingo or Host-Country Language)"
-                )
+                ApplicationRequirementStatus(application_id=application.id, title="Academic Professor Recommendation Letter", category="document", importance="recommended", status="pending", verification_status="general_guideline"),
+                ApplicationRequirementStatus(application_id=application.id, title="Application Fee or Approved Fee Waiver", category="administrative", importance="required", status="pending", verification_status="general_guideline"),
+            ]
+            if is_intl:
+                checklist_items.extend([
+                    ApplicationRequirementStatus(
+                        application_id=application.id,
+                        title=f"Language Proficiency Proof for {(institution.country_code or '').strip()} Instruction (TOEFL/IELTS or TFI/DELF/DALF)",
+                        category="exam",
+                        importance="conditional",
+                        status="pending",
+                        verification_status="general_guideline",
+                    ),
+                    ApplicationRequirementStatus(
+                        application_id=application.id,
+                        title="Certified Transcript Translation & International Credential Evaluation (if foreign language/system)",
+                        category="document",
+                        importance="conditional",
+                        status="pending",
+                        verification_status="general_guideline",
+                    ),
+                    ApplicationRequirementStatus(
+                        application_id=application.id,
+                        title="Passport Copy & Study Permit Financial Documentation",
+                        category="financial",
+                        importance="required",
+                        status="pending",
+                        verification_status="general_guideline",
+                    ),
+                ])
+        elif pathway == "graduate":
+            checklist_items = [
+                ApplicationRequirementStatus(application_id=application.id, title="Official Bachelor's / University Transcripts & Degree Diploma", category="document", importance="required", status="pending", verification_status="general_guideline"),
+                ApplicationRequirementStatus(application_id=application.id, title="Graduate Statement of Purpose / Research Proposal", category="document", importance="required", status="pending", verification_status="general_guideline"),
+                ApplicationRequirementStatus(application_id=application.id, title="Academic / Research Letters of Recommendation (2–3)", category="document", importance="required", status="pending", verification_status="general_guideline"),
+                ApplicationRequirementStatus(application_id=application.id, title="Academic CV / Résumé", category="document", importance="required", status="pending", verification_status="general_guideline"),
+                ApplicationRequirementStatus(application_id=application.id, title="Language Proficiency & Graduate Entrance Exam Verification", category="exam", importance="conditional", status="pending", verification_status="general_guideline"),
+            ]
+        else:
+            tgt_cc = (institution.country_code or "US").strip().upper()
+            is_intl = bool(
+                (profile.country_code and profile.country_code.strip().upper() != tgt_cc)
+                or (profile.country_of_residence and profile.country_of_residence.strip().upper() != tgt_cc)
             )
-            checklist_items.extend([
-                ApplicationRequirementStatus(application_id=application.id, title=lang_title, category="exam", importance="conditional", status="pending", verification_status="general_guideline"),
+            diploma_label = (
+                "Official High School Secondary Transcript & Baccalauréat / NS4 / Secondary Diploma"
+                if tgt_cc in ("FR", "CA", "BE", "CH", "HT")
+                else "Official High School Secondary Transcript & Graduation Diploma"
+            )
+            checklist_items = [
+                ApplicationRequirementStatus(application_id=application.id, title=diploma_label, category="document", importance="required", status="pending", verification_status="general_guideline"),
+                ApplicationRequirementStatus(application_id=application.id, title="Personal Essay / Motivation Statement", category="document", importance="required", status="pending", verification_status="general_guideline"),
                 ApplicationRequirementStatus(
                     application_id=application.id,
-                    title="Passport Identification & International Financial / Study Permit Proof",
-                    category="financial",
-                    importance="required",
+                    title="Standardized Exam Scores (SAT/ACT, Baccalauréat, A-Levels, or IB — check institutional policy)",
+                    category="academic",
+                    importance="recommended",
                     status="pending",
                     verification_status="general_guideline",
                 ),
-            ])
+                ApplicationRequirementStatus(application_id=application.id, title="High School Counselor / Teacher Recommendation", category="document", importance="required", status="pending", verification_status="general_guideline"),
+                ApplicationRequirementStatus(application_id=application.id, title="Application Fee or Fee Waiver Request", category="administrative", importance="required", status="pending", verification_status="general_guideline"),
+            ]
+            if is_intl:
+                lang_title = (
+                    "French Language Proficiency (DELF B2 / DALF C1 / TCF) or French-Medium Baccalauréat Exemption"
+                    if tgt_cc in ("FR", "BE")
+                    else (
+                        "English or French Proficiency Verification (TOEFL/IELTS or TFI/DELF depending on Canadian university track)"
+                        if tgt_cc == "CA"
+                        else "Language Proficiency Proof (TOEFL / IELTS / Duolingo or Host-Country Language)"
+                    )
+                )
+                checklist_items.extend([
+                    ApplicationRequirementStatus(application_id=application.id, title=lang_title, category="exam", importance="conditional", status="pending", verification_status="general_guideline"),
+                    ApplicationRequirementStatus(
+                        application_id=application.id,
+                        title="Passport Identification & International Financial / Study Permit Proof",
+                        category="financial",
+                        importance="required",
+                        status="pending",
+                        verification_status="general_guideline",
+                    ),
+                ])
 
-    db.add_all(checklist_items)
-    record_status_transition(
-        db=db,
-        app=application,
-        to_status=application.status,
-        actor_user_id=current_user.id,
-        actor_role="student",
-        reason="Application workspace initialized.",
-    )
-    db.commit()
-    db.refresh(application)
-    return _serialize_application(db, application)
+        db.add_all(checklist_items)
+        record_status_transition(
+            db=db,
+            app=application,
+            to_status=application.status,
+            actor_user_id=current_user.id,
+            actor_role="student",
+            reason="Application workspace initialized.",
+        )
+        db.commit()
+        db.refresh(application)
+        return _serialize_application(db, application)
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal error while initializing application workspace.",
+        )
 
 
 @router.post("/applications/{application_id}/refresh-checklist", response_model=ApplicationResponse, tags=["Applications"])

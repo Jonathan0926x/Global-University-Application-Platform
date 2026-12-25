@@ -3,6 +3,15 @@
  */
 
 import { auth } from "./auth";
+import {
+  ApplicationCreationError,
+  ApplicationCreationErrorCode,
+  isValidInstitutionUuid,
+  submitApplicationWorkspace,
+} from "./application-creation";
+
+export { ApplicationCreationError, isValidInstitutionUuid };
+export type { ApplicationCreationErrorCode };
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
 
@@ -528,22 +537,23 @@ export async function createApplication(
   intendedTerm?: string,
   routeId?: string
 ): Promise<ApplicationWorkspace> {
-  const res = await fetch(`${API_BASE_URL}/applications`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...auth.getAuthHeader(),
+  const session = auth.getSession();
+  const authHeaders = auth.getAuthHeader();
+  return submitApplicationWorkspace<ApplicationWorkspace>({
+    apiBaseUrl: API_BASE_URL,
+    institutionId,
+    applicantType,
+    intendedMajor,
+    intendedTerm,
+    routeId,
+    authHeaders,
+    isAuthenticated: session.isAuthenticated,
+    onUnauthorized: () => {
+      if (auth.hasRealSession()) {
+        auth.clearSession();
+      }
     },
-    body: JSON.stringify({
-      institution_id: institutionId,
-      applicant_type: applicantType,
-      intended_major: intendedMajor,
-      intended_term: intendedTerm,
-      route_id: routeId,
-    }),
   });
-  if (!res.ok) throw new Error("Failed to create application workspace");
-  return res.json();
 }
 
 

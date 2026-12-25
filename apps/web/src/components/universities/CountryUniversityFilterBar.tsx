@@ -25,6 +25,7 @@ export interface CountryUniversityFilterBarProps {
   extraActiveFiltersCount?: number;
   serverConflictDetected?: boolean;
   serverConflictMessage?: string | null;
+  onSelectedUniversitiesChange?: (items: InstitutionAutocompleteItem[]) => void;
   onClearAll?: () => void;
   layout?: "two-column" | "stacked";
   className?: string;
@@ -44,6 +45,7 @@ export function CountryUniversityFilterBar({
   extraActiveFiltersCount = 0,
   serverConflictDetected = false,
   serverConflictMessage = null,
+  onSelectedUniversitiesChange,
   onClearAll,
   layout = "two-column",
   className = "",
@@ -143,7 +145,10 @@ export function CountryUniversityFilterBar({
             acceptsTransfer={acceptsTransfer}
             acceptsInternational={acceptsInternational}
             onTotalMatchingChange={setAutocompleteTotal}
-            onSelectedItemsChange={setSelectedUniversities}
+            onSelectedItemsChange={(items) => {
+              setSelectedUniversities(items);
+              onSelectedUniversitiesChange?.(items);
+            }}
           />
         </div>
       </div>

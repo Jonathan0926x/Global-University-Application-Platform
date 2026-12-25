@@ -391,3 +391,215 @@ test("Country & University Filter State: ISO-2, ISO-3, aliases, accent-insensiti
   assert.equal(parsed.pageSize, 48);
   assert.equal(parsed.sort, "name_asc");
 });
+
+test("Transfer Workspace Creation: success, missing profile, invalid institution, authentication failure, and safe server errors", async () => {
+  const {
+    ApplicationCreationError,
+    isValidInstitutionUuid,
+    submitApplicationWorkspace,
+  } = await import("./application-creation.ts");
+
+  const validId = "fc7c40c9-afda-4156-84a9-db91beac1c1c";
+  assert.equal(isValidInstitutionUuid(validId), true);
+  assert.equal(isValidInstitutionUuid("not-a-uuid"), false);
+  assert.equal(isValidInstitutionUuid(""), false);
+
+  // 1. Successful creation includes Authorization header and returns workspace
+  let capturedHeaders: Record<string, string> = {};
+  let capturedBody: Record<string, unknown> = {};
+  const created = await submitApplicationWorkspace<{ id: string; applicant_type: string; institution_id: string }>({
+    apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+    institutionId: validId,
+    applicantType: "transfer",
+    intendedMajor: "  Computer Science  ",
+    authHeaders: { Authorization: "Bearer valid_jwt_token" },
+    isAuthenticated: true,
+    fetchImpl: async (_url, init) => {
+      capturedHeaders = (init?.headers || {}) as Record<string, string>;
+      capturedBody = JSON.parse(String(init?.body || "{}"));
+      return new Response(
+        JSON.stringify({ id: "app-123", applicant_type: "transfer", institution_id: validId }),
+        { status: 201, headers: { "Content-Type": "application/json" } }
+      );
+    },
+  });
+  assert.equal(created.id, "app-123");
+  assert.equal(capturedHeaders.Authorization, "Bearer valid_jwt_token");
+  assert.equal(capturedBody.institution_id, validId);
+  assert.equal(capturedBody.applicant_type, "transfer");
+  assert.equal(capturedBody.intended_major, "Computer Science");
+
+  // 2. Missing student profile (400) -> code "profile_missing" with actionable profile guidance
+  await assert.rejects(
+    () =>
+      submitApplicationWorkspace({
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        institutionId: validId,
+        applicantType: "transfer",
+        authHeaders: { Authorization: "Bearer valid_jwt_token" },
+        isAuthenticated: true,
+        fetchImpl: async () =>
+          new Response(
+            JSON.stringify({ detail: "Student profile required to create an application workspace." }),
+            { status: 400, headers: { "Content-Type": "application/json" } }
+          ),
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof ApplicationCreationError);
+      assert.equal(err.code, "profile_missing");
+      assert.equal(err.status, 400);
+      assert.ok(err.message.includes("Universal Student Profile"));
+      return true;
+    }
+  );
+
+  // 3. Invalid institution (pre-flight malformed UUID + backend 404 + non-transfer 400)
+  let fetchCalledForBadUuid = false;
+  await assert.rejects(
+    () =>
+      submitApplicationWorkspace({
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        institutionId: "bad-id",
+        applicantType: "transfer",
+        authHeaders: { Authorization: "Bearer valid_jwt_token" },
+        isAuthenticated: true,
+        fetchImpl: async () => {
+          fetchCalledForBadUuid = true;
+          return new Response("{}", { status: 200 });
+        },
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof ApplicationCreationError);
+      assert.equal(err.code, "invalid_institution");
+      return true;
+    }
+  );
+  assert.equal(fetchCalledForBadUuid, false);
+
+  await assert.rejects(
+    () =>
+      submitApplicationWorkspace({
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        institutionId: validId,
+        applicantType: "transfer",
+        authHeaders: { Authorization: "Bearer valid_jwt_token" },
+        isAuthenticated: true,
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ detail: "Target institution not found." }), { status: 404 }),
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof ApplicationCreationError);
+      assert.equal(err.code, "invalid_institution");
+      assert.equal(err.status, 404);
+      return true;
+    }
+  );
+
+  await assert.rejects(
+    () =>
+      submitApplicationWorkspace({
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        institutionId: validId,
+        applicantType: "transfer",
+        authHeaders: { Authorization: "Bearer valid_jwt_token" },
+        isAuthenticated: true,
+        fetchImpl: async () =>
+          new Response(
+            JSON.stringify({ detail: "Berkeley City College does not currently accept transfer applications." }),
+            { status: 400 }
+          ),
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof ApplicationCreationError);
+      assert.equal(err.code, "pathway_not_accepted");
+      return true;
+    }
+  );
+
+  // 4. Authentication failure (missing session pre-flight + backend 401 clearing stale session)
+  await assert.rejects(
+    () =>
+      submitApplicationWorkspace({
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        institutionId: validId,
+        applicantType: "transfer",
+        authHeaders: {},
+        isAuthenticated: false,
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof ApplicationCreationError);
+      assert.equal(err.code, "auth_required");
+      assert.equal(err.status, 401);
+      return true;
+    }
+  );
+
+  let clearedStaleSession = false;
+  await assert.rejects(
+    () =>
+      submitApplicationWorkspace({
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        institutionId: validId,
+        applicantType: "transfer",
+        authHeaders: { Authorization: "Bearer expired_token" },
+        isAuthenticated: true,
+        onUnauthorized: () => {
+          clearedStaleSession = true;
+        },
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ detail: "Invalid authentication credentials" }), { status: 401 }),
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof ApplicationCreationError);
+      assert.equal(err.code, "auth_required");
+      assert.equal(err.status, 401);
+      return true;
+    }
+  );
+  assert.equal(clearedStaleSession, true);
+
+  // 5. Server errors (500 with raw traceback/SQL & network drop) are sanitized safely
+  await assert.rejects(
+    () =>
+      submitApplicationWorkspace({
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        institutionId: validId,
+        applicantType: "transfer",
+        authHeaders: { Authorization: "Bearer valid_jwt_token" },
+        isAuthenticated: true,
+        fetchImpl: async () =>
+          new Response(
+            JSON.stringify({ detail: "Traceback (most recent call last): sqlalchemy.exc.OperationalError" }),
+            { status: 500 }
+          ),
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof ApplicationCreationError);
+      assert.equal(err.code, "server_error");
+      assert.equal(err.status, 500);
+      assert.ok(!err.message.toLowerCase().includes("sqlalchemy"));
+      assert.ok(!err.message.toLowerCase().includes("traceback"));
+      return true;
+    }
+  );
+
+  await assert.rejects(
+    () =>
+      submitApplicationWorkspace({
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        institutionId: validId,
+        applicantType: "transfer",
+        authHeaders: { Authorization: "Bearer valid_jwt_token" },
+        isAuthenticated: true,
+        fetchImpl: async () => {
+          throw new TypeError("Failed to fetch");
+        },
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof ApplicationCreationError);
+      assert.equal(err.code, "server_error");
+      assert.equal(err.status, 0);
+      return true;
+    }
+  );
+});

@@ -1,23 +1,33 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  AlertCircle,
+  ArrowRight,
   GraduationCap,
   CheckCircle2,
   FileText,
   Building2,
+  Loader2,
+  LogIn,
   Send,
   Plus,
+  UserCheck,
+  X,
 } from "lucide-react";
 import {
+  ApplicationCreationError,
+  ApplicationCreationErrorCode,
   fetchApplications,
   createApplication,
+  isValidInstitutionUuid,
   refreshApplicationChecklist,
   ApplicationWorkspace,
   InstitutionAutocompleteItem,
 } from "@/lib/api-client";
+import { auth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/context";
 import { CountryUniversityFilterBar } from "@/components/universities/CountryUniversityFilterBar";
 import {
@@ -50,6 +60,12 @@ function FirstYearPortalContent() {
   const [selectedInstItem, setSelectedInstItem] = useState<InstitutionAutocompleteItem | null>(null);
   const [major, setMajor] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    kind: "success" | "error";
+    code?: ApplicationCreationErrorCode;
+    message: string;
+  } | null>(null);
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
     fetchApplications("first_year")
@@ -78,14 +94,63 @@ function FirstYearPortalContent() {
 
   const handleCreateWorkspace = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedInstId || conflictState.conflict) return;
+    if (inFlightRef.current || submitting || conflictState.conflict) return;
+    if (!selectedInstId || !isValidInstitutionUuid(selectedInstId)) {
+      setFeedback({
+        kind: "error",
+        code: "invalid_institution",
+        message: t(
+          "transfer.err_select_inst_msg",
+          "Please search and select a valid university before creating a workspace."
+        ),
+      });
+      return;
+    }
+    const currentSession = auth.getSession();
+    const currentHeaders = auth.getAuthHeader();
+    if (!currentSession.isAuthenticated || !currentHeaders.Authorization) {
+      setFeedback({
+        kind: "error",
+        code: "auth_required",
+        message: t(
+          "transfer.err_auth_msg",
+          "Please sign in to your UniGlobe student account to create an application workspace."
+        ),
+      });
+      return;
+    }
+
+    inFlightRef.current = true;
     setSubmitting(true);
+    setFeedback(null);
     try {
-      const newApp = await createApplication(selectedInstId, "first_year", major || undefined);
+      const newApp = await createApplication(selectedInstId, "first_year", major.trim() || undefined);
       setApplications((prev) => [newApp, ...prev.filter((a) => a.id !== newApp.id)]);
+      setFeedback({
+        kind: "success",
+        message: t(
+          "fy.success_msg",
+          "First-year application workspace ready for {name}."
+        ).replace(
+          "{name}",
+          newApp.institution?.official_name || selectedInstItem?.official_name || "Institution"
+        ),
+      });
     } catch (err) {
-      console.error("Failed to create workspace:", err);
+      if (err instanceof ApplicationCreationError) {
+        setFeedback({ kind: "error", code: err.code, message: err.message });
+      } else {
+        setFeedback({
+          kind: "error",
+          code: "server_error",
+          message: t(
+            "transfer.err_server_fallback",
+            "An unexpected error occurred while creating your workspace. Please try again."
+          ),
+        });
+      }
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -145,6 +210,13 @@ function FirstYearPortalContent() {
                 onInstitutionIdsChange={(ids, items) => {
                   setSelectedInstId(ids[0] || "");
                   setSelectedInstItem(items[0] || null);
+                  setFeedback((prev) => (prev?.kind === "error" ? null : prev));
+                }}
+                onSelectedUniversitiesChange={(items) => {
+                  const hydrated = items[0] || null;
+                  if (hydrated && hydrated.id === selectedInstId && selectedInstItem?.id !== hydrated.id) {
+                    setSelectedInstItem(hydrated);
+                  }
                 }}
                 multipleCountries={true}
                 multipleUniversities={false}
@@ -170,13 +242,82 @@ function FirstYearPortalContent() {
                 />
               </div>
 
+              {feedback && feedback.kind === "error" && (
+                <div
+                  role="alert"
+                  aria-live="assertive"
+                  data-testid="first-year-workspace-error"
+                  className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-950 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                      <p className="text-red-900 leading-relaxed">{feedback.message}</p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={t("common.dismiss", "Dismiss")}
+                      onClick={() => setFeedback(null)}
+                      className="text-red-500 hover:text-red-800 shrink-0"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  {feedback.code === "profile_missing" && (
+                    <Link
+                      href="/profile"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-800"
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      <span>{t("transfer.complete_profile_cta", "Complete Universal Student Profile")}</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  )}
+                  {feedback.code === "auth_required" && (
+                    <Link
+                      href="/login"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-zinc-800"
+                    >
+                      <LogIn className="h-3.5 w-3.5" />
+                      <span>{t("auth.sign_in", "Sign In")}</span>
+                    </Link>
+                  )}
+                </div>
+              )}
+
+              {feedback && feedback.kind === "success" && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  data-testid="first-year-workspace-success"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950 flex items-center justify-between gap-2"
+                >
+                  <span className="inline-flex items-center gap-2 font-medium">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    {feedback.message}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={t("common.dismiss", "Dismiss")}
+                    onClick={() => setFeedback(null)}
+                    className="text-emerald-600 hover:text-emerald-900 shrink-0"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
               <button
                 type="submit"
                 data-testid="create-first-year-workspace-btn"
+                aria-busy={submitting}
                 disabled={submitting || !selectedInstId || conflictState.conflict}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-zinc-800 disabled:opacity-50 transition-colors"
               >
-                {submitting ? t("common.creating", "Creating...") : t("app.start_workspace", "Create Application Workspace")}
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>
+                  {submitting ? t("common.creating", "Creating...") : t("app.start_workspace", "Create Application Workspace")}
+                </span>
               </button>
             </form>
           </div>
