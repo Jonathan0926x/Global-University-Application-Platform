@@ -107,7 +107,14 @@ def test_accent_insensitive_fuzzy_acronym_city_and_pagination_determinism(client
 
     empty = client.get("/api/v1/institutions/search", params={"q": "zzzxxyy_nonexistent_institution_99999"})
     assert empty.status_code == 200
-    assert empty.json() == {"items": [], "total": 0, "page": 1, "limit": 24}
+    empty_body = empty.json()
+    assert empty_body["items"] == []
+    assert empty_body["total"] == 0
+    assert empty_body["page"] == 1
+    assert empty_body["limit"] == 24
+    assert empty_body["page_size"] == 24
+    assert empty_body["total_pages"] == 0
+    assert empty_body["conflict_detected"] is False
 
     # Detail retrieval
     sample_id = p1["items"][0]["id"]

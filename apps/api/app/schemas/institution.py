@@ -194,11 +194,26 @@ class InstitutionDetailSchema(InstitutionSummaryV3Schema):
         return v if v is not None else {}
 
 
+class CatalogCountryOptionSchema(BaseModel):
+    code: str
+    iso3: Optional[str] = None
+    name: str
+    name_local: Optional[str] = None
+    region: Optional[str] = None
+    aliases: List[str] = []
+    count: int
+
+
 class InstitutionSearchResponse(BaseModel):
     items: List[InstitutionSummaryV3Schema]
     total: int
     page: int
     limit: int
+    page_size: int
+    total_pages: int
+    applied_filters: Dict[str, Any] = {}
+    conflict_detected: bool = False
+    conflict_message: Optional[str] = None
 
 
 class InstitutionAutocompleteItemSchema(BaseModel):

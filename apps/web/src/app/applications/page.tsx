@@ -58,6 +58,7 @@ import {
   fetchRoutingDirectory,
   fetchStudentEssays,
   fetchUnifiedDeadlines,
+  InstitutionAutocompleteItem,
   InstitutionRoutingResolution,
   linkRecommenderToApplication,
   QuestionPromptWithResponse,
@@ -76,7 +77,8 @@ import {
   uploadSubmissionEvidence,
 } from "@/lib/api-client";
 import { OfficialPortalCard } from "@/components/universities/OfficialPortalCard";
-import { UniversityAutocomplete } from "@/components/universities/UniversityAutocomplete";
+import { CountryUniversityFilterBar } from "@/components/universities/CountryUniversityFilterBar";
+import { detectCountryUniversityConflict, normalizeCountryTokenClient, splitCsvUnique } from "@/lib/filter-state";
 import { useI18n } from "@/lib/i18n/context";
 
 type WorkspaceTab =
@@ -161,7 +163,19 @@ function ApplicationsWorkspaceContent() {
 
   // Quick Launch / Start New Application controls
   const [countries, setCountries] = useState<CountryItem[]>([]);
-  const [selectedInstId, setSelectedInstId] = useState(prefillInstitutionId);
+  const [quickLaunchCountries, setQuickLaunchCountries] = useState<string[]>(
+    Array.from(
+      new Set(
+        splitCsvUnique(searchParams.get("country_codes") || searchParams.get("country"))
+          .map((c) => normalizeCountryTokenClient(c))
+          .filter(Boolean)
+      )
+    )
+  );
+  const [selectedInstId, setSelectedInstId] = useState(
+    prefillInstitutionId || splitCsvUnique(searchParams.get("institution_ids"))[0] || ""
+  );
+  const [selectedInstItem, setSelectedInstItem] = useState<InstitutionAutocompleteItem | null>(null);
   const [newPathway, setNewPathway] = useState<"first_year" | "transfer" | "graduate">(prefillPathway);
   const [newMajor, setNewMajor] = useState("");
   const [newTerm, setNewTerm] = useState("Fall 2027");
@@ -741,6 +755,15 @@ function ApplicationsWorkspaceContent() {
     return cells;
   }, [calendarMonth, deadlineEvents]);
 
+  const quickLaunchConflict = useMemo(
+    () =>
+      detectCountryUniversityConflict(
+        quickLaunchCountries,
+        selectedInstItem ? [selectedInstItem] : []
+      ),
+    [quickLaunchCountries, selectedInstItem]
+  );
+
   const filteredDeadlines = useMemo(() => {
     if (deadlineBucketFilter === "all") return deadlineEvents;
     return deadlineEvents.filter((d) => d.status_bucket === deadlineBucketFilter);
@@ -906,20 +929,28 @@ function ApplicationsWorkspaceContent() {
         {activeTab === "tracker" && (
           <div className="mt-6 space-y-6">
             {/* Quick Launch / Add University to My Applications (Stage 4) */}
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
-              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 flex-1">
-                  <div className="lg:col-span-2">
-                    <label className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
-                      {t("app.target_institution", "Target Institution (7,400+ Global Catalog)")}
-                    </label>
-                    <UniversityAutocomplete
-                      value={selectedInstId}
-                      onChange={(id) => setSelectedInstId(id)}
-                      ariaLabel={t("app.target_institution", "Target Institution")}
-                    />
-                  </div>
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-4">
+              <CountryUniversityFilterBar
+                countryCodes={quickLaunchCountries}
+                onCountryCodesChange={(codes) => setQuickLaunchCountries(codes)}
+                institutionIds={selectedInstId ? [selectedInstId] : []}
+                onInstitutionIdsChange={(ids, items) => {
+                  setSelectedInstId(ids[0] || "");
+                  setSelectedInstItem(items[0] || null);
+                }}
+                multipleCountries={true}
+                multipleUniversities={false}
+                acceptsFirstYear={newPathway === "first_year" ? true : undefined}
+                acceptsTransfer={newPathway === "transfer" ? true : undefined}
+                onClearAll={() => {
+                  setQuickLaunchCountries([]);
+                  setSelectedInstId("");
+                  setSelectedInstItem(null);
+                }}
+              />
 
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-2 border-t border-zinc-100">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
                       {t("app.applicant_pathway", "Applicant Pathway")}
@@ -968,7 +999,7 @@ function ApplicationsWorkspaceContent() {
                 <button
                   type="button"
                   data-testid="add-university-workspace-btn"
-                  disabled={!selectedInstId || creatingApp}
+                  disabled={!selectedInstId || creatingApp || quickLaunchConflict.conflict}
                   onClick={() =>
                     handleStartWorkspace(selectedInstId, newPathway, instResolution?.verified_routes?.[0]?.id)
                   }

@@ -29,7 +29,7 @@ _RATE_LIMIT_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     env = (settings.ENVIRONMENT or "development").strip().lower()
-    if env in ("production", "staging"):
+    if env not in ("test", "testing"):
         try:
             from alembic import command as alembic_command
             from alembic.config import Config as AlembicConfig
@@ -121,10 +121,11 @@ async def security_headers_and_rate_limit(request: Request, call_next):
     return response
 
 
-# Set up CORS
+# Set up CORS (explicit configured origins + official UniGlobe Vercel deployment aliases)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
+    allow_origin_regex=r"^https://(global-university-application-platf(orm)?|uniglobe)(-[a-z0-9-]+)?\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

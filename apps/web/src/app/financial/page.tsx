@@ -25,7 +25,7 @@ import {
   matchScholarships,
   searchInstitutions,
 } from "@/lib/api-client";
-import { UniversityAutocomplete } from "@/components/universities/UniversityAutocomplete";
+import { CountryUniversityFilterBar } from "@/components/universities/CountryUniversityFilterBar";
 import { useI18n } from "@/lib/i18n/context";
 import { formatStructuredReason, localizeRuleDimension } from "@/lib/i18n/phase4-reason-codes";
 
@@ -58,6 +58,7 @@ export default function FinancialIntelligencePage() {
   const [schResult, setSchResult] = useState<ScholarshipMatchResponse | null>(null);
 
   // Net Price Calculator state
+  const [netCountryCodes, setNetCountryCodes] = useState<string[]>([]);
   const [selectedInstId, setSelectedInstId] = useState("");
   const [residencyClass, setResidencyClass] = useState<"in_state" | "out_of_state" | "international">("international");
   const [housingPref, setHousingPref] = useState<"on_campus" | "off_campus" | "with_family">("on_campus");
@@ -611,20 +612,24 @@ export default function FinancialIntelligencePage() {
                 </button>
               </>
             ) : (
-              <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end border-t border-zinc-100 pt-3">
-                <div className="lg:col-span-2">
-                  <label className="block text-[11px] font-bold text-zinc-700 mb-1">
-                    {t("fin.net_target_inst", "Target University")}
-                  </label>
-                  <UniversityAutocomplete
-                    value={selectedInstId}
-                    onChange={(id) => {
-                      setSelectedInstId(id);
-                      if (id) runNetCalculator(id);
-                    }}
-                    ariaLabel={t("fin.net_target_inst", "Target University")}
-                  />
-                </div>
+              <div className="w-full space-y-3 border-t border-zinc-100 pt-3">
+                <CountryUniversityFilterBar
+                  countryCodes={netCountryCodes}
+                  onCountryCodesChange={(codes) => setNetCountryCodes(codes)}
+                  institutionIds={selectedInstId ? [selectedInstId] : []}
+                  onInstitutionIdsChange={(ids) => {
+                    const nextId = ids[0] || "";
+                    setSelectedInstId(nextId);
+                    if (nextId) runNetCalculator(nextId);
+                  }}
+                  multipleCountries={true}
+                  multipleUniversities={false}
+                  onClearAll={() => {
+                    setNetCountryCodes([]);
+                    setSelectedInstId("");
+                  }}
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
                 <div>
                   <label htmlFor="net-degree-level" className="block text-[11px] font-bold text-zinc-700 mb-1">
                     {t("fin.degree_level", "Degree Level")}
@@ -676,7 +681,8 @@ export default function FinancialIntelligencePage() {
                 >
                   {netLoading ? t("fin.calculating", "Calculating...") : t("fin.net_calculate_btn", "Calculate Net Price")}
                 </button>
-                <div className="lg:col-span-6 flex flex-wrap items-center gap-4 text-xs text-zinc-700">
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-700">
                   <label className="inline-flex items-center gap-1.5">
                     {t("fin.net_housing", "Housing")}:
                     <select

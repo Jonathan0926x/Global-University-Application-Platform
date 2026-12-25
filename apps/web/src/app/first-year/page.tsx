@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   GraduationCap,
   CheckCircle2,
@@ -15,14 +16,38 @@ import {
   createApplication,
   refreshApplicationChecklist,
   ApplicationWorkspace,
+  InstitutionAutocompleteItem,
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
-import { UniversityAutocomplete } from "@/components/universities/UniversityAutocomplete";
+import { CountryUniversityFilterBar } from "@/components/universities/CountryUniversityFilterBar";
+import {
+  detectCountryUniversityConflict,
+  normalizeCountryTokenClient,
+  serializeFilterQueryParams,
+  splitCsvUnique,
+} from "@/lib/filter-state";
 
-export default function FirstYearPortalPage() {
+function FirstYearPortalContent() {
   const { t } = useI18n();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   const [applications, setApplications] = useState<ApplicationWorkspace[]>([]);
-  const [selectedInstId, setSelectedInstId] = useState<string>("");
+  const [selectedCountries, setSelectedCountries] = useState<string[]>(
+    Array.from(
+      new Set(
+        splitCsvUnique(searchParams.get("country_codes") || searchParams.get("country"))
+          .map((c) => normalizeCountryTokenClient(c))
+          .filter(Boolean)
+      )
+    )
+  );
+  const initialInstIds = splitCsvUnique(
+    searchParams.get("institution_ids") || searchParams.get("institution_id")
+  );
+  const [selectedInstId, setSelectedInstId] = useState<string>(initialInstIds[0] || "");
+  const [selectedInstItem, setSelectedInstItem] = useState<InstitutionAutocompleteItem | null>(null);
   const [major, setMajor] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -32,9 +57,28 @@ export default function FirstYearPortalPage() {
       .catch((err) => console.error("Error loading first-year data:", err));
   }, []);
 
+  // Synchronize Country & University filters to shareable URL parameters
+  useEffect(() => {
+    const qs = serializeFilterQueryParams({
+      countryCodes: selectedCountries,
+      institutionIds: selectedInstId ? [selectedInstId] : [],
+    });
+    const targetUrl = qs ? `${pathname}?${qs}` : pathname;
+    router.replace(targetUrl, { scroll: false });
+  }, [pathname, router, selectedCountries, selectedInstId]);
+
+  const conflictState = useMemo(
+    () =>
+      detectCountryUniversityConflict(
+        selectedCountries,
+        selectedInstItem ? [selectedInstItem] : []
+      ),
+    [selectedCountries, selectedInstItem]
+  );
+
   const handleCreateWorkspace = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedInstId) return;
+    if (!selectedInstId || conflictState.conflict) return;
     setSubmitting(true);
     try {
       const newApp = await createApplication(selectedInstId, "first_year", major || undefined);
@@ -79,7 +123,7 @@ export default function FirstYearPortalPage() {
       </div>
 
       <div className="mt-10 grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left Column: Create New Application Workspace */}
+        {/* Left Column: Create New Application Workspace with Distinct Country & University Filters */}
         <div className="lg:col-span-1">
           <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs sticky top-24">
             <h2 className="text-base font-bold text-zinc-900 flex items-center gap-2">
@@ -87,21 +131,31 @@ export default function FirstYearPortalPage() {
               {t("fy.add_target_heading", "Add First-Year Target Institution")}
             </h2>
             <p className="mt-1 text-xs text-zinc-500">
-              {t("fy.add_target_desc", "Search any university across the global catalog to generate a first-year checklist.")}
+              {t(
+                "fy.add_target_desc",
+                "Filter by Country and search any university across the global catalog to generate a first-year checklist."
+              )}
             </p>
 
             <form onSubmit={handleCreateWorkspace} className="mt-5 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {t("app.target_institution", "Target Institution")}
-                </label>
-                <UniversityAutocomplete
-                  value={selectedInstId}
-                  onChange={(id) => setSelectedInstId(id)}
-                  acceptsFirstYear={true}
-                  ariaLabel={t("app.target_institution", "Target Institution")}
-                />
-              </div>
+              <CountryUniversityFilterBar
+                countryCodes={selectedCountries}
+                onCountryCodesChange={(codes) => setSelectedCountries(codes)}
+                institutionIds={selectedInstId ? [selectedInstId] : []}
+                onInstitutionIdsChange={(ids, items) => {
+                  setSelectedInstId(ids[0] || "");
+                  setSelectedInstItem(items[0] || null);
+                }}
+                multipleCountries={true}
+                multipleUniversities={false}
+                acceptsFirstYear={true}
+                layout="stacked"
+                onClearAll={() => {
+                  setSelectedCountries([]);
+                  setSelectedInstId("");
+                  setSelectedInstItem(null);
+                }}
+              />
 
               <div>
                 <label className="block text-xs font-semibold text-zinc-700 mb-1">
@@ -118,7 +172,8 @@ export default function FirstYearPortalPage() {
 
               <button
                 type="submit"
-                disabled={submitting || !selectedInstId}
+                data-testid="create-first-year-workspace-btn"
+                disabled={submitting || !selectedInstId || conflictState.conflict}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-zinc-800 disabled:opacity-50 transition-colors"
               >
                 {submitting ? t("common.creating", "Creating...") : t("app.start_workspace", "Create Application Workspace")}
@@ -286,5 +341,13 @@ export default function FirstYearPortalPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function FirstYearPortalPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-12 text-sm text-zinc-500">Loading First-Year Application Portal...</div>}>
+      <FirstYearPortalContent />
+    </Suspense>
   );
 }

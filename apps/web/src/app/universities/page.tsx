@@ -40,7 +40,8 @@ import {
   CountryItem,
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
-import { UniversityAutocomplete } from "@/components/universities/UniversityAutocomplete";
+import { CountryUniversityFilterBar } from "@/components/universities/CountryUniversityFilterBar";
+import { normalizeCountryTokenClient, splitCsvUnique } from "@/lib/filter-state";
 
 const SOURCE_LABELS: Record<string, string> = {
   ipeds: "NCES IPEDS",
@@ -86,11 +87,18 @@ function UniversitiesDiscoveryContent() {
   const [searchInput, setSearchInput] = useState(searchParams.get("q") || "");
   const [debouncedQ, setDebouncedQ] = useState(searchParams.get("q") || "");
   const [selectedCountries, setSelectedCountries] = useState<string[]>(
-    (searchParams.get("country") || "")
-      .split(",")
-      .map((c) => c.trim().toUpperCase())
-      .filter(Boolean)
+    Array.from(
+      new Set(
+        splitCsvUnique(searchParams.get("country_codes") || searchParams.get("country"))
+          .map((c) => normalizeCountryTokenClient(c))
+          .filter(Boolean)
+      )
+    )
   );
+  const [selectedInstitutionIds, setSelectedInstitutionIds] = useState<string[]>(
+    splitCsvUnique(searchParams.get("institution_ids") || searchParams.get("institution_id"))
+  );
+  const [savedOnly, setSavedOnly] = useState(searchParams.get("saved") === "true");
   const [region, setRegion] = useState(searchParams.get("region") || "");
   const [stateCode, setStateCode] = useState(searchParams.get("state") || "");
   const [city, setCity] = useState(searchParams.get("city") || "");
@@ -144,6 +152,8 @@ function UniversitiesDiscoveryContent() {
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [conflictDetected, setConflictDetected] = useState(false);
+  const [conflictMessage, setConflictMessage] = useState<string | null>(null);
 
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [createdNotice, setCreatedNotice] = useState<string | null>(null);
@@ -173,11 +183,14 @@ function UniversitiesDiscoveryContent() {
 
   // Synchronize filter state -> URL query string without full page reload
   const countryParam = useMemo(() => selectedCountries.join(","), [selectedCountries]);
+  const institutionIdsParam = useMemo(() => selectedInstitutionIds.join(","), [selectedInstitutionIds]);
 
   useEffect(() => {
     const qs = new URLSearchParams();
     if (debouncedQ) qs.set("q", debouncedQ);
-    if (countryParam) qs.set("country", countryParam);
+    if (countryParam) qs.set("country_codes", countryParam);
+    if (institutionIdsParam) qs.set("institution_ids", institutionIdsParam);
+    if (savedOnly) qs.set("saved", "true");
     if (region) qs.set("region", region);
     if (stateCode) qs.set("state", stateCode);
     if (city) qs.set("city", city);
@@ -204,7 +217,7 @@ function UniversitiesDiscoveryContent() {
     if (enrollmentMax) qs.set("enr_max", enrollmentMax);
     if (sortBy !== "relevance") qs.set("sort", sortBy);
     if (page > 1) qs.set("page", String(page));
-    if (limit !== 24) qs.set("limit", String(limit));
+    if (limit !== 24) qs.set("page_size", String(limit));
 
     const nextQs = qs.toString();
     const targetUrl = nextQs ? `${pathname}?${nextQs}` : pathname;
@@ -214,6 +227,8 @@ function UniversitiesDiscoveryContent() {
     router,
     debouncedQ,
     countryParam,
+    institutionIdsParam,
+    savedOnly,
     region,
     stateCode,
     city,
@@ -243,13 +258,30 @@ function UniversitiesDiscoveryContent() {
     limit,
   ]);
 
+  const effectiveInstitutionIds = useMemo(() => {
+    if (!savedOnly) return selectedInstitutionIds;
+    const savedIds = savedItems.map((s) => s.institution_id);
+    if (selectedInstitutionIds.length === 0) return savedIds;
+    const savedSet = new Set(savedIds);
+    return selectedInstitutionIds.filter((id) => savedSet.has(id));
+  }, [savedOnly, savedItems, selectedInstitutionIds]);
+
   const loadResults = useCallback(async () => {
+    if (savedOnly && effectiveInstitutionIds.length === 0) {
+      setInstitutions([]);
+      setTotal(0);
+      setConflictDetected(false);
+      setConflictMessage(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setLoadError(null);
     try {
       const res = await searchInstitutions({
         q: debouncedQ || undefined,
-        country: countryParam || undefined,
+        country_codes: countryParam || undefined,
+        institution_ids: effectiveInstitutionIds.length > 0 ? effectiveInstitutionIds : undefined,
         region: region || undefined,
         language: language || undefined,
         degree_level: degreeLevel || undefined,
@@ -277,10 +309,12 @@ function UniversitiesDiscoveryContent() {
         enrollment_max: enrollmentMax ? Number(enrollmentMax) : undefined,
         sort: sortBy,
         page,
-        limit,
+        page_size: limit,
       });
       setInstitutions(res.items);
       setTotal(res.total);
+      setConflictDetected(Boolean(res.conflict_detected));
+      setConflictMessage(res.conflict_message || null);
     } catch (err) {
       console.error("Failed to search institutions:", err);
       setLoadError(t("univ.load_error", "Unable to load university catalog. Please check your connection and retry."));
@@ -288,6 +322,8 @@ function UniversitiesDiscoveryContent() {
       setLoading(false);
     }
   }, [
+    savedOnly,
+    effectiveInstitutionIds,
     debouncedQ,
     countryParam,
     region,
@@ -394,6 +430,10 @@ function UniversitiesDiscoveryContent() {
     setSearchInput("");
     setDebouncedQ("");
     setSelectedCountries([]);
+    setSelectedInstitutionIds([]);
+    setSavedOnly(false);
+    setConflictDetected(false);
+    setConflictMessage(null);
     setRegion("");
     setStateCode("");
     setCity("");
@@ -445,36 +485,30 @@ function UniversitiesDiscoveryContent() {
     [countries]
   );
 
-  // Active filter chips for visual clarity & one-click removal
-  const activeFilterChips: Array<{ key: string; label: string; clear: () => void }> = [];
-  if (debouncedQ) activeFilterChips.push({ key: "q", label: `"${debouncedQ}"`, clear: () => { setSearchInput(""); setDebouncedQ(""); setPage(1); } });
-  selectedCountries.forEach((cc) =>
-    activeFilterChips.push({
-      key: `cc-${cc}`,
-      label: `${countryCodeToFlag(cc)} ${displayCountryName(cc, countryNameMap[cc])}`,
-      clear: () => toggleCountrySelection(cc),
-    })
-  );
-  if (region) activeFilterChips.push({ key: "region", label: t(`region.${region}`, region), clear: () => { setRegion(""); setPage(1); } });
-  if (stateCode) activeFilterChips.push({ key: "state", label: `State: ${stateCode}`, clear: () => { setStateCode(""); setPage(1); } });
-  if (city) activeFilterChips.push({ key: "city", label: `${t("univ.city_label", "City")}: ${city}`, clear: () => { setCity(""); setPage(1); } });
-  if (language) activeFilterChips.push({ key: "lang", label: `${t("univ.filter_language", "Language")}: ${language.toUpperCase()}`, clear: () => { setLanguage(""); setPage(1); } });
-  if (degreeLevel) activeFilterChips.push({ key: "deg", label: `${t("univ.filter_degree", "Degree")}: ${degreeLevel}`, clear: () => { setDegreeLevel(""); setPage(1); } });
-  if (instType) activeFilterChips.push({ key: "type", label: typeLabel(instType), clear: () => { setInstType(""); setPage(1); } });
-  if (control) activeFilterChips.push({ key: "ctrl", label: controlLabel(control), clear: () => { setControl(""); setPage(1); } });
-  if (programQuery) activeFilterChips.push({ key: "prog", label: `${t("univ.major_label", "Program")}: ${programQuery}`, clear: () => { setProgramQuery(""); setPage(1); } });
-  if (deliveryMode) activeFilterChips.push({ key: "deliv", label: deliveryMode, clear: () => { setDeliveryMode(""); setPage(1); } });
-  if (filterPathway !== "all") activeFilterChips.push({ key: "pw", label: filterPathway === "transfer" ? t("univ.filter_transfer", "Accepts Transfer") : t("univ.filter_first_year", "Accepts First-Year"), clear: () => { setFilterPathway("all"); setPage(1); } });
-  if (acceptsInternational) activeFilterChips.push({ key: "intl", label: t("univ.filter_intl", "Accepts International"), clear: () => { setAcceptsInternational(false); setPage(1); } });
-  if (hasVerifiedPortal) activeFilterChips.push({ key: "portal", label: t("univ.filter_verified_portal", "Verified Portal"), clear: () => { setHasVerifiedPortal(false); setPage(1); } });
-  if (hasDeadlines) activeFilterChips.push({ key: "dl", label: t("univ.filter_deadlines", "Verified Deadlines"), clear: () => { setHasDeadlines(false); setPage(1); } });
-  if (tuitionMin) activeFilterChips.push({ key: "tmin", label: `Min: ${tuitionMin}`, clear: () => { setTuitionMin(""); setPage(1); } });
-  if (tuitionMax) activeFilterChips.push({ key: "tmax", label: `Max: ${tuitionMax}`, clear: () => { setTuitionMax(""); setPage(1); } });
-  if (currencyFilter) activeFilterChips.push({ key: "cur", label: currencyFilter, clear: () => { setCurrencyFilter(""); setPage(1); } });
-  if (hasFinancialAid) activeFilterChips.push({ key: "aid", label: t("univ.filter_aid", "Financial Aid Reported"), clear: () => { setHasFinancialAid(false); setPage(1); } });
-  if (hasScholarships) activeFilterChips.push({ key: "sch", label: t("univ.filter_scholarships", "Scholarships Available"), clear: () => { setHasScholarships(false); setPage(1); } });
-  if (sizeBucket) activeFilterChips.push({ key: "sz", label: `Size: ${sizeBucket}`, clear: () => { setSizeBucket(""); setPage(1); } });
-  if (accreditation) activeFilterChips.push({ key: "acc", label: accreditation, clear: () => { setAccreditation(""); setPage(1); } });
+  // Secondary active filter chips (Country & University chips are displayed inside CountryUniversityFilterBar)
+  const secondaryFilterChips: Array<{ key: string; label: string; clear: () => void }> = [];
+  if (debouncedQ) secondaryFilterChips.push({ key: "q", label: `"${debouncedQ}"`, clear: () => { setSearchInput(""); setDebouncedQ(""); setPage(1); } });
+  if (savedOnly) secondaryFilterChips.push({ key: "saved", label: t("filter.saved_only", "Saved Shortlist"), clear: () => { setSavedOnly(false); setPage(1); } });
+  if (region) secondaryFilterChips.push({ key: "region", label: t(`region.${region}`, region), clear: () => { setRegion(""); setPage(1); } });
+  if (stateCode) secondaryFilterChips.push({ key: "state", label: `State: ${stateCode}`, clear: () => { setStateCode(""); setPage(1); } });
+  if (city) secondaryFilterChips.push({ key: "city", label: `${t("univ.city_label", "City")}: ${city}`, clear: () => { setCity(""); setPage(1); } });
+  if (language) secondaryFilterChips.push({ key: "lang", label: `${t("univ.filter_language", "Language")}: ${language.toUpperCase()}`, clear: () => { setLanguage(""); setPage(1); } });
+  if (degreeLevel) secondaryFilterChips.push({ key: "deg", label: `${t("univ.filter_degree", "Degree")}: ${degreeLevel}`, clear: () => { setDegreeLevel(""); setPage(1); } });
+  if (instType) secondaryFilterChips.push({ key: "type", label: typeLabel(instType), clear: () => { setInstType(""); setPage(1); } });
+  if (control) secondaryFilterChips.push({ key: "ctrl", label: controlLabel(control), clear: () => { setControl(""); setPage(1); } });
+  if (programQuery) secondaryFilterChips.push({ key: "prog", label: `${t("univ.major_label", "Program")}: ${programQuery}`, clear: () => { setProgramQuery(""); setPage(1); } });
+  if (deliveryMode) secondaryFilterChips.push({ key: "deliv", label: deliveryMode, clear: () => { setDeliveryMode(""); setPage(1); } });
+  if (filterPathway !== "all") secondaryFilterChips.push({ key: "pw", label: filterPathway === "transfer" ? t("univ.filter_transfer", "Accepts Transfer") : t("univ.filter_first_year", "Accepts First-Year"), clear: () => { setFilterPathway("all"); setPage(1); } });
+  if (acceptsInternational) secondaryFilterChips.push({ key: "intl", label: t("univ.filter_intl", "Accepts International"), clear: () => { setAcceptsInternational(false); setPage(1); } });
+  if (hasVerifiedPortal) secondaryFilterChips.push({ key: "portal", label: t("univ.filter_verified_portal", "Verified Portal"), clear: () => { setHasVerifiedPortal(false); setPage(1); } });
+  if (hasDeadlines) secondaryFilterChips.push({ key: "dl", label: t("univ.filter_deadlines", "Verified Deadlines"), clear: () => { setHasDeadlines(false); setPage(1); } });
+  if (tuitionMin) secondaryFilterChips.push({ key: "tmin", label: `Min: ${tuitionMin}`, clear: () => { setTuitionMin(""); setPage(1); } });
+  if (tuitionMax) secondaryFilterChips.push({ key: "tmax", label: `Max: ${tuitionMax}`, clear: () => { setTuitionMax(""); setPage(1); } });
+  if (currencyFilter) secondaryFilterChips.push({ key: "cur", label: currencyFilter, clear: () => { setCurrencyFilter(""); setPage(1); } });
+  if (hasFinancialAid) secondaryFilterChips.push({ key: "aid", label: t("univ.filter_aid", "Financial Aid Reported"), clear: () => { setHasFinancialAid(false); setPage(1); } });
+  if (hasScholarships) secondaryFilterChips.push({ key: "sch", label: t("univ.filter_scholarships", "Scholarships Available"), clear: () => { setHasScholarships(false); setPage(1); } });
+  if (sizeBucket) secondaryFilterChips.push({ key: "sz", label: `Size: ${sizeBucket}`, clear: () => { setSizeBucket(""); setPage(1); } });
+  if (accreditation) secondaryFilterChips.push({ key: "acc", label: accreditation, clear: () => { setAccreditation(""); setPage(1); } });
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
@@ -546,11 +580,35 @@ function UniversitiesDiscoveryContent() {
         </div>
       )}
 
-      {/* Search, Autocomplete Quick-Jump & Primary Filter Bar */}
+      {/* Two Distinct Primary Filters (Filter A: Country | Filter B: University) + Keyword & Faceted Filters */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <CountryUniversityFilterBar
+          countryCodes={selectedCountries}
+          onCountryCodesChange={(codes) => {
+            setSelectedCountries(codes);
+            if (!codes.includes("US")) setStateCode("");
+            setPage(1);
+          }}
+          institutionIds={selectedInstitutionIds}
+          onInstitutionIdsChange={(ids) => {
+            setSelectedInstitutionIds(ids);
+            setPage(1);
+          }}
+          multipleCountries={true}
+          multipleUniversities={true}
+          acceptsFirstYear={filterPathway === "first_year" ? true : undefined}
+          acceptsTransfer={filterPathway === "transfer" ? true : undefined}
+          acceptsInternational={acceptsInternational ? true : undefined}
+          totalMatchingOverride={total}
+          extraActiveFiltersCount={secondaryFilterChips.length}
+          serverConflictDetected={conflictDetected}
+          serverConflictMessage={conflictMessage}
+          onClearAll={resetFilters}
+        />
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-100">
           {/* Grid Keyword Search */}
-          <div className="relative lg:col-span-5">
+          <div className="relative lg:col-span-6">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -576,20 +634,26 @@ function UniversitiesDiscoveryContent() {
             )}
           </div>
 
-          {/* Instant Global Autocomplete Jump */}
-          <div className="lg:col-span-4">
-            <UniversityAutocomplete
-              value=""
-              onChange={(instId) => {
-                if (instId) router.push(`/universities/${instId}`);
+          {/* Pathway, Saved Shortlist & More Filters Trigger */}
+          <div className="lg:col-span-6 flex items-center gap-1.5 justify-end flex-wrap">
+            <button
+              type="button"
+              data-testid="saved-shortlist-filter-btn"
+              onClick={() => {
+                setSavedOnly((v) => !v);
+                setPage(1);
               }}
-              placeholder={t("univ.quick_jump_placeholder", "Quick jump to any university profile...")}
-              ariaLabel={t("univ.quick_jump_placeholder", "Quick jump to any university profile")}
-            />
-          </div>
-
-          {/* Pathway & More Filters Trigger */}
-          <div className="lg:col-span-3 flex items-center gap-1.5 justify-end flex-wrap">
+              className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                savedOnly
+                  ? "border-indigo-600 bg-indigo-50 text-indigo-800"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <Bookmark className={`w-3.5 h-3.5 ${savedOnly ? "fill-indigo-600" : ""}`} />
+              <span>
+                {t("filter.saved_only", "Saved Shortlist")} ({savedItems.length})
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => { setFilterPathway("all"); setPage(1); }}
@@ -634,34 +698,7 @@ function UniversitiesDiscoveryContent() {
         </div>
 
         {/* Core Faceted Filters Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2.5 pt-2 border-t border-slate-100">
-          {/* Country Picker (supports adding multiple countries as chips!) */}
-          <select
-            aria-label={t("univ.aria_country", "Filter by country")}
-            value={selectedCountries.length === 1 ? selectedCountries[0] : ""}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (!val) {
-                setSelectedCountries([]);
-              } else {
-                setSelectedCountries((prev) => (prev.includes(val) ? prev : [...prev, val]));
-              }
-              setPage(1);
-            }}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 font-medium"
-          >
-            <option value="">
-              {selectedCountries.length > 1
-                ? `${selectedCountries.length} ${t("univ.countries_selected", "Countries Selected")}`
-                : t("univ.filter_country", "All Countries")}
-            </option>
-            {filters?.countries.map((c) => (
-              <option key={c.code} value={c.code}>
-                {displayCountryName(c.code, c.name || countryNameMap[c.code] || c.code)} ({formatNumber(c.count)})
-              </option>
-            ))}
-          </select>
-
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-2 border-t border-slate-100">
           {/* Region Filter */}
           <select
             aria-label={t("univ.aria_region", "Filter by region")}
@@ -907,10 +944,10 @@ function UniversitiesDiscoveryContent() {
           </div>
         )}
 
-        {/* Active Filter Chips */}
-        {activeFilterChips.length > 0 && (
+        {/* Secondary Active Filter Chips */}
+        {secondaryFilterChips.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            {activeFilterChips.map((chip) => (
+            {secondaryFilterChips.map((chip) => (
               <span
                 key={chip.key}
                 className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-semibold text-indigo-900"
@@ -926,13 +963,6 @@ function UniversitiesDiscoveryContent() {
                 </button>
               </span>
             ))}
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="text-xs text-brand-600 hover:underline font-semibold ml-1"
-            >
-              {t("univ.reset_filters", "Reset All Filters")}
-            </button>
           </div>
         )}
 
@@ -1007,12 +1037,17 @@ function UniversitiesDiscoveryContent() {
           ))}
         </div>
       ) : institutions.length === 0 ? (
-        <div className="text-center py-16 bg-white border border-slate-200 rounded-2xl">
-          <Building2 className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-          <p className="text-sm font-semibold text-slate-700">
-            {t("univ.empty_title", "No institutions matched your current filter combination.")}
+        <div
+          data-testid="universities-empty-state"
+          className="text-center py-16 bg-white border border-slate-200 rounded-2xl px-4 space-y-2"
+        >
+          <Building2 className="w-10 h-10 text-slate-400 mx-auto mb-2" />
+          <p className="text-sm font-semibold text-slate-800">
+            {conflictDetected && conflictMessage
+              ? conflictMessage
+              : t("univ.empty_title", "No institutions matched your current filter combination.")}
           </p>
-          <button onClick={resetFilters} className="mt-3 text-xs font-semibold text-brand-600 hover:underline">
+          <button onClick={resetFilters} className="mt-2 text-xs font-semibold text-brand-600 hover:underline">
             {t("univ.empty_cta", "Clear filters to explore all {count} records").replace(
               "{count}",
               filters ? formatNumber(filters.total_institutions) : ""

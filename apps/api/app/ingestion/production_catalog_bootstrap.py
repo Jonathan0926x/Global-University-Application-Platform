@@ -322,9 +322,47 @@ def _json_safe(val: Any) -> Any:
         return val
     if isinstance(val, float):
         return round(val, 6)
+    if isinstance(val, list):
+        return [
+            _json_safe(item)
+            for item in val
+            if item not in (None, "", "[", "]")
+        ]
+    if isinstance(val, dict):
+        return {str(k): _json_safe(v) for k, v in val.items()}
     if hasattr(val, "__float__"):
         return float(val)
     return str(val)
+
+
+def _coerce_json_list(val: Any) -> List[str]:
+    if isinstance(val, list):
+        return [str(x).strip() for x in val if x is not None and str(x).strip() not in ("", "[", "]")]
+    if isinstance(val, str):
+        s = val.strip()
+        if not s or s in ("[]", "['[', ']']"):
+            return []
+        if s.startswith("["):
+            try:
+                parsed = json.loads(s)
+                if isinstance(parsed, list):
+                    return [str(x).strip() for x in parsed if x is not None and str(x).strip() not in ("", "[", "]")]
+            except Exception:
+                return []
+    return []
+
+
+def _coerce_json_dict(val: Any) -> Dict[str, Any]:
+    if isinstance(val, dict):
+        return val
+    if isinstance(val, str) and val.strip().startswith("{"):
+        try:
+            parsed = json.loads(val)
+            if isinstance(parsed, dict):
+                return parsed
+        except Exception:
+            return {}
+    return {}
 
 
 def export_catalog_snapshot(db: Session, out_path: str = SNAPSHOT_PATH) -> Dict[str, Any]:
@@ -472,9 +510,15 @@ def bootstrap_production_catalog(db: Session, snapshot_path: str = SNAPSHOT_PATH
                 (by_ipeds.get(ipeds) if ipeds else None)
                 or (by_ror.get(ror) if ror else None)
                 or (by_openalex.get(oa) if oa else None)
-                or by_name_city_campus.get(nkey)
-                or by_name_country_unique.get(short_key)
+                or by_name_city_campus.pop(nkey, None)
             )
+            if match is None:
+                candidate = by_name_country_unique.get(short_key)
+                if candidate is not None and not (ipeds and candidate.ipeds_unit_id and candidate.ipeds_unit_id != ipeds):
+                    match = by_name_country_unique.pop(short_key, None)
+            else:
+                if by_name_country_unique.get(short_key) is match:
+                    by_name_country_unique.pop(short_key, None)
 
             if match is not None:
                 # Non-destructively enrich missing fields without changing UUID
@@ -500,9 +544,9 @@ def bootstrap_production_catalog(db: Session, snapshot_path: str = SNAPSHOT_PATH
                         setattr(match, field, rec[field])
                         changed = True
                 # Merge unique alternative names
-                snap_alts = rec.get("alternative_names") or []
+                snap_alts = _coerce_json_list(rec.get("alternative_names"))
                 if snap_alts:
-                    cur_alts = list(match.alternative_names or [])
+                    cur_alts = _coerce_json_list(match.alternative_names)
                     for a in snap_alts:
                         if a not in cur_alts and a != match.official_name:
                             cur_alts.append(a)
@@ -515,6 +559,12 @@ def bootstrap_production_catalog(db: Session, snapshot_path: str = SNAPSHOT_PATH
                 target_id = uuid.uuid4()
                 kwargs = {f: rec.get(f) for f in INSTITUTION_SCALAR_FIELDS}
                 kwargs["id"] = target_id
+                kwargs["country_code"] = (rec.get("country_code") or "US").strip().upper()[:2]
+                kwargs["currency"] = (rec.get("currency") or "USD").strip().upper()[:3]
+                kwargs["alternative_names"] = _coerce_json_list(rec.get("alternative_names"))
+                kwargs["accreditation_details"] = _coerce_json_dict(rec.get("accreditation_details"))
+                kwargs["student_demographics"] = _coerce_json_dict(rec.get("student_demographics"))
+                kwargs["external_ids"] = _coerce_json_dict(rec.get("external_ids"))
                 kwargs["last_verified_at"] = now if rec.get("is_verified") else None
                 new_inst = Institution(**kwargs)
                 db.add(new_inst)
@@ -524,7 +574,6 @@ def bootstrap_production_catalog(db: Session, snapshot_path: str = SNAPSHOT_PATH
                     by_ror[ror] = new_inst
                 if oa:
                     by_openalex[oa] = new_inst
-                by_name_city_campus[nkey] = new_inst
                 created_insts += 1
                 pending_commits += 1
 

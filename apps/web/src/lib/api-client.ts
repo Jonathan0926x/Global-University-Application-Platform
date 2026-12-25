@@ -516,6 +516,7 @@ export async function fetchApplications(applicantType?: string): Promise<Applica
   const res = await fetch(url, {
     headers: { ...auth.getAuthHeader() },
   });
+  if (res.status === 401 || res.status === 403) return [];
   if (!res.ok) throw new Error("Failed to fetch applications");
   return res.json();
 }
@@ -896,6 +897,21 @@ export interface InstitutionSearchResponse {
   total: number;
   page: number;
   limit: number;
+  page_size?: number;
+  total_pages?: number;
+  applied_filters?: Record<string, unknown>;
+  conflict_detected?: boolean;
+  conflict_message?: string | null;
+}
+
+export interface CatalogCountryOption {
+  code: string;
+  iso3?: string | null;
+  name: string;
+  name_local?: string | null;
+  region?: string | null;
+  aliases: string[];
+  count: number;
 }
 
 export interface InstitutionFilterOptions {
@@ -941,7 +957,12 @@ export interface InstitutionAutocompleteResponse {
   total: number;
   page: number;
   limit: number;
+  page_size?: number;
+  total_pages?: number;
   has_more: boolean;
+  applied_filters?: Record<string, unknown>;
+  conflict_detected?: boolean;
+  conflict_message?: string | null;
 }
 
 export function countryCodeToFlag(code?: string | null): string {
@@ -950,26 +971,56 @@ export function countryCodeToFlag(code?: string | null): string {
   return String.fromCodePoint(...[...clean].map((c) => 0x1f1e6 - 65 + c.charCodeAt(0)));
 }
 
+export async function fetchCatalogCountries(params?: {
+  q?: string;
+  accepts_first_year?: boolean;
+  accepts_transfer?: boolean;
+  accepts_international?: boolean;
+}): Promise<CatalogCountryOption[]> {
+  const qs = new URLSearchParams();
+  if (params?.q) qs.append("q", params.q);
+  if (params?.accepts_first_year !== undefined) qs.append("accepts_first_year", String(params.accepts_first_year));
+  if (params?.accepts_transfer !== undefined) qs.append("accepts_transfer", String(params.accepts_transfer));
+  if (params?.accepts_international !== undefined) {
+    qs.append("accepts_international", String(params.accepts_international));
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const res = await fetch(`${API_BASE_URL}/institutions/countries${suffix}`);
+  if (!res.ok) throw new Error("Failed to fetch catalog countries");
+  return res.json();
+}
+
 export async function autocompleteInstitutions(params: {
   q?: string;
   country?: string;
+  country_codes?: string | string[];
+  institution_ids?: string | string[];
   accepts_first_year?: boolean;
   accepts_transfer?: boolean;
   accepts_international?: boolean;
   page?: number;
+  page_size?: number;
   limit?: number;
 }): Promise<InstitutionAutocompleteResponse> {
   const qs = new URLSearchParams();
   if (params.q) qs.append("q", params.q);
-  if (params.country) qs.append("country", params.country);
+  const cc = Array.isArray(params.country_codes)
+    ? params.country_codes.filter(Boolean).join(",")
+    : params.country_codes || params.country;
+  if (cc) qs.append("country_codes", cc);
+  const instIds = Array.isArray(params.institution_ids)
+    ? params.institution_ids.filter(Boolean).join(",")
+    : params.institution_ids;
+  if (instIds) qs.append("institution_ids", instIds);
   if (params.accepts_first_year !== undefined) qs.append("accepts_first_year", String(params.accepts_first_year));
   if (params.accepts_transfer !== undefined) qs.append("accepts_transfer", String(params.accepts_transfer));
   if (params.accepts_international !== undefined) qs.append("accepts_international", String(params.accepts_international));
   qs.append("page", String(params.page || 1));
-  qs.append("limit", String(params.limit || 15));
+  const size = params.page_size || params.limit || 15;
+  qs.append("page_size", String(size));
 
   const res = await fetch(`${API_BASE_URL}/institutions/autocomplete?${qs.toString()}`);
-  if (!res.ok) throw new Error("Failed to autocomplete institutions");
+  if (!res.ok) throw new Error(`Failed to autocomplete institutions (HTTP ${res.status})`);
   return res.json();
 }
 
@@ -996,6 +1047,8 @@ export async function fetchInstitutionFilters(): Promise<InstitutionFilterOption
 export async function searchInstitutions(params: {
   q?: string;
   country?: string;
+  country_codes?: string | string[];
+  institution_ids?: string | string[];
   region?: string;
   language?: string;
   degree_level?: string;
@@ -1025,11 +1078,19 @@ export async function searchInstitutions(params: {
   size_bucket?: string;
   sort?: string;
   page?: number;
+  page_size?: number;
   limit?: number;
 }): Promise<InstitutionSearchResponse> {
   const qs = new URLSearchParams();
   if (params.q) qs.append("q", params.q);
-  if (params.country) qs.append("country", params.country);
+  const cc = Array.isArray(params.country_codes)
+    ? params.country_codes.filter(Boolean).join(",")
+    : params.country_codes || params.country;
+  if (cc) qs.append("country_codes", cc);
+  const instIds = Array.isArray(params.institution_ids)
+    ? params.institution_ids.filter(Boolean).join(",")
+    : params.institution_ids;
+  if (instIds) qs.append("institution_ids", instIds);
   if (params.region) qs.append("region", params.region);
   if (params.language) qs.append("language", params.language);
   if (params.degree_level) qs.append("degree_level", params.degree_level);
@@ -1059,10 +1120,11 @@ export async function searchInstitutions(params: {
   if (params.size_bucket) qs.append("size_bucket", params.size_bucket);
   if (params.sort) qs.append("sort", params.sort);
   qs.append("page", String(params.page || 1));
-  qs.append("limit", String(params.limit || 24));
+  const size = params.page_size || params.limit || 24;
+  qs.append("page_size", String(size));
 
   const res = await fetch(`${API_BASE_URL}/institutions/search?${qs.toString()}`);
-  if (!res.ok) throw new Error("Failed to search institutions");
+  if (!res.ok) throw new Error(`Failed to search institutions (HTTP ${res.status})`);
   return res.json();
 }
 
@@ -1533,6 +1595,7 @@ export async function runMatchingDiscovery(payload: {
   applicant_type?: "first_year" | "transfer";
   intended_major?: string | null;
   countries?: string[];
+  institution_ids?: string[];
   states?: string[];
   institution_types?: string[];
   max_annual_budget?: number | null;

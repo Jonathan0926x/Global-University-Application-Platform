@@ -38,6 +38,7 @@ import {
   factorStatusBadge,
 } from "@/components/matching/MatchExplanationPanel";
 import { ComparisonPanel } from "@/components/matching/ComparisonPanel";
+import { CountryUniversityFilterBar } from "@/components/universities/CountryUniversityFilterBar";
 
 type CategoryTab = "all" | MatchCategory | "shortlist";
 
@@ -80,7 +81,8 @@ export default function MatchingDashboardPage() {
   const [applicantType, setApplicantType] = useState<"first_year" | "transfer">("transfer");
   const [intendedMajor, setIntendedMajor] = useState("Computer Science");
   const [maxAnnualBudget, setMaxAnnualBudget] = useState<string>("45000");
-  const [countryFilter, setCountryFilter] = useState<string>("ALL");
+  const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
+  const [selectedInstitutionIds, setSelectedInstitutionIds] = useState<string[]>([]);
   const [instTypeFilter, setInstTypeFilter] = useState<string>("ALL");
 
   const [weightAcademic, setWeightAcademic] = useState(30);
@@ -123,7 +125,8 @@ export default function MatchingDashboardPage() {
       return {
         applicant_type: pathway,
         intended_major: intendedMajor.trim() || null,
-        countries: countryFilter !== "ALL" ? [countryFilter] : [],
+        countries: selectedCountries,
+        institution_ids: selectedInstitutionIds.length > 0 ? selectedInstitutionIds : undefined,
         states: [],
         institution_types: instTypeFilter !== "ALL" ? [instTypeFilter] : [],
         max_annual_budget: Number.isFinite(budgetNum) ? budgetNum : null,
@@ -139,7 +142,8 @@ export default function MatchingDashboardPage() {
       applicantType,
       intendedMajor,
       maxAnnualBudget,
-      countryFilter,
+      selectedCountries,
+      selectedInstitutionIds,
       instTypeFilter,
       weightAcademic,
       weightFinancial,
@@ -461,7 +465,22 @@ export default function MatchingDashboardPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <CountryUniversityFilterBar
+              countryCodes={selectedCountries}
+              onCountryCodesChange={(codes) => setSelectedCountries(codes)}
+              institutionIds={selectedInstitutionIds}
+              onInstitutionIdsChange={(ids) => setSelectedInstitutionIds(ids)}
+              multipleCountries={true}
+              multipleUniversities={true}
+              acceptsFirstYear={applicantType === "first_year" ? true : undefined}
+              acceptsTransfer={applicantType === "transfer" ? true : undefined}
+              onClearAll={() => {
+                setSelectedCountries([]);
+                setSelectedInstitutionIds([]);
+              }}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-medium text-zinc-700 mb-1">
                   Intended Major
@@ -488,24 +507,6 @@ export default function MatchingDashboardPage() {
                   placeholder="e.g. 45000"
                   className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1">
-                  Country Scope
-                </label>
-                <select
-                  value={countryFilter}
-                  onChange={(e) => setCountryFilter(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none"
-                >
-                  <option value="ALL">All Countries (Global)</option>
-                  <option value="US">United States (US)</option>
-                  <option value="DE">Germany (DE)</option>
-                  <option value="CA">Canada (CA)</option>
-                  <option value="GB">United Kingdom (GB)</option>
-                  <option value="FR">France (FR)</option>
-                </select>
               </div>
 
               <div>

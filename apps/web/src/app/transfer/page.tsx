@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRightLeft,
   CheckCircle2,
@@ -18,15 +19,40 @@ import {
   searchInstitutions,
   ApplicationWorkspace,
   Institution,
+  InstitutionAutocompleteItem,
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
 import { TransferCreditIntelligencePanel } from "@/components/transfer/TransferCreditIntelligencePanel";
-import { UniversityAutocomplete } from "@/components/universities/UniversityAutocomplete";
+import { CountryUniversityFilterBar } from "@/components/universities/CountryUniversityFilterBar";
+import {
+  detectCountryUniversityConflict,
+  normalizeCountryTokenClient,
+  serializeFilterQueryParams,
+  splitCsvUnique,
+} from "@/lib/filter-state";
 
-export default function TransferPortalPage() {
+function TransferPortalContent() {
   const { t } = useI18n();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const initialCountries = Array.from(
+    new Set(
+      splitCsvUnique(searchParams.get("country_codes") || searchParams.get("country"))
+        .map((c) => normalizeCountryTokenClient(c))
+        .filter(Boolean)
+    )
+  );
+  const initialInstIds = splitCsvUnique(
+    searchParams.get("institution_ids") || searchParams.get("institution_id")
+  );
+  const hasUrlFilter = initialCountries.length > 0 || initialInstIds.length > 0;
+
   const [applications, setApplications] = useState<ApplicationWorkspace[]>([]);
-  const [selectedInstId, setSelectedInstId] = useState<string>("");
+  const [selectedCountries, setSelectedCountries] = useState<string[]>(initialCountries);
+  const [selectedInstId, setSelectedInstId] = useState<string>(initialInstIds[0] || "");
+  const [selectedInstItem, setSelectedInstItem] = useState<InstitutionAutocompleteItem | null>(null);
   const [selectedInstSummary, setSelectedInstSummary] = useState<Institution[]>([]);
   const [major, setMajor] = useState("Computer Science");
   const [submitting, setSubmitting] = useState(false);
@@ -36,23 +62,50 @@ export default function TransferPortalPage() {
       try {
         const [appList, ucbSearch] = await Promise.all([
           fetchApplications("transfer"),
-          searchInstitutions({ q: "University of California, Berkeley", accepts_transfer: true, limit: 1 }),
+          hasUrlFilter
+            ? Promise.resolve(null)
+            : searchInstitutions({
+                q: "University of California, Berkeley",
+                accepts_transfer: true,
+                page_size: 1,
+              }),
         ]);
         setApplications(appList);
-        if (ucbSearch.items[0]) {
-          setSelectedInstId(ucbSearch.items[0].id);
-          setSelectedInstSummary([ucbSearch.items[0]]);
+        if (!hasUrlFilter && ucbSearch && ucbSearch.items[0]) {
+          const ucb = ucbSearch.items[0];
+          setSelectedInstId(ucb.id);
+          setSelectedInstSummary([ucb]);
         }
       } catch (err) {
         console.error("Error loading transfer data:", err);
       }
     }
     loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Synchronize Country & University filters to shareable URL parameters
+  useEffect(() => {
+    const qs = serializeFilterQueryParams({
+      countryCodes: selectedCountries,
+      institutionIds: selectedInstId ? [selectedInstId] : [],
+    });
+    const targetUrl = qs ? `${pathname}?${qs}` : pathname;
+    router.replace(targetUrl, { scroll: false });
+  }, [pathname, router, selectedCountries, selectedInstId]);
+
+  const conflictState = useMemo(
+    () =>
+      detectCountryUniversityConflict(
+        selectedCountries,
+        selectedInstItem ? [selectedInstItem] : []
+      ),
+    [selectedCountries, selectedInstItem]
+  );
 
   const handleCreateWorkspace = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedInstId) return;
+    if (!selectedInstId || conflictState.conflict) return;
     setSubmitting(true);
     try {
       const newApp = await createApplication(selectedInstId, "transfer", major);
@@ -97,7 +150,7 @@ export default function TransferPortalPage() {
       </div>
 
       <div className="mt-10 grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left Column: Create New Transfer Workspace */}
+        {/* Left Column: Create New Transfer Workspace with Distinct Country & University Filters */}
         <div className="lg:col-span-1">
           <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs sticky top-24">
             <h2 className="text-base font-bold text-zinc-900 flex items-center gap-2">
@@ -105,35 +158,48 @@ export default function TransferPortalPage() {
               {t("transfer.add_target_heading", "Add Transfer Target Destination")}
             </h2>
             <p className="mt-1 text-xs text-zinc-500">
-              {t("transfer.add_target_desc", "Search any transfer-accepting institution worldwide to evaluate articulation and requirements.")}
+              {t(
+                "transfer.add_target_desc",
+                "Filter by Country and search any transfer-accepting institution worldwide to evaluate articulation and requirements."
+              )}
             </p>
 
             <form onSubmit={handleCreateWorkspace} className="mt-5 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {t("app.target_institution", "Target Destination University")}
-                </label>
-                <UniversityAutocomplete
-                  value={selectedInstId}
-                  onChange={(id, item) => {
-                    setSelectedInstId(id);
-                    if (item) {
-                      setSelectedInstSummary([
-                        {
-                          id: item.id,
-                          official_name: item.official_name,
-                          country_code: item.country_code,
-                          state_province: item.state_province || undefined,
-                          city: item.city || undefined,
-                          institution_type: item.institution_type,
-                        },
-                      ]);
-                    }
-                  }}
-                  acceptsTransfer={true}
-                  ariaLabel={t("app.target_institution", "Target Destination University")}
-                />
-              </div>
+              <CountryUniversityFilterBar
+                countryCodes={selectedCountries}
+                onCountryCodesChange={(codes) => setSelectedCountries(codes)}
+                institutionIds={selectedInstId ? [selectedInstId] : []}
+                onInstitutionIdsChange={(ids, items) => {
+                  const nextId = ids[0] || "";
+                  const item = items[0] || null;
+                  setSelectedInstId(nextId);
+                  setSelectedInstItem(item);
+                  if (item) {
+                    setSelectedInstSummary([
+                      {
+                        id: item.id,
+                        official_name: item.official_name,
+                        country_code: item.country_code,
+                        state_province: item.state_province || undefined,
+                        city: item.city || undefined,
+                        institution_type: item.institution_type,
+                      },
+                    ]);
+                  } else if (!nextId) {
+                    setSelectedInstSummary([]);
+                  }
+                }}
+                multipleCountries={true}
+                multipleUniversities={false}
+                acceptsTransfer={true}
+                layout="stacked"
+                onClearAll={() => {
+                  setSelectedCountries([]);
+                  setSelectedInstId("");
+                  setSelectedInstItem(null);
+                  setSelectedInstSummary([]);
+                }}
+              />
 
               <div>
                 <label className="block text-xs font-semibold text-zinc-700 mb-1">
@@ -160,7 +226,8 @@ export default function TransferPortalPage() {
 
               <button
                 type="submit"
-                disabled={submitting || !selectedInstId}
+                data-testid="create-transfer-workspace-btn"
+                disabled={submitting || !selectedInstId || conflictState.conflict}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-zinc-800 disabled:opacity-50 transition-colors"
               >
                 {submitting ? t("common.creating", "Creating...") : t("transfer.create_btn", "Create Transfer Workspace")}
@@ -296,19 +363,28 @@ export default function TransferPortalPage() {
                   </div>
                 </div>
 
-                {/* Official Destination Link */}
-                <div className="mt-5 rounded-lg bg-sky-50/50 border border-sky-100 p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-sky-900">
-                    <Building2 className="h-4 w-4 text-sky-600 shrink-0" />
-                    <span>
-                      {app.verified_routes?.[0]?.platform_name ||
-                        app.routing_notice ||
-                        t("portal.fallback_exact", "We have not yet verified this university's application portal. Visit the official admissions website to locate its application instructions.")}
-                    </span>
+                {/* Official Routing Notice */}
+                <div className="mt-5 rounded-lg bg-zinc-50 border border-zinc-200/80 p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-zinc-600">
+                    <Building2 className="h-4 w-4 text-zinc-400 shrink-0" />
+                    {app.verified_routes && app.verified_routes.length > 0 ? (
+                      <span>
+                        {t("app.verified_portal_available", "Verified Official Destination:")}{" "}
+                        <strong className="text-zinc-900">{app.verified_routes[0].platform_name}</strong>
+                      </span>
+                    ) : (
+                      <span>
+                        {app.routing_notice ||
+                          t(
+                            "portal.fallback_exact",
+                            "We have not yet verified this university's application portal. Visit the official admissions website to locate its application instructions."
+                          )}
+                      </span>
+                    )}
                   </div>
                   <Link
                     href={`/applications?pathway=transfer&institution_id=${app.institution_id}`}
-                    className="inline-flex items-center gap-1 font-semibold text-sky-700 hover:text-sky-800 text-[11px]"
+                    className="inline-flex items-center gap-1 font-semibold text-sky-700 hover:text-sky-800 shrink-0"
                   >
                     {t("portal.open_btn", "Open Official Application Portal")} <Send className="h-3 w-3" />
                   </Link>
@@ -319,12 +395,20 @@ export default function TransferPortalPage() {
         </div>
       </div>
 
-      {/* Milestone 4: 3-Tier Transfer Articulation & Degree Applicability Dashboard */}
+      {/* 3-Tier Transfer Credit & Course Articulation Intelligence Panel */}
       <TransferCreditIntelligencePanel
         selectedTargetId={selectedInstId}
         intendedMajor={major}
         targetOptions={selectedInstSummary}
       />
     </div>
+  );
+}
+
+export default function TransferPortalPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-12 text-sm text-zinc-500">Loading Transfer Application Portal...</div>}>
+      <TransferPortalContent />
+    </Suspense>
   );
 }

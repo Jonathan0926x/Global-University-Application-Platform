@@ -1,7 +1,17 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Building2, Check, ChevronDown, Loader2, Search, ShieldCheck, X } from "lucide-react";
+import {
+  AlertCircle,
+  Building2,
+  Check,
+  ChevronDown,
+  Loader2,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import {
   autocompleteInstitutions,
   countryCodeToFlag,
@@ -14,6 +24,7 @@ export interface UniversityAutocompleteProps {
   value: string;
   onChange: (institutionId: string, item?: InstitutionAutocompleteItem) => void;
   countryFilter?: string;
+  countryCodes?: string[];
   acceptsFirstYear?: boolean;
   acceptsTransfer?: boolean;
   acceptsInternational?: boolean;
@@ -27,6 +38,7 @@ export function UniversityAutocomplete({
   value,
   onChange,
   countryFilter,
+  countryCodes,
   acceptsFirstYear,
   acceptsTransfer,
   acceptsInternational,
@@ -49,8 +61,12 @@ export function UniversityAutocomplete({
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState<number>(-1);
   const [selectedItem, setSelectedItem] = useState<InstitutionAutocompleteItem | null>(null);
+
+  const effectiveCountryCodes =
+    countryCodes && countryCodes.length > 0 ? countryCodes.join(",") : countryFilter;
 
   const displayCountryName = useCallback(
     (code: string, fallback?: string | null) => {
@@ -114,40 +130,46 @@ export function UniversityAutocomplete({
   }, [query]);
 
   // Fetch matching institutions when open or debouncedQuery changes
+  const runAutocompleteQuery = useCallback(async () => {
+    setLoading(true);
+    setFetchError(null);
+    setPage(1);
+    try {
+      const res = await autocompleteInstitutions({
+        q: debouncedQuery || undefined,
+        country_codes: effectiveCountryCodes || undefined,
+        accepts_first_year: acceptsFirstYear,
+        accepts_transfer: acceptsTransfer,
+        accepts_international: acceptsInternational,
+        page: 1,
+        page_size: 15,
+      });
+      setItems(res.items);
+      setTotal(res.total);
+      setHasMore(res.has_more);
+      setActiveIndex(res.items.length > 0 ? 0 : -1);
+    } catch {
+      setItems([]);
+      setHasMore(false);
+      setFetchError(
+        t("filter.fetch_error", "Could not reach the university catalog service. Please retry.")
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    debouncedQuery,
+    effectiveCountryCodes,
+    acceptsFirstYear,
+    acceptsTransfer,
+    acceptsInternational,
+    t,
+  ]);
+
   useEffect(() => {
     if (!isOpen) return;
-    let active = true;
-    setLoading(true);
-    setPage(1);
-    autocompleteInstitutions({
-      q: debouncedQuery || undefined,
-      country: countryFilter || undefined,
-      accepts_first_year: acceptsFirstYear,
-      accepts_transfer: acceptsTransfer,
-      accepts_international: acceptsInternational,
-      page: 1,
-      limit: 15,
-    })
-      .then((res) => {
-        if (!active) return;
-        setItems(res.items);
-        setTotal(res.total);
-        setHasMore(res.has_more);
-        setActiveIndex(res.items.length > 0 ? 0 : -1);
-      })
-      .catch(() => {
-        if (!active) return;
-        setItems([]);
-        setTotal(0);
-        setHasMore(false);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isOpen, debouncedQuery, countryFilter, acceptsFirstYear, acceptsTransfer, acceptsInternational]);
+    runAutocompleteQuery();
+  }, [isOpen, runAutocompleteQuery]);
 
   const handleLoadMore = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -158,17 +180,21 @@ export function UniversityAutocomplete({
     try {
       const res = await autocompleteInstitutions({
         q: debouncedQuery || undefined,
-        country: countryFilter || undefined,
+        country_codes: effectiveCountryCodes || undefined,
         accepts_first_year: acceptsFirstYear,
         accepts_transfer: acceptsTransfer,
         accepts_international: acceptsInternational,
         page: nextPage,
-        limit: 15,
+        page_size: 15,
       });
       setItems((prev) => [...prev, ...res.items]);
       setPage(nextPage);
       setHasMore(res.has_more);
       setTotal(res.total);
+    } catch {
+      setFetchError(
+        t("filter.fetch_error", "Could not reach the university catalog service. Please retry.")
+      );
     } finally {
       setLoadingMore(false);
     }
@@ -341,12 +367,30 @@ export function UniversityAutocomplete({
             <span>
               {loading
                 ? t("ac.searching", "Searching global catalog...")
-                : `${formatNumber(total)} ${t("univ.matching_institutions", "matching institutions")}`}
+                : fetchError
+                  ? t("common.error", "Connection issue")
+                  : `${formatNumber(total)} ${t("univ.matching_institutions", "matching institutions")}`}
             </span>
             {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />}
           </div>
 
-          {!loading && items.length === 0 ? (
+          {fetchError ? (
+            <div className="p-5 text-center space-y-2">
+              <AlertCircle className="h-6 w-6 text-red-600 mx-auto" />
+              <p className="text-xs font-semibold text-red-900">{fetchError}</p>
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  runAutocompleteQuery();
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+              >
+                <RefreshCw className="h-3 w-3" />
+                {t("common.retry", "Retry")}
+              </button>
+            </div>
+          ) : !loading && items.length === 0 ? (
             <div className="p-6 text-center space-y-1.5">
               <Building2 className="h-6 w-6 text-zinc-400 mx-auto" />
               <p className="text-xs font-semibold text-zinc-800">

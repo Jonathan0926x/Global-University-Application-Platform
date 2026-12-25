@@ -110,6 +110,7 @@ class MatchingRunRequest(BaseModel):
     applicant_type: Optional[str] = None
     intended_major: Optional[str] = None
     countries: Optional[List[str]] = None
+    institution_ids: Optional[List[UUID]] = None
     states: Optional[List[str]] = None
     institution_types: Optional[List[str]] = None
     max_annual_budget: Optional[float] = Field(None, ge=0)

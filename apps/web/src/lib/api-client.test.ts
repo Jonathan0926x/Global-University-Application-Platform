@@ -325,3 +325,69 @@ test("Master Directive: countryCodeToFlag converts ISO-3166-1 alpha-2 codes clea
   assert.equal(countryCodeToFlag(""), "🌐");
   assert.equal(countryCodeToFlag("INVALID"), "🌐");
 });
+
+test("Country & University Filter State: ISO-2, ISO-3, aliases, accent-insensitive search, URL sync, and conflict detection", async () => {
+  const {
+    normalizeAscii,
+    normalizeCountryTokenClient,
+    matchesCatalogCountryQuery,
+    detectCountryUniversityConflict,
+    parseFilterQueryParams,
+    serializeFilterQueryParams,
+  } = await import("./filter-state.ts");
+
+  // 1. Accent stripping & ISO normalization
+  assert.equal(normalizeAscii("Université d'État d'Haïti"), "universite d etat d haiti");
+  assert.equal(normalizeAscii("Université de Montréal"), "universite de montreal");
+  assert.equal(normalizeCountryTokenClient("fra"), "FR");
+  assert.equal(normalizeCountryTokenClient("uk"), "GB");
+  assert.equal(normalizeCountryTokenClient("U.S.A."), "US");
+  assert.equal(normalizeCountryTokenClient("hti"), "HT");
+
+  // 2. Searchable Country Filter matching across name, local name, ISO-2, ISO-3, and aliases
+  const france = { code: "FR", iso3: "FRA", name: "France", name_local: "France", aliases: ["french republic"], count: 170 };
+  const haiti = { code: "HT", iso3: "HTI", name: "Haiti", name_local: "Haïti / Ayiti", aliases: ["ayiti"], count: 12 };
+  const uk = { code: "GB", iso3: "GBR", name: "United Kingdom", name_local: "United Kingdom", aliases: ["uk", "great britain", "royaume uni"], count: 165 };
+
+  assert.equal(matchesCatalogCountryQuery(france, "FR"), true);
+  assert.equal(matchesCatalogCountryQuery(france, "fra"), true);
+  assert.equal(matchesCatalogCountryQuery(france, "France"), true);
+  assert.equal(matchesCatalogCountryQuery(france, "CA"), false);
+  assert.equal(matchesCatalogCountryQuery(haiti, "HT"), true);
+  assert.equal(matchesCatalogCountryQuery(haiti, "Haïti"), true);
+  assert.equal(matchesCatalogCountryQuery(haiti, "Ayiti"), true);
+  assert.equal(matchesCatalogCountryQuery(uk, "UK"), true);
+  assert.equal(matchesCatalogCountryQuery(uk, "GBR"), true);
+  assert.equal(matchesCatalogCountryQuery(uk, "Royaume-Uni"), true);
+
+  // 3. Composable Country + University Conflict Detection
+  const mcgill = { id: "inst-mcgill", official_name: "McGill University", country_code: "CA" };
+  const sorbonne = { id: "inst-sorb", official_name: "Sorbonne Université", country_code: "FR" };
+
+  assert.equal(detectCountryUniversityConflict(["CA"], [mcgill]).conflict, false);
+  assert.equal(detectCountryUniversityConflict(["FR", "CA"], [mcgill]).conflict, false);
+  assert.equal(detectCountryUniversityConflict([], [mcgill, sorbonne]).conflict, false);
+
+  const conflictRes = detectCountryUniversityConflict(["FR"], [mcgill], (c) => (c === "CA" ? "Canada" : "France"));
+  assert.equal(conflictRes.conflict, true);
+  assert.equal(conflictRes.conflictingInstitutions.length, 1);
+  assert.ok(conflictRes.message?.includes("McGill University"));
+  assert.ok(conflictRes.message?.includes("0 matching institutions"));
+
+  // 4. Shareable URL query parameter round-trip
+  const qs = serializeFilterQueryParams({
+    q: "Montréal",
+    countryCodes: ["FR", "CA"],
+    institutionIds: ["inst-mcgill", "inst-sorb"],
+    page: 2,
+    pageSize: 48,
+    sort: "name_asc",
+  });
+  const parsed = parseFilterQueryParams(new URLSearchParams(qs));
+  assert.equal(parsed.q, "Montréal");
+  assert.deepEqual(parsed.countryCodes, ["FR", "CA"]);
+  assert.deepEqual(parsed.institutionIds, ["inst-mcgill", "inst-sorb"]);
+  assert.equal(parsed.page, 2);
+  assert.equal(parsed.pageSize, 48);
+  assert.equal(parsed.sort, "name_asc");
+});

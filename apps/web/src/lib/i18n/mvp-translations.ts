@@ -1497,4 +1497,93 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
   "univ.compare_metric": { "en-US": "Dimension", "fr-FR": "Critère", "ht-HT": "Kritè" },
   "univ.save_btn": { "en-US": "Save university", "fr-FR": "Enregistrer l'université", "ht-HT": "Sove inivèsite a" },
   "univ.unsave_btn": { "en-US": "Remove from saved", "fr-FR": "Retirer des favoris", "ht-HT": "Retire nan lis ou sove a" },
+
+  // Dedicated Country (Filter A) & University (Filter B) Controls
+  "filter.country_label": { "en-US": "Country", "fr-FR": "Pays", "ht-HT": "Peyi" },
+  "filter.university_label": { "en-US": "University", "fr-FR": "Université", "ht-HT": "Inivèsite" },
+  "filter.country_placeholder": {
+    "en-US": "All catalog countries — search or select countries...",
+    "fr-FR": "Tous les pays du catalogue — rechercher ou sélectionner...",
+    "ht-HT": "Tout peyi nan katalòg la — chèche oswa chwazi...",
+  },
+  "filter.country_search_placeholder": {
+    "en-US": "Search country name or ISO code (FR, CA, HT, UK, US)...",
+    "fr-FR": "Rechercher un nom de pays ou code ISO (FR, CA, HT, UK, US)...",
+    "ht-HT": "Chèche non peyi oswa kòd ISO (FR, CA, HT, UK, US)...",
+  },
+  "filter.country_empty": {
+    "en-US": "No catalog countries match your search.",
+    "fr-FR": "Aucun pays du catalogue ne correspond à votre recherche.",
+    "ht-HT": "Pa gen peyi nan katalòg la ki koresponn ak rechèch ou a.",
+  },
+  "filter.countries_available": {
+    "en-US": "countries",
+    "fr-FR": "pays",
+    "ht-HT": "peyi",
+  },
+  "filter.selected": {
+    "en-US": "selected",
+    "fr-FR": "sélectionné(s)",
+    "ht-HT": "chwazi",
+  },
+  "filter.clear": {
+    "en-US": "Clear",
+    "fr-FR": "Effacer",
+    "ht-HT": "Efase",
+  },
+  "filter.clear_countries": {
+    "en-US": "Clear countries",
+    "fr-FR": "Effacer les pays",
+    "ht-HT": "Efase peyi yo",
+  },
+  "filter.clear_universities": {
+    "en-US": "Clear universities",
+    "fr-FR": "Effacer les universités",
+    "ht-HT": "Efase inivèsite yo",
+  },
+  "filter.clear_all": {
+    "en-US": "Clear all filters",
+    "fr-FR": "Effacer tous les filtres",
+    "ht-HT": "Efase tout filt yo",
+  },
+  "filter.active_filters": {
+    "en-US": "Active filters",
+    "fr-FR": "Filtres actifs",
+    "ht-HT": "Filt aktif",
+  },
+  "filter.university_multi_placeholder": {
+    "en-US": "All universities — search by name, acronym, local name, or city...",
+    "fr-FR": "Toutes les universités — rechercher par nom, sigle, nom local ou ville...",
+    "ht-HT": "Tout inivèsite — chèche pa non, sig, non lokal oswa vil...",
+  },
+  "filter.university_single_placeholder": {
+    "en-US": "Search & select university by name, acronym, or city...",
+    "fr-FR": "Rechercher et sélectionner une université par nom, sigle ou ville...",
+    "ht-HT": "Chèche epi chwazi yon inivèsite pa non, sig oswa vil...",
+  },
+  "filter.university_search_input": {
+    "en-US": "Type Oxford, McGill, Montréal, UEH, Sorbonne, Harvard...",
+    "fr-FR": "Tapez Oxford, McGill, Montréal, UEH, Sorbonne, Harvard...",
+    "ht-HT": "Tape Oxford, McGill, Montréal, UEH, Sorbonne, Harvard...",
+  },
+  "filter.fetch_error": {
+    "en-US": "Could not reach the university catalog service. Please retry.",
+    "fr-FR": "Impossible de joindre le catalogue universitaire. Veuillez réessayer.",
+    "ht-HT": "Pa kapab jwenn sèvis katalòg inivèsite a. Tanpri eseye ankò.",
+  },
+  "filter.conflict_title": {
+    "en-US": "Country and University Filters Do Not Overlap (0 Matching Institutions)",
+    "fr-FR": "Conflit entre les filtres Pays et Université (0 établissement correspondant)",
+    "ht-HT": "Filt Peyi ak Filt Inivèsite pa koresponn (0 inivèsite jwenn)",
+  },
+  "filter.conflict_add_country": {
+    "en-US": "Include {country} in Country filter",
+    "fr-FR": "Ajouter {country} au filtre Pays",
+    "ht-HT": "Ajoute {country} nan filt Peyi a",
+  },
+  "filter.saved_only": {
+    "en-US": "Saved Shortlist",
+    "fr-FR": "Favoris enregistrés",
+    "ht-HT": "Inivèsite sove yo",
+  },
 };

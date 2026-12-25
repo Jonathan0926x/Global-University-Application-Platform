@@ -17,6 +17,7 @@ from app.schemas.matching import (
     MatchingRunResponse,
     UniversityMatchRecommendationSchema,
 )
+from app.services.country_normalization import parse_country_filter_tokens
 from app.services.matching_engine import (
     evaluate_single_institution_match,
     run_matching_discovery,
@@ -70,7 +71,7 @@ def update_matching_preferences(
 
     for field, val in payload.model_dump().items():
         if field == "preferred_countries":
-            val = [str(c).strip().upper()[:2] for c in (val or []) if c]
+            val = parse_country_filter_tokens([str(c) for c in (val or []) if c])
         setattr(pref, field, val)
 
     db.commit()
@@ -111,6 +112,7 @@ def run_matching_engine(
         applicant_type=payload.applicant_type,
         intended_major=payload.intended_major,
         countries=payload.countries,
+        institution_ids=payload.institution_ids,
         states=payload.states,
         institution_types=payload.institution_types,
         budget_override=payload.max_annual_budget,

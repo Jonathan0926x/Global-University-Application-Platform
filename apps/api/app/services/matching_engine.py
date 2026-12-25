@@ -35,6 +35,7 @@ from app.schemas.matching import (
     UniversityMatchRecommendationSchema,
 )
 from app.services.articulation_engine import evaluate_student_transfer_profile
+from app.services.country_normalization import parse_country_filter_tokens
 from app.services.requirements_engine import (
     _extract_profile_context,
     evaluate_dynamic_checklist,
@@ -1174,6 +1175,7 @@ def run_matching_discovery(
     applicant_type: Optional[str] = None,
     intended_major: Optional[str] = None,
     countries: Optional[List[str]] = None,
+    institution_ids: Optional[List[UUID]] = None,
     states: Optional[List[str]] = None,
     institution_types: Optional[List[str]] = None,
     budget_override: Optional[float] = None,
@@ -1192,9 +1194,14 @@ def run_matching_discovery(
     else:
         query = query.filter(Institution.accepts_first_year == True)
 
-    country_list = [c.strip().upper()[:2] for c in (countries if countries is not None else (pref.preferred_countries if pref and pref.preferred_countries else [])) if c and c.strip()]
-    if country_list:
-        query = query.filter(Institution.country_code.in_(country_list))
+    raw_countries = countries if countries is not None else (pref.preferred_countries if pref and pref.preferred_countries else [])
+    if raw_countries:
+        country_list = parse_country_filter_tokens([str(c) for c in raw_countries if c and str(c).strip()])
+        if country_list:
+            query = query.filter(func.upper(func.trim(Institution.country_code)).in_(country_list))
+
+    if institution_ids:
+        query = query.filter(Institution.id.in_(institution_ids))
 
     state_list = [s.strip().upper() for s in (states if states is not None else (pref.preferred_states_provinces if pref and pref.preferred_states_provinces else [])) if s and s.strip()]
     if state_list:
