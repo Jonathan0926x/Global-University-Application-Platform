@@ -916,3 +916,59 @@ test("PublicCatalogSearchCache: deduplicates concurrent requests, caches TTL hit
   assert.equal(req2.signal.aborted, true);
   assert.equal(sequencer.isLatest(req2.seq), false);
 });
+
+test("Clean Application Workspace & Single Destination Action UI: removes APPLICATION LIFECYCLE, removes verification warning clutter, and isolates Admin Operations", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const srcRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+
+  const appsPageSrc = fs.readFileSync(path.join(srcRoot, "app/applications/page.tsx"), "utf8");
+  const portalCardSrc = fs.readFileSync(
+    path.join(srcRoot, "components/universities/OfficialPortalCard.tsx"),
+    "utf8"
+  );
+  const destActionSrc = fs.readFileSync(
+    path.join(srcRoot, "components/applications/ApplicationDestinationAction.tsx"),
+    "utf8"
+  );
+  const operationsSrc = fs.readFileSync(path.join(srcRoot, "app/operations/page.tsx"), "utf8");
+
+  // 1. Complete removal of APPLICATION LIFECYCLE section and 12-item lifecycle selector
+  assert.equal(appsPageSrc.includes("APPLICATION LIFECYCLE"), false);
+  assert.equal(appsPageSrc.includes("app.lifecycle_heading"), false);
+  assert.equal(appsPageSrc.includes("LIFECYCLE_STEP_KEYS"), false);
+  assert.equal(appsPageSrc.includes("app.mark_ready"), false);
+
+  // 2. Complete removal of VERIFIED UNIVERSITY APPLICATION DESTINATION & confusing verification warnings
+  for (const src of [appsPageSrc, portalCardSrc, destActionSrc]) {
+    assert.equal(src.includes("VERIFIED UNIVERSITY APPLICATION DESTINATION"), false);
+    assert.equal(src.includes("Destination domain:"), false);
+    assert.equal(src.includes("Candidate registry link"), false);
+    assert.equal(src.includes("ackUnverified"), false);
+    assert.equal(src.includes("portal.ack_unverified"), false);
+    assert.equal(src.includes("We have not yet verified this university"), false);
+  }
+
+  // 3. Clean workspace header retains pathway badge, compact status, major/term, Native Builder, Questions, Essays, Readiness Review, Sync Checklist, University Profile
+  assert.equal(appsPageSrc.includes("Open Native Application Builder"), true);
+  assert.equal(appsPageSrc.includes('setActiveTab("questions")'), true);
+  assert.equal(appsPageSrc.includes('setActiveTab("essays")'), true);
+  assert.equal(appsPageSrc.includes('setActiveTab("review")'), true);
+  assert.equal(appsPageSrc.includes("Sync Checklist"), true);
+  assert.equal(appsPageSrc.includes("University Profile"), true);
+  assert.equal(appsPageSrc.includes("ApplicationDestinationAction"), true);
+
+  // 4. Single clear destination action supports direct_uniglobe, verified_external_portal, and neutral official_admissions_website
+  assert.equal(destActionSrc.includes('"direct_uniglobe"'), true);
+  assert.equal(destActionSrc.includes("Submit Application"), true);
+  assert.equal(destActionSrc.includes('"verified_external_portal"'), true);
+  assert.equal(destActionSrc.includes("Open University Application Portal"), true);
+  assert.equal(destActionSrc.includes('"official_admissions_website"'), true);
+  assert.equal(destActionSrc.includes("Official Admissions Website"), true);
+
+  // 5. Operations console strictly prevents authenticated students from accessing dev RBAC role selector
+  assert.equal(operationsSrc.includes("isRealStudentSession"), true);
+  assert.equal(operationsSrc.includes("allowDevRoleSelector"), true);
+  assert.equal(operationsSrc.includes("ops-tab-destinations"), true);
+  assert.equal(operationsSrc.includes("ops-destinations-panel"), true);
+});

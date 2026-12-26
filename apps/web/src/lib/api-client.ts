@@ -376,6 +376,7 @@ export interface ApplicationWorkspace {
   verified_routes?: ApplicationRouteItem[];
   needs_verification_routes?: ApplicationRouteItem[];
   routing_notice?: string | null;
+  destination_action?: StudentDestinationAction | null;
   deadlines?: DeadlineCountdownItem[];
 }
 
@@ -4047,5 +4048,166 @@ export async function fetchInstitutionIntegration(
   return parseBuilderResponse<UniversityIntegrationRecord>(
     res,
     "Failed to load university integration details."
+  );
+}
+
+// ============================================================================
+// Clean Student Application Destination Action & Admin Verification Management
+// ============================================================================
+
+export interface StudentDestinationAction {
+  institution_id: string;
+  applicant_type: string;
+  action_kind: "direct_uniglobe" | "verified_external_portal" | "official_admissions_website" | "none" | string;
+  button_label_key: string;
+  button_label_default: string;
+  target_url?: string | null;
+  submission_channel_type:
+    | "direct_uniglobe"
+    | "external_portal"
+    | "admissions_website_reference"
+    | "pending_verification"
+    | string;
+  opens_external_site: boolean;
+  route_id?: string | null;
+}
+
+export interface InstitutionDestinationAuditItem {
+  id: string;
+  destination_id?: string | null;
+  institution_id: string;
+  from_status?: string | null;
+  to_status: string;
+  action: string;
+  actor_role: string;
+  actor_email?: string | null;
+  previous_destinations_json: Record<string, unknown>;
+  updated_destinations_json: Record<string, unknown>;
+  verification_source_name?: string | null;
+  verification_source_url?: string | null;
+  notes?: string | null;
+  created_at: string;
+}
+
+export interface InstitutionDestinationRecord {
+  id: string;
+  institution_id: string;
+  official_institution_name: string;
+  country_code: string;
+  official_website?: string | null;
+  official_admissions_website?: string | null;
+  admissions_website_verified: boolean;
+  actual_application_destination?: string | null;
+  first_year_application_destination?: string | null;
+  transfer_application_destination?: string | null;
+  supported_applicant_pathways: string[];
+  submission_method: string;
+  platform_name?: string | null;
+  verification_status: "verified" | "pending_verification" | "temporarily_unavailable" | string;
+  first_year_verified: boolean;
+  transfer_verified: boolean;
+  source_tier?: string | null;
+  verification_source_name?: string | null;
+  verification_source_url?: string | null;
+  last_verified_at?: string | null;
+  verification_notes?: string | null;
+  audits: InstitutionDestinationAuditItem[];
+}
+
+export interface AdminDestinationSummary {
+  total_institutions: number;
+  verified_institutions: number;
+  awaiting_verification_institutions: number;
+  temporarily_unavailable_institutions: number;
+  first_year_verified_count: number;
+  transfer_verified_count: number;
+  distinct_first_year_and_transfer_count: number;
+  verified_admissions_website_count: number;
+  by_submission_method: Record<string, number>;
+  by_source_tier: Record<string, number>;
+}
+
+export interface AdminDestinationQueueResponse {
+  items: InstitutionDestinationRecord[];
+  total: number;
+  page: number;
+  page_size: number;
+  summary: AdminDestinationSummary;
+}
+
+export async function fetchStudentDestinationAction(
+  institutionId: string,
+  applicantType: string = "first_year"
+): Promise<StudentDestinationAction | null> {
+  try {
+    const qs = new URLSearchParams({ applicant_type: applicantType });
+    const res = await fetch(`${API_BASE_URL}/routing/institutions/${institutionId}/destination-action?${qs.toString()}`);
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAdminDestinationSummary(
+  overrideHeaders?: Record<string, string>
+): Promise<AdminDestinationSummary> {
+  const headers = overrideHeaders ?? { ...auth.getAuthHeader() };
+  const res = await fetch(`${API_BASE_URL}/admin/destinations/summary`, { headers });
+  return parseBuilderResponse<AdminDestinationSummary>(res, "Admin destination summary unavailable.");
+}
+
+export async function fetchAdminDestinationQueue(
+  params?: {
+    verification_status?: string;
+    country_code?: string;
+    q?: string;
+    page?: number;
+    page_size?: number;
+  },
+  overrideHeaders?: Record<string, string>
+): Promise<AdminDestinationQueueResponse> {
+  const headers = overrideHeaders ?? { ...auth.getAuthHeader() };
+  const qs = new URLSearchParams();
+  if (params?.verification_status) qs.set("verification_status", params.verification_status);
+  if (params?.country_code) qs.set("country_code", params.country_code);
+  if (params?.q) qs.set("q", params.q);
+  qs.set("page", String(params?.page || 1));
+  qs.set("page_size", String(params?.page_size || 20));
+  const res = await fetch(`${API_BASE_URL}/admin/destinations/queue?${qs.toString()}`, { headers });
+  return parseBuilderResponse<AdminDestinationQueueResponse>(res, "Admin destination queue unavailable.");
+}
+
+export async function updateAdminInstitutionDestination(
+  institutionId: string,
+  payload: {
+    verification_status: "verified" | "pending_verification" | "temporarily_unavailable";
+    official_admissions_website?: string | null;
+    admissions_website_verified?: boolean;
+    actual_application_destination?: string | null;
+    first_year_application_destination?: string | null;
+    transfer_application_destination?: string | null;
+    first_year_verified?: boolean;
+    transfer_verified?: boolean;
+    supported_applicant_pathways?: string[];
+    submission_method?: string;
+    platform_name?: string | null;
+    source_tier?: string | null;
+    verification_source_name?: string | null;
+    verification_source_url?: string | null;
+    notes?: string | null;
+    reverify?: boolean;
+  },
+  overrideHeaders?: Record<string, string>
+): Promise<InstitutionDestinationRecord> {
+  const headers = { "Content-Type": "application/json", ...(overrideHeaders ?? auth.getAuthHeader()) };
+  const res = await fetch(`${API_BASE_URL}/admin/destinations/institutions/${institutionId}`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  return parseBuilderResponse<InstitutionDestinationRecord>(
+    res,
+    "Failed to update institution destination verification."
   );
 }

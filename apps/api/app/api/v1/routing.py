@@ -8,11 +8,16 @@ from app.api.deps import get_db
 from app.ingestion.routing_seed import validate_routing_url
 from app.models.institution import Institution
 from app.models.routing import ApplicationRoute
+from app.schemas.destination_verification import StudentDestinationActionSchema
 from app.schemas.routing import (
     ApplicationRouteSchema,
     InstitutionRoutingResolutionSchema,
     UrlValidationRequest,
     UrlValidationResponse,
+)
+from app.services.destination_verification_service import (
+    get_admin_destination_summary,
+    resolve_student_destination_action,
 )
 from app.services.routing_engine import (
     ensure_routes_seeded,
@@ -136,6 +141,7 @@ def get_portal_coverage_statistics(db: Session = Depends(get_db)):
         .scalar()
         or 0
     )
+    dest_summary = get_admin_destination_summary(db)
     return {
         "total_published_institutions": total_published,
         "with_official_website": with_official_website,
@@ -144,7 +150,24 @@ def get_portal_coverage_statistics(db: Session = Depends(get_db)):
         "active_routes_by_status": route_counts,
         "centralized_national_platforms_verified": centralized_verified,
         "institutions_with_curated_verified_route": distinct_inst_with_verified_route,
+        "destination_verification": dest_summary.model_dump(mode="json"),
     }
+
+
+@router.get(
+    "/routing/institutions/{institution_id}/destination-action",
+    response_model=StudentDestinationActionSchema,
+    tags=["Application Routing"],
+)
+def get_student_destination_action(
+    institution_id: UUID,
+    applicant_type: str = Query("first_year"),
+    db: Session = Depends(get_db),
+):
+    inst = db.query(Institution).filter(Institution.id == institution_id).first()
+    if not inst:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Institution not found.")
+    return resolve_student_destination_action(db, inst, applicant_type=applicant_type)
 
 
 @router.get(

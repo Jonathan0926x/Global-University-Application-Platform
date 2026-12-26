@@ -43,6 +43,7 @@ import {
   updateFirstYearProfile,
 } from "@/lib/api-client";
 import { auth } from "@/lib/auth";
+import { ApplicationDestinationAction } from "@/components/applications/ApplicationDestinationAction";
 import { PathwayRouteGuard } from "@/components/auth/PathwayRouteGuard";
 import { FIRST_YEAR_OS_TOOLS } from "@/lib/pathway-routing";
 import { useI18n } from "@/lib/i18n/context";
@@ -1004,11 +1005,6 @@ function FirstYearStudentOsContent() {
                               <span className="rounded-full bg-zinc-200 px-1.5 py-0.2 text-[9px] font-medium text-zinc-700 uppercase">
                                 {t(`req.imp.${req.importance}`, req.importance)}
                               </span>
-                              {req.verification_status === "verified" && (
-                                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 text-[9px] font-semibold text-emerald-700 uppercase">
-                                  {t("univ.badge_verified", "VERIFIED")}
-                                </span>
-                              )}
                             </div>
                             {req.notes && <p className="text-[11px] text-zinc-500 mt-0.5">{req.notes}</p>}
                           </div>
@@ -1034,29 +1030,19 @@ function FirstYearStudentOsContent() {
                   </div>
                 </div>
 
-                <div className="mt-5 rounded-lg bg-zinc-50 border border-zinc-200/80 p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-zinc-600">
-                    <Building2 className="h-4 w-4 text-zinc-400 shrink-0" />
-                    {app.verified_routes && app.verified_routes.length > 0 ? (
-                      <span>
-                        {t("app.verified_portal_available", "Verified Official Destination:")}{" "}
-                        <strong className="text-zinc-900">{app.verified_routes[0].platform_name}</strong>
-                      </span>
-                    ) : (
-                      <span>
-                        {app.routing_notice ||
-                          t(
-                            "portal.fallback_exact",
-                            "We have not yet verified this university's application portal. Visit the official admissions website to locate its application instructions."
-                          )}
-                      </span>
-                    )}
-                  </div>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-100">
+                  <ApplicationDestinationAction
+                    institutionId={app.institution_id}
+                    pathway="first_year"
+                    applicationId={app.id}
+                    initialAction={app.destination_action}
+                    size="sm"
+                  />
                   <Link
                     href={`/applications?app_id=${app.id}`}
-                    className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-700 shrink-0"
+                    className="text-xs font-semibold text-indigo-600 hover:underline"
                   >
-                    {t("portal.open_btn", "Open Official Application Portal")} <Send className="h-3 w-3" />
+                    {t("dash.link_workspace", "Application Workspace")} →
                   </Link>
                 </div>
               </div>

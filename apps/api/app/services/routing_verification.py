@@ -134,6 +134,26 @@ def evaluate_route_trust(route: ApplicationRoute, inst: Optional[Institution]) -
         or (inst and inst.ipeds_unit_id)
     )
 
+    # Never confuse an institution's root homepage or inquiry/brochure page with an application portal
+    path_raw = (parsed.path or "").lower()
+    path_clean = path_raw.rstrip("/")
+    raw_host = (parsed.hostname or "").lower().strip(".")
+    has_portal_sub = raw_host.startswith(("apply.", "enroll.", "portal.", "connect.", "uapply.", "my.", "admission.", "admissions."))
+    is_homepage_collision = False
+    if inst and inst.official_website:
+        o_parsed = urlparse(inst.official_website)
+        o_host = (o_parsed.hostname or "").lower().strip(".").removeprefix("www.")
+        o_path = (o_parsed.path or "").rstrip("/").lower()
+        if host == o_host and (path_clean == o_path or (not has_portal_sub and path_clean == "")):
+            is_homepage_collision = True
+    elif not has_portal_sub and path_clean == "" and not allowlisted_system:
+        is_homepage_collision = True
+
+    is_inquiry_or_overview = any(
+        bad in path_raw
+        for bad in ("request-info", "request_info", "request-information", "inquiry", "contact", "visit", "tour", "how-to-apply")
+    )
+
     warnings: List[str] = []
     if not url_check["valid"]:
         warnings.append(f"Invalid URL structure: {url_check['reason']}")
@@ -143,6 +163,10 @@ def evaluate_route_trust(route: ApplicationRoute, inst: Optional[Institution]) -
         warnings.append("Uses third-party CRM subdomain; confirm institutional tenant association.")
     if not domain_matches_inst and not allowlisted_system and not is_third_party_crm:
         warnings.append("Portal domain differs from verified institutional website; requires verifier check.")
+    if is_homepage_collision:
+        warnings.append("URL points to root university homepage rather than an application portal; cannot auto-verify.")
+    if is_inquiry_or_overview:
+        warnings.append("URL points to an inquiry or informational overview page rather than an application portal.")
     if has_tracking_fragment:
         warnings.append("Contains analytics fragment (#_ga=...); clean base URL recommended.")
 
@@ -183,6 +207,8 @@ def evaluate_route_trust(route: ApplicationRoute, inst: Optional[Institution]) -
         and url_check.get("scheme_secure")
         and has_ipeds_provenance
         and not is_third_party_crm
+        and not is_homepage_collision
+        and not is_inquiry_or_overview
         and (domain_matches_inst or allowlisted_system is not None)
     )
 
@@ -352,6 +378,7 @@ def reverify_ipeds_routes(
             r.verification_status = "verified"
             r.confidence_level = "high"
             r.verification_method = meth
+            r.pathway_verified = True
             r.verified_at = now
             r.verification_expires_at = compute_verification_expiration(now)
             r.verified_by_user_id = actor_user_id

@@ -47,6 +47,10 @@ from app.models.submission import (
     ApplicationSubmissionAttempt,
     ApplicationSubmissionReceipt,
 )
+from app.models.destination_verification import (
+    InstitutionApplicationDestination,
+    InstitutionDestinationAudit,
+)
 
 __all__ = [
     "Base",
@@ -108,4 +112,6 @@ __all__ = [
     "UniversitySubmissionIntegration",
     "ApplicationSubmissionAttempt",
     "ApplicationSubmissionReceipt",
+    "InstitutionApplicationDestination",
+    "InstitutionDestinationAudit",
 ]

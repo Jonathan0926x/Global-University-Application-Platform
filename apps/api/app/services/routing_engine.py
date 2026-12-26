@@ -75,15 +75,27 @@ def extract_destination_domain(url: Optional[str]) -> Optional[str]:
 
 
 def normalize_legacy_status(status: str) -> str:
+    # Preserve modern 11-state native submission & lifecycle codes alongside canonical states
+    modern_preserved = {
+        "draft",
+        "in_progress",
+        "ready_for_review",
+        "awaiting_student_confirmation",
+        "ready_to_submit",
+        "submitting",
+        "submitted_through_uniglobe",
+        "submitted_externally_self_reported",
+        "submission_failed",
+    }
     legacy_map = {
         "exploring": "not_started",
         "planning": "preparing",
-        "in_progress": "preparing",
         "awaiting_documents": "preparing",
-        "ready_to_submit": "ready_to_apply",
         "submitted": "student_reported_submitted",
     }
-    return legacy_map.get(status, status if status in CANONICAL_LIFECYCLE_STATES else "preparing")
+    if status in modern_preserved or status in CANONICAL_LIFECYCLE_STATES:
+        return status
+    return legacy_map.get(status, "preparing")
 
 
 def ensure_routes_seeded(db: Session) -> None:

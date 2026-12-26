@@ -138,18 +138,6 @@ export default function InstitutionDetailPage() {
                     {t("ud.branch_campus", "Branch Campus")}
                   </span>
                 )}
-                {inst.is_verified ? (
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    {t("univ.badge_verified", "VERIFIED")}
-                    {inst.data_reporting_year ? ` (${inst.data_reporting_year})` : ""}
-                  </span>
-                ) : (
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    {t("ud.needs_verif_badge", "NEEDS VERIFICATION")}
-                  </span>
-                )}
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
@@ -232,16 +220,6 @@ export default function InstitutionDetailPage() {
                     className="inline-flex items-center gap-1 text-brand-600 hover:underline"
                   >
                     {t("ud.website", "Website")} <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-                {(inst.application_portal_url || inst.admissions_website) && (
-                  <a
-                    href={inst.application_portal_url || inst.admissions_website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-brand-600 hover:underline"
-                  >
-                    {t("ud.admissions_portal", "Admissions Portal")} <ExternalLink className="w-3 h-3" />
                   </a>
                 )}
                 {inst.net_price_calculator_url && (

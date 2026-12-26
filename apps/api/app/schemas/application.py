@@ -3,6 +3,7 @@ from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
 
+from app.schemas.destination_verification import StudentDestinationActionSchema
 from app.schemas.routing import (
     ApplicationRouteSchema,
     DeadlineCountdownSchema,
@@ -81,6 +82,7 @@ class ApplicationResponse(BaseModel):
     verified_routes: List[ApplicationRouteSchema] = []
     needs_verification_routes: List[ApplicationRouteSchema] = []
     routing_notice: Optional[str] = None
+    destination_action: Optional[StudentDestinationActionSchema] = None
     deadlines: List[DeadlineCountdownSchema] = []
 
     model_config = ConfigDict(from_attributes=True)

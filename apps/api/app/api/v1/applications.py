@@ -35,6 +35,7 @@ from app.schemas.routing import (
     RejectionReasonOptionSchema,
     SubmissionEvidenceSchema,
 )
+from app.services.destination_verification_service import resolve_student_destination_action
 from app.services.document_vault import DocumentVaultService
 from app.services.evidence_ops import (
     EVIDENCE_REJECTION_REASONS,
@@ -145,6 +146,7 @@ def _serialize_application(db: Session, app: Application) -> ApplicationResponse
     ]
 
     deadlines = compute_deadline_countdowns(db, app.institution_id, app.applicant_type) if app.institution_id else []
+    dest_action = resolve_student_destination_action(db, inst, applicant_type=app.applicant_type) if inst else None
 
     return ApplicationResponse(
         id=app.id,
@@ -174,6 +176,7 @@ def _serialize_application(db: Session, app: Application) -> ApplicationResponse
         verified_routes=_to_route_schema(resolved["verified_routes"]) if resolved else [],
         needs_verification_routes=_to_route_schema(resolved["needs_verification_routes"]) if resolved else [],
         routing_notice=resolved["notice"] if resolved else None,
+        destination_action=dest_action,
         deadlines=deadlines,
     )
 
@@ -697,6 +700,7 @@ def record_external_portal_redirect(
     _, app = _get_owned_application(db, current_user, application_id)
     inst = app.institution
     resolved = resolve_institution_routing(db, inst, applicant_type=app.applicant_type)
+    dest_action = resolve_student_destination_action(db, inst, applicant_type=app.applicant_type) if inst else None
 
     chosen_url: Optional[str] = None
     chosen_platform: Optional[str] = None
@@ -715,10 +719,15 @@ def record_external_portal_redirect(
         chk = validate_routing_url(payload.target_url)
         if not chk["valid"]:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid destination URL: {chk['reason']}")
-        # Verify whether this URL belongs to verified routes for this school
         match_v = next((r for r in resolved["verified_routes"] if r.official_url == chk["normalized_url"]), None)
         if match_v:
             chosen_url, chosen_platform, chosen_route_id, is_verified = match_v.official_url, match_v.platform_name, match_v.id, True
+        elif (
+            dest_action
+            and dest_action.action_kind == "verified_external_portal"
+            and dest_action.target_url == chk["normalized_url"]
+        ):
+            chosen_url, chosen_platform, is_verified = dest_action.target_url, f"{inst.official_name} Application Portal", True
         else:
             if not payload.acknowledge_unverified:
                 raise HTTPException(
@@ -726,6 +735,15 @@ def record_external_portal_redirect(
                     detail="Target URL is not a verified destination route; pass acknowledge_unverified=true only after manual verification.",
                 )
             chosen_url, chosen_platform = chk["normalized_url"], "External Unverified Link"
+    elif dest_action and dest_action.action_kind == "verified_external_portal" and dest_action.target_url:
+        chosen_url = dest_action.target_url
+        chosen_route_id = dest_action.route_id
+        chosen_platform = (
+            resolved["verified_routes"][0].platform_name
+            if resolved["verified_routes"]
+            else f"{inst.official_name} Application Portal"
+        )
+        is_verified = True
     elif resolved["verified_routes"]:
         r0 = resolved["verified_routes"][0]
         chosen_url, chosen_platform, chosen_route_id, is_verified = r0.official_url, r0.platform_name, r0.id, True
@@ -747,15 +765,21 @@ def record_external_portal_redirect(
     app.external_platform_name = chosen_platform
     app.redirected_at = datetime.now(timezone.utc)
 
-    record_status_transition(
-        db=db,
-        app=app,
-        to_status="redirected_to_external_portal",
-        actor_user_id=current_user.id,
-        actor_role="student",
-        reason=f"Redirected to external portal ({chosen_platform}); submission not confirmed.",
-        metadata={"redirect_url": app.external_portal_url, "verified_route": is_verified},
-    )
+    if app.status not in (
+        "submitted_through_uniglobe",
+        "submission_confirmed",
+        "student_reported_submitted",
+        "submitted_externally_self_reported",
+    ):
+        record_status_transition(
+            db=db,
+            app=app,
+            to_status="redirected_to_external_portal",
+            actor_user_id=current_user.id,
+            actor_role="student",
+            reason=f"Redirected to external portal ({chosen_platform}); submission not confirmed.",
+            metadata={"redirect_url": app.external_portal_url, "verified_route": is_verified},
+        )
     db.commit()
     db.refresh(app)
     return {

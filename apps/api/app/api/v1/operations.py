@@ -15,6 +15,12 @@ from app.models.institution import Institution
 from app.models.profile import StudentProfile
 from app.models.routing import ApplicationRoute, ApplicationSubmissionEvidence
 from app.models.user import User
+from app.schemas.destination_verification import (
+    AdminDestinationQueueResponse,
+    AdminDestinationSummarySchema,
+    AdminDestinationUpdateRequest,
+    InstitutionDestinationRecordSchema,
+)
 from app.schemas.routing import (
     ApplicationRouteAuditSchema,
     BatchHealthCheckResponse,
@@ -28,6 +34,13 @@ from app.schemas.routing import (
     RouteReviewRequest,
     RoutingQualitySummarySchema,
     RoutingQueueItemSchema,
+)
+from app.services.destination_verification_service import (
+    admin_update_institution_destination,
+    ensure_catalog_destinations_verified,
+    get_admin_destination_summary,
+    list_admin_destination_queue,
+    serialize_destination_record,
 )
 from app.services.evidence_ops import (
     EVIDENCE_REJECTION_REASONS,
@@ -434,3 +447,92 @@ def admin_review_submission_evidence(
         reviewer_notes=payload.reviewer_notes,
     )
     return _serialize_evidence_queue_item(db, updated)
+
+
+# ============================================================================
+# SECTION 6 — CATALOG-WIDE UNIVERSITY DESTINATION VERIFICATION ADMINISTRATION
+# ============================================================================
+
+@router.get(
+    "/admin/destinations/summary",
+    response_model=AdminDestinationSummarySchema,
+    tags=["Verification Operations"],
+)
+def get_admin_destinations_summary_endpoint(
+    claims: UserClaims = Depends(require_admin_claims),
+    db: Session = Depends(get_db),
+):
+    return get_admin_destination_summary(db)
+
+
+@router.get(
+    "/admin/destinations/queue",
+    response_model=AdminDestinationQueueResponse,
+    tags=["Verification Operations"],
+)
+def get_admin_destinations_queue_endpoint(
+    verification_status: Optional[str] = Query(
+        "pending_verification",
+        description="pending_verification | verified | temporarily_unavailable | all",
+    ),
+    country_code: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+    claims: UserClaims = Depends(require_admin_claims),
+    db: Session = Depends(get_db),
+):
+    return list_admin_destination_queue(
+        db=db,
+        verification_status=verification_status,
+        country_code=country_code,
+        q=q,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get(
+    "/admin/destinations/institutions/{institution_id}",
+    response_model=InstitutionDestinationRecordSchema,
+    tags=["Verification Operations"],
+)
+def get_admin_institution_destination_detail(
+    institution_id: UUID,
+    claims: UserClaims = Depends(require_admin_claims),
+    db: Session = Depends(get_db),
+):
+    from app.models.destination_verification import InstitutionApplicationDestination
+
+    ensure_catalog_destinations_verified(db)
+    rec = (
+        db.query(InstitutionApplicationDestination)
+        .options(
+            joinedload(InstitutionApplicationDestination.institution),
+            joinedload(InstitutionApplicationDestination.audits),
+        )
+        .filter(InstitutionApplicationDestination.institution_id == institution_id)
+        .first()
+    )
+    if not rec:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Institution destination record not found.")
+    return serialize_destination_record(rec)
+
+
+@router.put(
+    "/admin/destinations/institutions/{institution_id}",
+    response_model=InstitutionDestinationRecordSchema,
+    tags=["Verification Operations"],
+)
+def put_admin_institution_destination(
+    institution_id: UUID,
+    payload: AdminDestinationUpdateRequest,
+    claims: UserClaims = Depends(require_admin_claims),
+    db: Session = Depends(get_db),
+):
+    return admin_update_institution_destination(
+        db=db,
+        institution_id=institution_id,
+        payload=payload,
+        claims=claims,
+    )

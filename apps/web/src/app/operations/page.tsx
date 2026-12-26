@@ -20,12 +20,16 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  AdminDestinationSummary,
   EvidenceQueueItem,
   EvidenceVaultPreview,
+  InstitutionDestinationRecord,
   RejectionReasonOption,
   RoutingQualitySummary,
   RoutingQueueItem,
   expireStaleRoutes,
+  fetchAdminDestinationQueue,
+  fetchAdminDestinationSummary,
   fetchEvidenceQueue,
   fetchRoutingQualitySummary,
   fetchRoutingQueue,
@@ -36,8 +40,10 @@ import {
   runBatchRouteHealthChecks,
   runBatchRoutingVerify,
   runRouteHealthCheck,
+  updateAdminInstitutionDestination,
   verifyRoutePathway,
 } from "@/lib/api-client";
+import { auth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/context";
 
 function formatShortDate(iso?: string | null): string {
@@ -50,17 +56,34 @@ function formatShortDate(iso?: string | null): string {
 export default function OperationsConsolePage() {
   const { t, direction, language } = useI18n();
 
-  // Explicit RBAC check: default uses standard session (student -> 403).
-  // In local dev mode, reviewers can select `data_verifier` or `admin` credentials in-memory to exercise reviewer queues.
+  // Defer reading localStorage session until after client mount so SSR and initial hydration match 100% (zero React #418),
+  // while keeping dev RBAC selector hidden until verified non-student state on client.
+  const [hasMounted, setHasMounted] = useState(false);
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
+  const realSession = hasMounted && auth.hasRealSession() ? auth.getSession() : null;
+  const isRealStudentSession = Boolean(realSession && realSession.user?.role === "student");
+  const isRealAdminOrVerifier = Boolean(
+    realSession && (realSession.user?.role === "admin" || realSession.user?.role === "data_verifier")
+  );
+  const allowDevRoleSelector =
+    hasMounted &&
+    !isRealStudentSession &&
+    !isRealAdminOrVerifier &&
+    process.env.NEXT_PUBLIC_AUTH_MODE !== "clerk";
+
   const [devRole, setDevRole] = useState<"student" | "verifier" | "admin">("student");
-  const authHeaders: Record<string, string> | undefined =
-    devRole === "verifier"
+  const authHeaders: Record<string, string> | undefined = isRealStudentSession || isRealAdminOrVerifier
+    ? { ...auth.getAuthHeader() }
+    : devRole === "verifier"
       ? { Authorization: "Bearer mock_verifier_ops@uniglobe.edu" }
       : devRole === "admin"
         ? { Authorization: "Bearer mock_admin_ops@uniglobe.edu" }
         : undefined;
 
-  const [activeTab, setActiveTab] = useState<"evidence" | "routing">("evidence");
+  const [activeTab, setActiveTab] = useState<"destinations" | "evidence" | "routing">("destinations");
   const [rbacStatus, setRbacStatus] = useState<"ok" | "forbidden" | "error">("ok");
   const [rbacMessage, setRbacMessage] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -91,28 +114,79 @@ export default function OperationsConsolePage() {
   const [healthCheckingId, setHealthCheckingId] = useState<string | null>(null);
   const [batchHealthRunning, setBatchHealthRunning] = useState(false);
 
+  // Section 6: Catalog-Wide Destination Verification Administration (7,411 institutions)
+  const [destSummary, setDestSummary] = useState<AdminDestinationSummary | null>(null);
+  const [destStatusFilter, setDestStatusFilter] = useState<
+    "pending_verification" | "verified" | "temporarily_unavailable" | "all"
+  >("pending_verification");
+  const [destCountryFilter, setDestCountryFilter] = useState("");
+  const [destSearch, setDestSearch] = useState("");
+  const [destPage, setDestPage] = useState(1);
+  const [destTotal, setDestTotal] = useState(0);
+  const [destItems, setDestItems] = useState<InstitutionDestinationRecord[]>([]);
+  const [destEdits, setDestEdits] = useState<
+    Record<
+      string,
+      {
+        admissionsUrl: string;
+        admissionsVerified: boolean;
+        actualUrl: string;
+        fyUrl: string;
+        fyVerified: boolean;
+        trUrl: string;
+        trVerified: boolean;
+        sourceTier: string;
+        sourceName: string;
+        sourceUrl: string;
+        notes: string;
+      }
+    >
+  >({});
+  const [savingDestId, setSavingDestId] = useState<string | null>(null);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     setRbacStatus("ok");
     setRbacMessage("");
+    const currentReal = auth.hasRealSession() ? auth.getSession() : null;
+    const realStu = Boolean(currentReal && currentReal.user?.role === "student");
+    const realAdm = Boolean(
+      currentReal && (currentReal.user?.role === "admin" || currentReal.user?.role === "data_verifier")
+    );
     const hdr =
-      devRole === "verifier"
-        ? { Authorization: "Bearer mock_verifier_ops@uniglobe.edu" }
-        : devRole === "admin"
-          ? { Authorization: "Bearer mock_admin_ops@uniglobe.edu" }
-          : undefined;
+      realStu || realAdm
+        ? { ...auth.getAuthHeader() }
+        : devRole === "verifier"
+          ? { Authorization: "Bearer mock_verifier_ops@uniglobe.edu" }
+          : devRole === "admin"
+            ? { Authorization: "Bearer mock_admin_ops@uniglobe.edu" }
+            : undefined;
     try {
-      const [tax, sum, evQ, rtQ] = await Promise.all([
+      const [tax, sum, evQ, rtQ, dSum, dQueue] = await Promise.all([
         fetchVerificationTaxonomies(hdr),
         fetchRoutingQualitySummary(hdr),
         fetchEvidenceQueue(evidenceStatusFilter, hdr),
         fetchRoutingQueue({ verification_status: routeStatusFilter, q: routeSearch || undefined, limit: 500 }, hdr),
+        fetchAdminDestinationSummary(hdr),
+        fetchAdminDestinationQueue(
+          {
+            verification_status: destStatusFilter,
+            country_code: destCountryFilter || undefined,
+            q: destSearch || undefined,
+            page: destPage,
+            page_size: 15,
+          },
+          hdr
+        ),
       ]);
       setEvidenceReasons(tax.evidence_rejection_reasons);
       setRouteReasons(tax.route_rejection_reasons);
       setSummary(sum);
       setEvidenceQueue(evQ);
       setRoutingQueue(rtQ);
+      setDestSummary(dSum);
+      setDestItems(dQueue.items);
+      setDestTotal(dQueue.total);
     } catch (e: unknown) {
       const status = (e as { status?: number })?.status;
       if (status === 403 || status === 401) {
@@ -125,7 +199,16 @@ export default function OperationsConsolePage() {
     } finally {
       setLoading(false);
     }
-  }, [devRole, evidenceStatusFilter, routeStatusFilter, routeSearch]);
+  }, [
+    devRole,
+    evidenceStatusFilter,
+    routeStatusFilter,
+    routeSearch,
+    destStatusFilter,
+    destCountryFilter,
+    destSearch,
+    destPage,
+  ]);
 
   useEffect(() => {
     loadAll();
@@ -300,6 +383,57 @@ export default function OperationsConsolePage() {
     }
   };
 
+  const handleAdminDestinationAction = async (
+    rec: InstitutionDestinationRecord,
+    targetStatus: "verified" | "pending_verification" | "temporarily_unavailable",
+    reverify: boolean = false
+  ) => {
+    setSavingDestId(rec.institution_id);
+    setBanner(null);
+    const ed = destEdits[rec.institution_id] || {
+      admissionsUrl: rec.official_admissions_website || "",
+      admissionsVerified: rec.admissions_website_verified,
+      actualUrl: rec.actual_application_destination || "",
+      fyUrl: rec.first_year_application_destination || "",
+      fyVerified: rec.first_year_verified,
+      trUrl: rec.transfer_application_destination || "",
+      trVerified: rec.transfer_verified,
+      sourceTier: rec.source_tier || "official_admissions_website",
+      sourceName: rec.verification_source_name || "",
+      sourceUrl: rec.verification_source_url || "",
+      notes: rec.verification_notes || "",
+    };
+    try {
+      await updateAdminInstitutionDestination(
+        rec.institution_id,
+        {
+          verification_status: targetStatus,
+          official_admissions_website: ed.admissionsUrl,
+          admissions_website_verified: ed.admissionsVerified,
+          actual_application_destination: ed.actualUrl,
+          first_year_application_destination: ed.fyUrl,
+          transfer_application_destination: ed.trUrl,
+          first_year_verified: ed.fyVerified || Boolean(ed.fyUrl || ed.actualUrl),
+          transfer_verified: ed.trVerified || Boolean(ed.trUrl || ed.actualUrl),
+          source_tier: ed.sourceTier,
+          verification_source_name: ed.sourceName,
+          verification_source_url: ed.sourceUrl || undefined,
+          notes: ed.notes,
+          reverify,
+        },
+        authHeaders
+      );
+      setBanner(
+        `Updated ${rec.official_institution_name} destination status to '${targetStatus}' with immutable audit trail.`
+      );
+      await loadAll();
+    } catch (e) {
+      setBanner(e instanceof Error ? e.message : "Failed to update destination verification.");
+    } finally {
+      setSavingDestId(null);
+    }
+  };
+
   return (
     <div dir={direction} lang={language.tag} className="min-h-screen bg-[#fafafc] text-zinc-900 pb-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
@@ -324,40 +458,42 @@ export default function OperationsConsolePage() {
             </p>
           </div>
 
-          {/* Explicit RBAC & Dev Role Switcher */}
-          <div
-            role="group"
-            aria-label={t("ops.rbac_title", "Reviewer Session (Dev RBAC Check)")}
-            className="rounded-xl border border-zinc-200 bg-white p-3 text-xs shadow-xs space-y-1.5 shrink-0"
-          >
-            <div className="font-bold text-zinc-700 flex items-center gap-1.5">
-              <Lock className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
-              {t("ops.rbac_title", "Reviewer Session (Dev RBAC Check)")}
+          {/* Explicit RBAC & Dev Role Switcher (strictly hidden for authenticated ordinary students) */}
+          {allowDevRoleSelector && (
+            <div
+              role="group"
+              aria-label={t("ops.rbac_title", "Reviewer Session (Dev RBAC Check)")}
+              className="rounded-xl border border-zinc-200 bg-white p-3 text-xs shadow-xs space-y-1.5 shrink-0"
+            >
+              <div className="font-bold text-zinc-700 flex items-center gap-1.5">
+                <Lock className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
+                {t("ops.rbac_title", "Reviewer Session (Dev RBAC Check)")}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { id: "student", label: t("ops.role_student", "Student (403 Check)") },
+                    { id: "verifier", label: t("ops.role_verifier", "Data Verifier") },
+                    { id: "admin", label: t("ops.role_admin", "Admin") },
+                  ] as const
+                ).map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    aria-pressed={devRole === r.id}
+                    onClick={() => setDevRole(r.id)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
+                      devRole === r.id
+                        ? "bg-zinc-900 text-white border-zinc-900"
+                        : "bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100"
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              {(
-                [
-                  { id: "student", label: t("ops.role_student", "Student (403 Check)") },
-                  { id: "verifier", label: t("ops.role_verifier", "Data Verifier") },
-                  { id: "admin", label: t("ops.role_admin", "Admin") },
-                ] as const
-              ).map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-pressed={devRole === r.id}
-                  onClick={() => setDevRole(r.id)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
-                    devRole === r.id
-                      ? "bg-zinc-900 text-white border-zinc-900"
-                      : "bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100"
-                  }`}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
         </header>
 
         {banner && (
@@ -483,7 +619,21 @@ export default function OperationsConsolePage() {
 
             {/* Operations Tabs */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div role="tablist" aria-label={t("ops.title", "Verification & Trust Operations Console")} className="inline-flex rounded-xl border border-zinc-200 bg-white p-1">
+              <div role="tablist" aria-label={t("ops.title", "Verification & Trust Operations Console")} className="inline-flex flex-wrap rounded-xl border border-zinc-200 bg-white p-1">
+                <button
+                  id="ops-tab-destinations"
+                  role="tab"
+                  data-testid="ops-tab-destinations"
+                  aria-selected={activeTab === "destinations"}
+                  aria-controls="ops-panel-destinations"
+                  type="button"
+                  onClick={() => setActiveTab("destinations")}
+                  className={`rounded-lg px-4 py-2 text-xs font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
+                    activeTab === "destinations" ? "bg-zinc-900 text-white" : "text-zinc-600 hover:text-zinc-900"
+                  }`}
+                >
+                  Destination Verification ({destSummary?.total_institutions ?? 7411})
+                </button>
                 <button
                   id="ops-tab-evidence"
                   role="tab"
@@ -545,6 +695,403 @@ export default function OperationsConsolePage() {
               )}
             </div>
 
+            {/* TAB 0: CATALOG-WIDE UNIVERSITY DESTINATION VERIFICATION (SECTION 6) */}
+            {activeTab === "destinations" && (
+              <section
+                id="ops-panel-destinations"
+                role="tabpanel"
+                aria-labelledby="ops-tab-destinations"
+                data-testid="ops-destinations-panel"
+                className="space-y-4"
+              >
+                {destSummary && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+                    <div className="rounded-xl border border-zinc-200 bg-white p-3.5">
+                      <div className="text-[10px] font-bold uppercase text-zinc-500">Catalog Total</div>
+                      <div className="mt-1 text-xl font-extrabold text-zinc-900">
+                        {destSummary.total_institutions.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+                      <div className="text-[10px] font-bold uppercase text-emerald-800">Verified Destinations</div>
+                      <div className="mt-1 text-xl font-extrabold text-emerald-950">
+                        {destSummary.verified_institutions.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+                      <div className="text-[10px] font-bold uppercase text-amber-800">Awaiting Verification</div>
+                      <div className="mt-1 text-xl font-extrabold text-amber-950">
+                        {destSummary.awaiting_verification_institutions.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5">
+                      <div className="text-[10px] font-bold uppercase text-indigo-800">First-Year Verified</div>
+                      <div className="mt-1 text-xl font-extrabold text-indigo-950">
+                        {destSummary.first_year_verified_count.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3.5">
+                      <div className="text-[10px] font-bold uppercase text-sky-800">Transfer Verified</div>
+                      <div className="mt-1 text-xl font-extrabold text-sky-950">
+                        {destSummary.transfer_verified_count.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-zinc-200 bg-white p-3.5">
+                      <div className="text-[10px] font-bold uppercase text-zinc-500">Distinct FY vs TR</div>
+                      <div className="mt-1 text-xl font-extrabold text-zinc-900">
+                        {destSummary.distinct_first_year_and_transfer_count.toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-zinc-200 bg-white p-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: "pending_verification", label: "Pending Verification" },
+                        { id: "verified", label: "Verified" },
+                        { id: "temporarily_unavailable", label: "Temporarily Unavailable" },
+                        { id: "all", label: "All Institutions" },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        data-testid={`ops-dest-filter-${f.id}`}
+                        onClick={() => {
+                          setDestStatusFilter(f.id);
+                          setDestPage(1);
+                        }}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold border ${
+                          destStatusFilter === f.id
+                            ? "bg-zinc-900 text-white border-zinc-900"
+                            : "bg-white text-zinc-700 border-zinc-200"
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      maxLength={2}
+                      value={destCountryFilter}
+                      onChange={(e) => {
+                        setDestCountryFilter(e.target.value.toUpperCase());
+                        setDestPage(1);
+                      }}
+                      placeholder="Country (e.g. FR)"
+                      className="w-28 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs uppercase"
+                    />
+                    <input
+                      type="text"
+                      data-testid="ops-dest-search-input"
+                      value={destSearch}
+                      onChange={(e) => {
+                        setDestSearch(e.target.value);
+                        setDestPage(1);
+                      }}
+                      placeholder="Search institution..."
+                      className="w-56 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs"
+                    />
+                  </div>
+                </div>
+
+                {loading ? (
+                  <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center text-xs text-zinc-500">
+                    Loading destination verification directory...
+                  </div>
+                ) : destItems.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-8 text-center text-xs text-zinc-600">
+                    No institutions match this destination verification filter.
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {destItems.map((rec) => {
+                      const ed = destEdits[rec.institution_id] || {
+                        admissionsUrl: rec.official_admissions_website || "",
+                        admissionsVerified: rec.admissions_website_verified,
+                        actualUrl: rec.actual_application_destination || "",
+                        fyUrl: rec.first_year_application_destination || "",
+                        fyVerified: rec.first_year_verified,
+                        trUrl: rec.transfer_application_destination || "",
+                        trVerified: rec.transfer_verified,
+                        sourceTier: rec.source_tier || "official_admissions_website",
+                        sourceName: rec.verification_source_name || "",
+                        sourceUrl: rec.verification_source_url || "",
+                        notes: rec.verification_notes || "",
+                      };
+                      const patchEd = (partial: Partial<typeof ed>) =>
+                        setDestEdits((prev) => ({
+                          ...prev,
+                          [rec.institution_id]: { ...ed, ...partial },
+                        }));
+
+                      return (
+                        <article
+                          key={rec.id}
+                          data-testid={`ops-dest-card-${rec.institution_id}`}
+                          className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3.5"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-100 pb-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-700">
+                                  {rec.country_code}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                    rec.verification_status === "verified"
+                                      ? "bg-emerald-100 text-emerald-900"
+                                      : rec.verification_status === "temporarily_unavailable"
+                                        ? "bg-orange-100 text-orange-900"
+                                        : "bg-amber-100 text-amber-900"
+                                  }`}
+                                >
+                                  {rec.verification_status.replace(/_/g, " ")}
+                                </span>
+                                <span className="text-[11px] text-zinc-500">
+                                  Method: <strong>{rec.submission_method.replace(/_/g, " ")}</strong>
+                                </span>
+                                {rec.last_verified_at && (
+                                  <span className="text-[11px] font-mono text-zinc-500">
+                                    Last verified: {formatShortDate(rec.last_verified_at)}
+                                  </span>
+                                )}
+                              </div>
+                              <h3 className="mt-1 text-base font-extrabold text-zinc-900">
+                                {rec.official_institution_name}
+                              </h3>
+                              {rec.official_website && (
+                                <p className="text-[11px] text-zinc-500">
+                                  Institution Homepage (reference only — never verify as portal):{" "}
+                                  <span dir="ltr" className="font-mono">
+                                    {rec.official_website}
+                                  </span>
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                            <div>
+                              <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                                Official Admissions Website (HTTPS)
+                              </label>
+                              <input
+                                type="url"
+                                dir="ltr"
+                                value={ed.admissionsUrl}
+                                onChange={(e) => patchEd({ admissionsUrl: e.target.value })}
+                                placeholder="https://admissions.university.edu/"
+                                className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                              />
+                              <label className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-zinc-700">
+                                <input
+                                  type="checkbox"
+                                  checked={ed.admissionsVerified}
+                                  onChange={(e) => patchEd({ admissionsVerified: e.target.checked })}
+                                />
+                                <span>Admissions Website Verified</span>
+                              </label>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                                First-Year Application Destination (HTTPS)
+                              </label>
+                              <input
+                                type="url"
+                                dir="ltr"
+                                value={ed.fyUrl}
+                                onChange={(e) => patchEd({ fyUrl: e.target.value })}
+                                placeholder="https://apply.university.edu/first-year"
+                                className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                              />
+                              <label className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-zinc-700">
+                                <input
+                                  type="checkbox"
+                                  checked={ed.fyVerified}
+                                  onChange={(e) => patchEd({ fyVerified: e.target.checked })}
+                                />
+                                <span>First-Year Verified</span>
+                              </label>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                                Transfer Application Destination (HTTPS)
+                              </label>
+                              <input
+                                type="url"
+                                dir="ltr"
+                                value={ed.trUrl}
+                                onChange={(e) => patchEd({ trUrl: e.target.value })}
+                                placeholder="https://apply.university.edu/transfer"
+                                className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                              />
+                              <label className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-zinc-700">
+                                <input
+                                  type="checkbox"
+                                  checked={ed.trVerified}
+                                  onChange={(e) => patchEd({ trVerified: e.target.checked })}
+                                />
+                                <span>Transfer Verified</span>
+                              </label>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                                Primary Verification Source Tier
+                              </label>
+                              <select
+                                value={ed.sourceTier}
+                                onChange={(e) => patchEd({ sourceTier: e.target.value })}
+                                className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                              >
+                                <option value="official_admissions_website">1. Official University Admissions Website</option>
+                                <option value="official_application_instructions">2. Official Application Instructions</option>
+                                <option value="official_linked_platform">3. Official University-Linked Platform</option>
+                                <option value="official_national_system">4. Official National Admissions System</option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                                Verification Source Name *
+                              </label>
+                              <input
+                                type="text"
+                                value={ed.sourceName}
+                                onChange={(e) => patchEd({ sourceName: e.target.value })}
+                                placeholder="e.g. Harvard College Admissions"
+                                className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-bold text-zinc-700 mb-1">
+                                Verification Notes
+                              </label>
+                              <input
+                                type="text"
+                                value={ed.notes}
+                                onChange={(e) => patchEd({ notes: e.target.value })}
+                                placeholder="Confirmed official FY & Transfer portals..."
+                                className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={savingDestId === rec.institution_id}
+                                onClick={() => handleAdminDestinationAction(rec, "verified", false)}
+                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                              >
+                                Verify Destination
+                              </button>
+                              {rec.verification_status === "verified" && (
+                                <button
+                                  type="button"
+                                  disabled={savingDestId === rec.institution_id}
+                                  onClick={() => handleAdminDestinationAction(rec, "verified", true)}
+                                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+                                >
+                                  Reverify Outdated
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={savingDestId === rec.institution_id}
+                                onClick={() => handleAdminDestinationAction(rec, "temporarily_unavailable", false)}
+                                className="rounded-lg border border-orange-300 bg-orange-50 px-3 py-1.5 text-xs font-bold text-orange-900 hover:bg-orange-100 disabled:opacity-50"
+                              >
+                                Mark Temporarily Unavailable
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingDestId === rec.institution_id}
+                                onClick={() => handleAdminDestinationAction(rec, "pending_verification", false)}
+                                className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                              >
+                                Reset Pending
+                              </button>
+                            </div>
+                          </div>
+
+                          <div
+                            data-testid={`ops-dest-audit-trail-${rec.institution_id}`}
+                            className="rounded-lg bg-zinc-50 border border-zinc-200/70 p-2.5 space-y-1 text-[11px] text-zinc-700"
+                          >
+                            <div className="font-bold uppercase text-zinc-500 text-[10px]">
+                              Audit History ({rec.audits?.length || 0})
+                            </div>
+                            {rec.audits && rec.audits.length > 0 ? (
+                              rec.audits.slice(0, 5).map((a) => (
+                                <div key={a.id} className="flex items-center justify-between gap-2">
+                                  <span>
+                                    <strong className="uppercase">{a.action}</strong> ({a.from_status || "init"} →{" "}
+                                    {a.to_status}) by {a.actor_role} ({a.actor_email || "system"}){" "}
+                                    {a.notes ? `— ${a.notes}` : ""}
+                                  </span>
+                                  <span dir="ltr" className="font-mono text-zinc-500 shrink-0">
+                                    {formatShortDate(a.created_at)}
+                                  </span>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="flex items-center justify-between gap-2 text-zinc-500">
+                                <span>
+                                  Baseline catalog verification state:{" "}
+                                  <strong className="text-zinc-700">{rec.verification_status}</strong>
+                                  {rec.verification_source_name ? ` • Source: ${rec.verification_source_name}` : ""}
+                                </span>
+                                <span dir="ltr" className="font-mono shrink-0">
+                                  {formatShortDate(rec.last_verified_at)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+
+                    {destTotal > 15 && (
+                      <div className="flex items-center justify-between text-xs text-zinc-600 pt-2">
+                        <span>
+                          Page {destPage} of {Math.ceil(destTotal / 15)} ({destTotal.toLocaleString()} institutions)
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={destPage <= 1}
+                            onClick={() => setDestPage((p) => Math.max(1, p - 1))}
+                            className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
+                          >
+                            Previous
+                          </button>
+                          <button
+                            type="button"
+                            disabled={destPage * 15 >= destTotal}
+                            onClick={() => setDestPage((p) => p + 1)}
+                            className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* TAB 1: CONFIRMATION EVIDENCE QUEUE */}
             {activeTab === "evidence" && (
               <section id="ops-panel-evidence" role="tabpanel" aria-labelledby="ops-tab-evidence" className="space-y-4">
@@ -586,7 +1133,58 @@ export default function OperationsConsolePage() {
                     const docPreview = docPreviewByEv[ev.id];
                     const reasonSelectId = `ev-reason-${ev.id}`;
                     const notesInputId = `ev-notes-${ev.id}`;
-                    return (
+                    const handleAdminDestinationAction = async (
+    rec: InstitutionDestinationRecord,
+    targetStatus: "verified" | "pending_verification" | "temporarily_unavailable",
+    reverify: boolean = false
+  ) => {
+    setSavingDestId(rec.institution_id);
+    setBanner(null);
+    const ed = destEdits[rec.institution_id] || {
+      admissionsUrl: rec.official_admissions_website || "",
+      admissionsVerified: rec.admissions_website_verified,
+      actualUrl: rec.actual_application_destination || "",
+      fyUrl: rec.first_year_application_destination || "",
+      fyVerified: rec.first_year_verified,
+      trUrl: rec.transfer_application_destination || "",
+      trVerified: rec.transfer_verified,
+      sourceTier: rec.source_tier || "official_admissions_website",
+      sourceName: rec.verification_source_name || "",
+      sourceUrl: rec.verification_source_url || "",
+      notes: rec.verification_notes || "",
+    };
+    try {
+      await updateAdminInstitutionDestination(
+        rec.institution_id,
+        {
+          verification_status: targetStatus,
+          official_admissions_website: ed.admissionsUrl,
+          admissions_website_verified: ed.admissionsVerified,
+          actual_application_destination: ed.actualUrl,
+          first_year_application_destination: ed.fyUrl,
+          transfer_application_destination: ed.trUrl,
+          first_year_verified: ed.fyVerified || Boolean(ed.fyUrl || ed.actualUrl),
+          transfer_verified: ed.trVerified || Boolean(ed.trUrl || ed.actualUrl),
+          source_tier: ed.sourceTier,
+          verification_source_name: ed.sourceName,
+          verification_source_url: ed.sourceUrl || undefined,
+          notes: ed.notes,
+          reverify,
+        },
+        authHeaders
+      );
+      setBanner(
+        `Updated ${rec.official_institution_name} destination status to '${targetStatus}' with immutable audit trail.`
+      );
+      await loadAll();
+    } catch (e) {
+      setBanner(e instanceof Error ? e.message : "Failed to update destination verification.");
+    } finally {
+      setSavingDestId(null);
+    }
+  };
+
+  return (
                       <article key={ev.id} className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 shadow-xs">
                         <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 border-b border-zinc-100 pb-3">
                           <div>
@@ -810,7 +1408,58 @@ export default function OperationsConsolePage() {
                     const pathwaySelectId = `route-pathway-${rt.id}`;
                     const reasonSelectId = `route-reason-${rt.id}`;
                     const notesInputId = `route-notes-${rt.id}`;
-                    return (
+                    const handleAdminDestinationAction = async (
+    rec: InstitutionDestinationRecord,
+    targetStatus: "verified" | "pending_verification" | "temporarily_unavailable",
+    reverify: boolean = false
+  ) => {
+    setSavingDestId(rec.institution_id);
+    setBanner(null);
+    const ed = destEdits[rec.institution_id] || {
+      admissionsUrl: rec.official_admissions_website || "",
+      admissionsVerified: rec.admissions_website_verified,
+      actualUrl: rec.actual_application_destination || "",
+      fyUrl: rec.first_year_application_destination || "",
+      fyVerified: rec.first_year_verified,
+      trUrl: rec.transfer_application_destination || "",
+      trVerified: rec.transfer_verified,
+      sourceTier: rec.source_tier || "official_admissions_website",
+      sourceName: rec.verification_source_name || "",
+      sourceUrl: rec.verification_source_url || "",
+      notes: rec.verification_notes || "",
+    };
+    try {
+      await updateAdminInstitutionDestination(
+        rec.institution_id,
+        {
+          verification_status: targetStatus,
+          official_admissions_website: ed.admissionsUrl,
+          admissions_website_verified: ed.admissionsVerified,
+          actual_application_destination: ed.actualUrl,
+          first_year_application_destination: ed.fyUrl,
+          transfer_application_destination: ed.trUrl,
+          first_year_verified: ed.fyVerified || Boolean(ed.fyUrl || ed.actualUrl),
+          transfer_verified: ed.trVerified || Boolean(ed.trUrl || ed.actualUrl),
+          source_tier: ed.sourceTier,
+          verification_source_name: ed.sourceName,
+          verification_source_url: ed.sourceUrl || undefined,
+          notes: ed.notes,
+          reverify,
+        },
+        authHeaders
+      );
+      setBanner(
+        `Updated ${rec.official_institution_name} destination status to '${targetStatus}' with immutable audit trail.`
+      );
+      await loadAll();
+    } catch (e) {
+      setBanner(e instanceof Error ? e.message : "Failed to update destination verification.");
+    } finally {
+      setSavingDestId(null);
+    }
+  };
+
+  return (
                       <article key={rt.id} className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 shadow-xs">
                         <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
                           <div>

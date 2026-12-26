@@ -188,14 +188,14 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
   "app.status.preparing": { "en-US": "Preparing", "fr-FR": "En préparation", "ht-HT": "Ap prepare" },
   "app.status.ready_to_apply": { "en-US": "Ready to Apply", "fr-FR": "Prêt à postuler", "ht-HT": "Pare pou aplike" },
   "app.status.redirected_to_external_portal": {
-    "en-US": "Redirected to University Portal",
-    "fr-FR": "Redirigé vers le portail officiel",
-    "ht-HT": "Redirije sou pòtay inivèsite a",
+    "en-US": "External portal opened",
+    "fr-FR": "Portail externe ouvert",
+    "ht-HT": "Pòtay ekstèn louvri",
   },
   "app.status.student_reported_submitted": {
-    "en-US": "Submitted (Student-Reported)",
-    "fr-FR": "Soumis (déclaré par l'étudiant)",
-    "ht-HT": "Soumèt (deklare pa etidyan an)",
+    "en-US": "Submitted externally — student reported",
+    "fr-FR": "Soumise sur portail externe — déclarée par l'étudiant",
+    "ht-HT": "Soumèt sou pòtay ekstèn — etidyan an deklare",
   },
   "app.status.submission_confirmed": {
     "en-US": "Submission Confirmed",
@@ -2275,5 +2275,25 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
     "en-US": "UniGlobe Confidential Recommender Portal",
     "fr-FR": "Portail confidentiel des référents UniGlobe",
     "ht-HT": "Pòtay Konfidansyèl Rekòmandasyon UniGlobe",
+  },
+  "dest.open_portal_btn": {
+    "en-US": "Open University Application Portal",
+    "fr-FR": "Ouvrir le portail de candidature de l'université",
+    "ht-HT": "Louvri Pòtay Aplikasyon Inivèsite a",
+  },
+  "dest.submit_direct_btn": {
+    "en-US": "Submit Application",
+    "fr-FR": "Soumettre la candidature",
+    "ht-HT": "Soumèt Aplikasyon",
+  },
+  "dest.visit_admissions_btn": {
+    "en-US": "Official Admissions Website",
+    "fr-FR": "Site officiel des admissions",
+    "ht-HT": "Sit Ofisyèl Admisyon",
+  },
+  "dest.report_external_btn": {
+    "en-US": "Report External Submission",
+    "fr-FR": "Déclarer une soumission externe",
+    "ht-HT": "Deklare Soumisyon Ekstèn",
   },
 };

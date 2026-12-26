@@ -54,6 +54,7 @@ import {
   validateApplicationBuilder,
   withdrawApplication,
 } from "@/lib/api-client";
+import { ApplicationDestinationAction } from "@/components/applications/ApplicationDestinationAction";
 import { auth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -932,51 +933,12 @@ export default function NativeApplicationBuilderPage() {
                 <span>{t("builder.save_draft", "Save Application Draft")}</span>
               </button>
             )}
-            <Link
-              href="/integrations"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
-            >
-              <ShieldCheck className="h-4 w-4 text-indigo-600" />
-              <span>{t("integrations.link_label", "Integration Directory")}</span>
-            </Link>
+            <ApplicationDestinationAction
+              institutionId={state.application.institution_id}
+              pathway={state.application.applicant_type}
+              applicationId={state.application.id}
+            />
           </div>
-        </div>
-
-        {/* Institutional Submission Integration Capability Banner */}
-        <div
-          data-testid="builder-integration-banner"
-          className="mt-5 rounded-2xl border border-zinc-200/90 bg-white/90 p-3.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div className="flex items-start gap-2.5">
-            {state.integration.direct_native_submission_enabled ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-            ) : (
-              <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-            )}
-            <div>
-              <span className="font-bold text-zinc-900">
-                Institutional Integration Status:{" "}
-                <span className="uppercase">{state.integration.integration_status.replace(/_/g, " ")}</span>
-              </span>{" "}
-              <span className="text-zinc-600">
-                ({state.integration.submission_method.replace(/_/g, " ")}) —{" "}
-                {state.integration.direct_native_submission_enabled
-                  ? "Authorized direct native submission through UniGlobe is active for this university."
-                  : "Direct native submission is not yet authorized by this university. Complete and validate your full application here, then prepare an Official External Portal Handoff package in Section 9."}
-              </span>
-            </div>
-          </div>
-          {state.application.external_portal_url && (
-            <a
-              href={state.application.external_portal_url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 hover:underline shrink-0"
-            >
-              <span>Official Portal</span>
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
         </div>
       </div>
 
