@@ -603,3 +603,179 @@ test("Transfer Workspace Creation: success, missing profile, invalid institution
     }
   );
 });
+
+test("Pathway Registration Validation: enforces pathway, email, password strength, confirm password, citizenship/residence, and terms", async () => {
+  const { evaluatePasswordStrength, validateRegistrationInput } = await import("./pathway-routing.ts");
+
+  assert.equal(evaluatePasswordStrength("short1!").isValid, false);
+  assert.equal(evaluatePasswordStrength("OnlyLettersHere").isValid, false);
+  assert.equal(evaluatePasswordStrength("password123").isValid, false);
+  assert.equal(evaluatePasswordStrength("HaitiScholar!2026").isValid, true);
+
+  // Valid First-Year registration
+  const okFy = validateRegistrationInput({
+    firstName: "Nadine",
+    lastName: "Pierre",
+    email: "nadine.pierre@example.ht",
+    password: "HaitiScholar!2026",
+    confirmPassword: "HaitiScholar!2026",
+    citizenshipCountry: "HT",
+    residenceCountry: "HT",
+    preferredLanguage: "fr-FR",
+    applicantType: "first_year",
+    acceptTerms: true,
+  });
+  assert.equal(okFy.valid, true);
+  assert.deepEqual(okFy.fieldErrors, {});
+
+  // Missing or invalid pathway ('both' rejected)
+  const badPathway = validateRegistrationInput({
+    firstName: "Nadine",
+    lastName: "Pierre",
+    email: "nadine@example.ht",
+    password: "HaitiScholar!2026",
+    confirmPassword: "HaitiScholar!2026",
+    citizenshipCountry: "HT",
+    residenceCountry: "HT",
+    preferredLanguage: "en-US",
+    applicantType: "both",
+    acceptTerms: true,
+  });
+  assert.equal(badPathway.valid, false);
+  assert.ok(badPathway.fieldErrors.applicantType);
+
+  // Mismatched confirm password & unchecked terms & invalid email
+  const badFields = validateRegistrationInput({
+    firstName: "",
+    lastName: "Pierre",
+    email: "invalid-email",
+    password: "weak",
+    confirmPassword: "other",
+    citizenshipCountry: "HT",
+    residenceCountry: "US",
+    preferredLanguage: "ht-HT",
+    applicantType: "transfer",
+    acceptTerms: false,
+  });
+  assert.equal(badFields.valid, false);
+  assert.ok(badFields.fieldErrors.firstName);
+  assert.ok(badFields.fieldErrors.email);
+  assert.ok(badFields.fieldErrors.password);
+  assert.ok(badFields.fieldErrors.confirmPassword);
+  assert.ok(badFields.fieldErrors.acceptTerms);
+});
+
+test("Pathway Redirects, Route Guards, and Strict Navigation Separation: First-Year vs Transfer Student OS", async () => {
+  const {
+    FIRST_YEAR_OS_TOOLS,
+    TRANSFER_OS_TOOLS,
+    evaluatePathwayRouteAccess,
+    getNavigationItemsForPathway,
+    resolvePostAuthRedirect,
+  } = await import("./pathway-routing.ts");
+
+  // 1. Post-registration / post-login redirection never cross-redirects
+  assert.equal(
+    resolvePostAuthRedirect({ role: "student", applicantType: "first_year", requiresPathwaySelection: false }),
+    "/first-year"
+  );
+  assert.equal(
+    resolvePostAuthRedirect({ role: "student", applicantType: "transfer", requiresPathwaySelection: false }),
+    "/transfer"
+  );
+  assert.equal(
+    resolvePostAuthRedirect({ role: "student", applicantType: null, requiresPathwaySelection: true }),
+    "/select-pathway"
+  );
+  assert.equal(
+    resolvePostAuthRedirect({ role: "admin", applicantType: null, requiresPathwaySelection: false }),
+    "/operations"
+  );
+
+  // 2. Frontend route guard blocks cross-pathway URL manipulation & unauthenticated access
+  const unauthFy = evaluatePathwayRouteAccess({
+    requiredPathway: "first_year",
+    isAuthenticated: false,
+    hasVerifiedToken: false,
+  });
+  assert.equal(unauthFy.decision, "require_auth");
+  if (unauthFy.decision === "require_auth") {
+    assert.equal(unauthFy.registerHref, "/register?pathway=first_year");
+  }
+
+  const fyOnTransfer = evaluatePathwayRouteAccess({
+    requiredPathway: "transfer",
+    isAuthenticated: true,
+    hasVerifiedToken: true,
+    role: "student",
+    applicantType: "first_year",
+    requiresPathwaySelection: false,
+  });
+  assert.equal(fyOnTransfer.decision, "deny_cross_pathway");
+  if (fyOnTransfer.decision === "deny_cross_pathway") {
+    assert.equal(fyOnTransfer.allowedPortalHref, "/first-year");
+  }
+
+  const trOnFirstYear = evaluatePathwayRouteAccess({
+    requiredPathway: "first_year",
+    isAuthenticated: true,
+    hasVerifiedToken: true,
+    role: "student",
+    applicantType: "transfer",
+    requiresPathwaySelection: false,
+  });
+  assert.equal(trOnFirstYear.decision, "deny_cross_pathway");
+  if (trOnFirstYear.decision === "deny_cross_pathway") {
+    assert.equal(trOnFirstYear.allowedPortalHref, "/transfer");
+  }
+
+  const unknownOnTransfer = evaluatePathwayRouteAccess({
+    requiredPathway: "transfer",
+    isAuthenticated: true,
+    hasVerifiedToken: true,
+    role: "student",
+    applicantType: null,
+    requiresPathwaySelection: true,
+  });
+  assert.equal(unknownOnTransfer.decision, "redirect_select_pathway");
+
+  assert.equal(
+    evaluatePathwayRouteAccess({
+      requiredPathway: "first_year",
+      isAuthenticated: true,
+      hasVerifiedToken: true,
+      role: "student",
+      applicantType: "first_year",
+    }).decision,
+    "allow"
+  );
+  assert.equal(
+    evaluatePathwayRouteAccess({
+      requiredPathway: "transfer",
+      isAuthenticated: true,
+      hasVerifiedToken: true,
+      role: "student",
+      applicantType: "transfer",
+    }).decision,
+    "allow"
+  );
+
+  // 3. Strict Navigation Separation: Zero Transfer links in First-Year nav; Zero First-Year links in Transfer nav
+  const fyNav = getNavigationItemsForPathway("first_year", true);
+  const trNav = getNavigationItemsForPathway("transfer", true);
+  const pubNav = getNavigationItemsForPathway(null, false);
+
+  assert.ok(fyNav.some((i) => i.href === "/first-year"));
+  assert.equal(fyNav.some((i) => i.href.startsWith("/transfer") || i.pathwayScope === "transfer"), false);
+
+  assert.ok(trNav.some((i) => i.href === "/transfer"));
+  assert.equal(trNav.some((i) => i.href.startsWith("/first-year") || i.pathwayScope === "first_year"), false);
+
+  assert.equal(pubNav.some((i) => i.href === "/first-year" || i.href === "/transfer"), false);
+
+  // 4. Dedicated Student OS tool counts (14 First-Year tools, 16 Transfer tools)
+  assert.equal(FIRST_YEAR_OS_TOOLS.length, 14);
+  assert.equal(TRANSFER_OS_TOOLS.length, 16);
+  assert.equal(FIRST_YEAR_OS_TOOLS.some((t) => t.href.startsWith("/transfer")), false);
+  assert.equal(TRANSFER_OS_TOOLS.some((t) => t.href.startsWith("/first-year")), false);
+});

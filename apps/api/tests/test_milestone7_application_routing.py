@@ -195,7 +195,7 @@ def test_full_six_state_lifecycle_evidence_vault_and_rbac_guardrails(client):
     other_headers = _auth("other_m7")
     admin_headers = {"Authorization": "Bearer mock_admin_m7@uniglobe.edu"}
 
-    _ensure_profile(client, student_headers, "both")
+    _ensure_profile(client, student_headers, "first_year")
     _ensure_profile(client, other_headers, "first_year")
 
     # Lookup MIT & UC Berkeley seeded institutions

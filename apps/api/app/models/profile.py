@@ -63,12 +63,66 @@ class StudentProfile(Base):
 
     # Relationships
     user = relationship("User", back_populates="profile")
+    first_year_profile = relationship("FirstYearProfile", back_populates="profile", uselist=False, cascade="all, delete-orphan")
+    transfer_profile = relationship("TransferProfile", back_populates="profile", uselist=False, cascade="all, delete-orphan")
     citizenships = relationship("CitizenshipRecord", back_populates="profile", cascade="all, delete-orphan")
     enrollments = relationship("EnrollmentRecord", back_populates="profile", cascade="all, delete-orphan", order_by="EnrollmentRecord.display_order")
     standardized_tests = relationship("StandardizedTest", back_populates="profile", cascade="all, delete-orphan")
     extracurriculars = relationship("ExtracurricularActivity", back_populates="profile", cascade="all, delete-orphan", order_by="ExtracurricularActivity.display_order")
     applications = relationship("Application", back_populates="profile", cascade="all, delete-orphan")
     documents = relationship("Document", back_populates="profile", cascade="all, delete-orphan")
+
+
+class FirstYearProfile(Base):
+    """First-year-specific secondary school, curriculum, examination, and academic profile."""
+    __tablename__ = "first_year_profiles"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    profile_id = Column(UUID(as_uuid=True), ForeignKey("student_profiles.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
+
+    secondary_school_name = Column(String(300), nullable=True)
+    secondary_school_country = Column(CHAR(2), nullable=True)
+    secondary_school_city = Column(String(100), nullable=True)
+    graduation_date = Column(Date, nullable=True)
+    high_school_curriculum = Column(String(120), nullable=True)  # Haitian NS4, French Bac, IB, US High School, A-Levels
+    examination_system = Column(String(120), nullable=True)      # MENFP Bac, French Bac, IB, SAT/AP, Cambridge
+    predicted_or_final_results = Column(Text, nullable=True)
+    secondary_gpa = Column(Numeric(5, 2), nullable=True)
+    secondary_gpa_scale = Column(Numeric(5, 2), default=20.0, nullable=True)
+    counselor_name = Column(String(200), nullable=True)
+    counselor_email = Column(String(255), nullable=True)
+
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at = Column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    profile = relationship("StudentProfile", back_populates="first_year_profile")
+
+
+class TransferProfile(Base):
+    """Transfer-specific current/previous college, GPA, credits, and transcript readiness profile."""
+    __tablename__ = "transfer_profiles"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    profile_id = Column(UUID(as_uuid=True), ForeignKey("student_profiles.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
+
+    current_institution_id = Column(UUID(as_uuid=True), ForeignKey("institutions.id", ondelete="SET NULL"), nullable=True)
+    current_institution_name = Column(String(300), nullable=True)
+    current_institution_country = Column(CHAR(2), nullable=True)
+    previous_institutions = Column(JSONB, default=list)
+    academic_standing = Column(String(50), default="good_standing", nullable=True)  # good_standing, honors, probation, leave
+    cumulative_college_gpa = Column(Numeric(4, 2), nullable=True)
+    gpa_scale = Column(Numeric(4, 2), default=4.0, nullable=True)
+    earned_credits = Column(Numeric(6, 1), default=0, nullable=True)
+    credit_system = Column(String(40), default="semester_hours", nullable=True)  # semester_hours, quarter_hours, ects, local_units
+    intended_transfer_major = Column(String(200), nullable=True)
+    transcript_status = Column(String(40), default="pending", nullable=True)  # pending, unofficial_ready, official_ready, evaluation_needed
+    syllabus_status = Column(String(40), default="not_started", nullable=True)  # not_started, partial, complete
+
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+    updated_at = Column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    profile = relationship("StudentProfile", back_populates="transfer_profile")
+    current_institution = relationship("Institution")
 
 
 class CitizenshipRecord(Base):

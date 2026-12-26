@@ -4,7 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import (
+    get_current_user,
+    optional_enforce_pathway_if_authenticated,
+    require_pathway,
+)
 from app.database import get_db
 from app.models.articulation import ArticulationAgreement, CourseCatalog
 from app.models.course import Course
@@ -28,7 +32,12 @@ from app.services.articulation_engine import (
 router = APIRouter()
 
 
-@router.get("/transfer/catalog", response_model=List[CourseCatalogSchema], tags=["Transfer Articulation"])
+@router.get(
+    "/transfer/catalog",
+    response_model=List[CourseCatalogSchema],
+    dependencies=[Depends(optional_enforce_pathway_if_authenticated("transfer"))],
+    tags=["Transfer Articulation"],
+)
 def list_course_catalog(
     institution_id: Optional[UUID] = Query(None),
     q: Optional[str] = Query(None),
@@ -51,7 +60,11 @@ def list_course_catalog(
     return query.order_by(CourseCatalog.course_code.asc()).limit(limit).all()
 
 
-@router.get("/transfer/agreements", tags=["Transfer Articulation"])
+@router.get(
+    "/transfer/agreements",
+    dependencies=[Depends(optional_enforce_pathway_if_authenticated("transfer"))],
+    tags=["Transfer Articulation"],
+)
 def list_articulation_agreements(
     source_institution_id: Optional[UUID] = Query(None),
     target_institution_id: Optional[UUID] = Query(None),
@@ -88,6 +101,7 @@ def list_articulation_agreements(
 @router.post(
     "/transfer/equivalencies/evaluate",
     response_model=EvaluatedCourseResult,
+    dependencies=[Depends(optional_enforce_pathway_if_authenticated("transfer"))],
     tags=["Transfer Articulation"],
 )
 def evaluate_single_course(
@@ -134,7 +148,7 @@ def evaluate_single_course(
 def get_student_transfer_summary(
     target_institution_id: UUID = Query(..., description="Receiving institution UUID"),
     intended_major: Optional[str] = Query(None),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_pathway("transfer")),
     db: Session = Depends(get_db),
 ):
     """
@@ -158,7 +172,7 @@ def get_student_transfer_summary(
 def attach_course_syllabus(
     course_id: UUID,
     payload: AttachSyllabusRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_pathway("transfer")),
     db: Session = Depends(get_db),
 ):
     """

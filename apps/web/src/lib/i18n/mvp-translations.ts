@@ -1601,6 +1601,11 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
     "fr-FR": "Espace de candidature de première année prêt pour {name}.",
     "ht-HT": "Espas aplikasyon premye ane prè pou {name}.",
   },
+  "fy.err_server_fallback": {
+    "en-US": "An unexpected error occurred while creating your first-year workspace. Please try again.",
+    "fr-FR": "Une erreur inattendue s'est produite lors de la création de votre espace de première année. Veuillez réessayer.",
+    "ht-HT": "Yon erè rive pandan kreyasyon espas premye ane ou a. Tanpri eseye ankò.",
+  },
   "transfer.err_auth_title": {
     "en-US": "Student Sign-In Required",
     "fr-FR": "Connexion étudiante requise",
@@ -1665,5 +1670,467 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
     "en-US": "An unexpected error occurred while creating your transfer workspace. Please try again.",
     "fr-FR": "Une erreur inattendue s'est produite lors de la création de votre espace. Veuillez réessayer.",
     "ht-HT": "Yon erè rive pandan kreyasyon espas transfè ou a. Tanpri eseye ankò.",
+  },
+
+  // =========================================================================
+  // Pathway Onboarding, Separate First-Year / Transfer Student OS & Settings
+  // =========================================================================
+  "landing.eyebrow": {
+    "en-US": "Global University Application Platform • Select Your Applicant Pathway",
+    "fr-FR": "Plateforme mondiale de candidature universitaire • Choisissez votre parcours",
+    "ht-HT": "Platfòm Mondyal Aplikasyon Inivèsite • Chwazi Paskou Aplikasyon Ou",
+  },
+  "landing.headline": {
+    "en-US": "Your University Journey Starts Here.",
+    "fr-FR": "Votre parcours universitaire commence ici.",
+    "ht-HT": "Vwayaj Inivèsite Ou Kòmanse Isit La.",
+  },
+  "landing.subtitle": {
+    "en-US": "One student profile. Universities around the world. A smarter way to manage your applications.",
+    "fr-FR": "Un profil étudiant unique. Des universités dans le monde entier. Une façon plus intelligente de gérer vos candidatures.",
+    "ht-HT": "Yon sèl pwofil etidyan. Inivèsite toupatou nan mond lan. Yon fason pi entelijan pou jere aplikasyon ou yo.",
+  },
+  "landing.choose_pathway_prompt": {
+    "en-US": "Choose your applicant pathway to create your dedicated account",
+    "fr-FR": "Choisissez votre parcours de candidature pour créer votre compte dédié",
+    "ht-HT": "Chwazi paskou aplikasyon ou pou kreye kont dedye ou",
+  },
+  "landing.fy_badge": {
+    "en-US": "First-Year Pathway",
+    "fr-FR": "Parcours Première Année",
+    "ht-HT": "Paskou Premye Ane",
+  },
+  "landing.fy_title": {
+    "en-US": "First-Year Student",
+    "fr-FR": "Étudiant de première année",
+    "ht-HT": "Etidyan Premye Ane",
+  },
+  "landing.fy_description": {
+    "en-US": "I'm applying to university for the first time as an undergraduate student.",
+    "fr-FR": "Je postule à l'université pour la première fois en premier cycle (licence / baccalauréat).",
+    "ht-HT": "Mwen ap aplike nan inivèsite pou premye fwa kòm etidyan premye sik.",
+  },
+  "landing.who_this_is_for": {
+    "en-US": "Designed for:",
+    "fr-FR": "Conçu pour :",
+    "ht-HT": "Fèt pou:",
+  },
+  "landing.fy_ex_1": {
+    "en-US": "High school students.",
+    "fr-FR": "Les lycéens et élèves du secondaire.",
+    "ht-HT": "Elèv lekòl segondè (NSIV / Philo).",
+  },
+  "landing.fy_ex_2": {
+    "en-US": "Students completing secondary education.",
+    "fr-FR": "Les étudiants terminant leurs études secondaires.",
+    "ht-HT": "Elèv k ap fini etid segondè yo.",
+  },
+  "landing.fy_ex_3": {
+    "en-US": "Students who have not previously enrolled in a college or university.",
+    "fr-FR": "Les étudiants n'ayant jamais été inscrits dans un collège ou une université.",
+    "ht-HT": "Elèv ki poko janm enskri nan kolèj oswa inivèsite anvan.",
+  },
+  "landing.fy_ex_4": {
+    "en-US": "Students applying for their first undergraduate degree.",
+    "fr-FR": "Les étudiants postulant à leur premier diplôme universitaire.",
+    "ht-HT": "Elèv k ap aplike pou premye diplòm inivèsite yo.",
+  },
+  "landing.cta_create_fy": {
+    "en-US": "Create First-Year Account",
+    "fr-FR": "Créer un compte Première Année",
+    "ht-HT": "Kreye Kont Premye Ane",
+  },
+  "landing.transfer_badge": {
+    "en-US": "Transfer Pathway",
+    "fr-FR": "Parcours Transfert",
+    "ht-HT": "Paskou Transfè",
+  },
+  "landing.transfer_title": {
+    "en-US": "Transfer Student",
+    "fr-FR": "Étudiant en transfert",
+    "ht-HT": "Etidyan Transfè",
+  },
+  "landing.transfer_description": {
+    "en-US": "I'm currently attending or have previously attended a college or university and want to transfer to another institution.",
+    "fr-FR": "Je fréquente actuellement ou j'ai déjà fréquenté un collège ou une université et je souhaite poursuivre dans un autre établissement.",
+    "ht-HT": "Mwen nan kolèj oswa inivèsite kounye a (oswa mwen te frekante youn anvan) epi mwen vle transfere nan yon lòt enstitisyon.",
+  },
+  "landing.tr_ex_1": {
+    "en-US": "Students currently enrolled in college.",
+    "fr-FR": "Les étudiants actuellement inscrits à l'université ou au collège.",
+    "ht-HT": "Etidyan ki enskri nan kolèj oswa inivèsite kounye a.",
+  },
+  "landing.tr_ex_2": {
+    "en-US": "Students who previously attended a university.",
+    "fr-FR": "Les étudiants ayant déjà fréquenté une université.",
+    "ht-HT": "Etidyan ki te frekante yon inivèsite anvan.",
+  },
+  "landing.tr_ex_3": {
+    "en-US": "Students seeking to transfer academic credits.",
+    "fr-FR": "Les étudiants souhaitant transférer leurs crédits universitaires.",
+    "ht-HT": "Etidyan ki vle transfere kredi akademik yo.",
+  },
+  "landing.tr_ex_4": {
+    "en-US": "Students applying to continue an undergraduate degree at another institution.",
+    "fr-FR": "Les étudiants postulant pour poursuivre leur licence dans un autre établissement.",
+    "ht-HT": "Etidyan k ap aplike pou kontinye diplòm inivèsite yo nan yon lòt enstitisyon.",
+  },
+  "landing.cta_create_transfer": {
+    "en-US": "Create Transfer Account",
+    "fr-FR": "Créer un compte Transfert",
+    "ht-HT": "Kreye Kont Transfè",
+  },
+  "landing.cta_learn_more": {
+    "en-US": "Learn More",
+    "fr-FR": "En savoir plus",
+    "ht-HT": "Aprann Plis",
+  },
+  "landing.fy_os_includes": {
+    "en-US": "Your dedicated First-Year Student OS (/first-year) includes:",
+    "fr-FR": "Votre espace dédié Première Année (/first-year) comprend :",
+    "ht-HT": "Espas dedye Premye Ane ou (/first-year) gen ladan l:",
+  },
+  "landing.fy_os_details": {
+    "en-US": "Secondary school & national examination tracking (Baccalauréat, IB, A-Levels, SAT/ACT), first-year university matching, personal statement & supplemental essay workspaces, teacher/counselor recommendation tracking, scholarship & net-price estimation, and verified official application portals.",
+    "fr-FR": "Suivi du lycée et des examens nationaux (Baccalauréat, IB, SAT/ACT), matching première année, rédaction d'essais, recommandations des professeurs, bourses, calculateur de coût net et portails officiels vérifiés.",
+    "ht-HT": "Swivi lekòl segondè ak egzamen nasyonal (Bakaloreya, IB, SAT/ACT), matching premye ane, espas redaksyon esè, rekòmandasyon pwofesè, bous detid, kalkilatè pri nèt ak pòtay ofisyèl verifye.",
+  },
+  "landing.tr_os_includes": {
+    "en-US": "Your dedicated Transfer Student OS (/transfer) includes:",
+    "fr-FR": "Votre espace dédié Transfert (/transfer) comprend :",
+    "ht-HT": "Espas dedye Transfè ou (/transfer) gen ladan l:",
+  },
+  "landing.tr_os_details": {
+    "en-US": "3-tier transfer credit evaluation & course equivalency engine, college transcript & course syllabus management, major prerequisite & 60-credit degree applicability audits, transfer-specific scholarships & deadlines, and verified transfer application portals.",
+    "fr-FR": "Évaluation des crédits à 3 niveaux et moteur d'équivalence de cours, gestion des relevés universitaires et des syllabus, audit des prérequis de spécialité, bourses de transfert et portails officiels de transfert.",
+    "ht-HT": "Evalyasyon kredi transfè 3 nivo ak motè ekivalans kou, jesyon relve nòt inivèsite ak silabis kou, verifikasyon prereki filiè, bous transfè ak pòtay ofisyèl transfè.",
+  },
+  "landing.signed_in_as": {
+    "en-US": "Signed in as",
+    "fr-FR": "Connecté en tant que",
+    "ht-HT": "Konekte kòm",
+  },
+  "landing.continue_os": {
+    "en-US": "Continue to Your Student OS",
+    "fr-FR": "Continuer vers votre espace étudiant",
+    "ht-HT": "Kontinye nan Espas Etidyan Ou",
+  },
+  "landing.pillar_global_title": {
+    "en-US": "7,400+ Universities Worldwide",
+    "fr-FR": "Plus de 7 400 universités dans le monde",
+    "ht-HT": "Plis pase 7 400 Inivèsite nan Mond lan",
+  },
+  "landing.pillar_global_desc": {
+    "en-US": "Search institutions across North America, Europe, the Caribbean, Latin America, Asia, and Africa with verified admissions links.",
+    "fr-FR": "Recherchez des établissements en Amérique du Nord, Europe, Caraïbes, Amérique latine, Asie et Afrique avec des liens vérifiés.",
+    "ht-HT": "Chèche inivèsite nan Amerik di Nò, Ewòp, Karayib, Amerik Latin, Azi ak Afrik ak lyen admisyon verifye.",
+  },
+  "landing.pillar_separation_title": {
+    "en-US": "Dedicated Pathway Intelligence",
+    "fr-FR": "Intelligence dédiée par parcours",
+    "ht-HT": "Entelijans Dedye pa Paskou",
+  },
+  "landing.pillar_separation_desc": {
+    "en-US": "Purpose-built workflows keep First-Year secondary school checklists separate from Transfer credit evaluations and college transcripts.",
+    "fr-FR": "Des parcours distincts séparent clairement les exigences du secondaire (Première Année) des évaluations de crédits (Transfert).",
+    "ht-HT": "Workflow separe ki kenbe kondisyon lekòl segondè (Premye Ane) separe ak evalyasyon kredi inivèsite (Transfè).",
+  },
+  "landing.pillar_explore_title": {
+    "en-US": "Browse the Global Directory First",
+    "fr-FR": "Parcourir d'abord le répertoire mondial",
+    "ht-HT": "Gade Katalòg Mondyal la Anvan",
+  },
+  "landing.pillar_explore_desc": {
+    "en-US": "Want to explore institutions before creating an account?",
+    "fr-FR": "Vous souhaitez explorer les universités avant de créer un compte ?",
+    "ht-HT": "Ou vle eksplore inivèsite yo anvan ou kreye yon kont?",
+  },
+
+  // Registration & Pathway Selection
+  "auth.confirm_password": {
+    "en-US": "Confirm Password",
+    "fr-FR": "Confirmer le mot de passe",
+    "ht-HT": "Konfime Modpas la",
+  },
+  "auth.invalid_credentials": {
+    "en-US": "Invalid email or password.",
+    "fr-FR": "Adresse e-mail ou mot de passe incorrect.",
+    "ht-HT": "Imèl oswa modpas la pa kòrèk.",
+  },
+  "auth.choose_pathway_cta": {
+    "en-US": "Choose Applicant Pathway",
+    "fr-FR": "Choisir un parcours candidat",
+    "ht-HT": "Chwazi Paskou Aplikasyon",
+  },
+  "reg.step_1_badge": {
+    "en-US": "Step 1 of 2 • Select Your Applicant Pathway",
+    "fr-FR": "Étape 1 sur 2 • Choisissez votre parcours",
+    "ht-HT": "Etap 1 sou 2 • Chwazi Paskou Ou",
+  },
+  "reg.choose_pathway_title": {
+    "en-US": "Which type of student account are you creating?",
+    "fr-FR": "Quel type de compte étudiant souhaitez-vous créer ?",
+    "ht-HT": "Ki tip kont etidyan w ap kreye?",
+  },
+  "reg.choose_pathway_subtitle": {
+    "en-US": "UniGlobe creates a dedicated Student OS tailored specifically to your First-Year or Transfer journey.",
+    "fr-FR": "UniGlobe configure un espace étudiant dédié spécifiquement à votre parcours Première Année ou Transfert.",
+    "ht-HT": "UniGlobe kreye yon Espas Etidyan dedye espesyalman pou paskou Premye Ane oswa Transfè ou.",
+  },
+  "reg.back_to_pathways": {
+    "en-US": "Back to Pathway Selection",
+    "fr-FR": "Retour au choix du parcours",
+    "ht-HT": "Retounen nan Chwa Paskou a",
+  },
+  "reg.switch_to_fy": {
+    "en-US": "Need a First-Year Account instead?",
+    "fr-FR": "Besoin d'un compte Première Année ?",
+    "ht-HT": "Ou bezwen yon Kont Premye Ane pito?",
+  },
+  "reg.switch_to_transfer": {
+    "en-US": "Need a Transfer Account instead?",
+    "fr-FR": "Besoin d'un compte Transfert ?",
+    "ht-HT": "Ou bezwen yon Kont Transfè pito?",
+  },
+  "reg.title_fy": {
+    "en-US": "Create Your First-Year Student Account",
+    "fr-FR": "Créez votre compte Étudiant Première Année",
+    "ht-HT": "Kreye Kont Etidyan Premye Ane Ou",
+  },
+  "reg.title_transfer": {
+    "en-US": "Create Your Transfer Student Account",
+    "fr-FR": "Créez votre compte Étudiant Transfert",
+    "ht-HT": "Kreye Kont Etidyan Transfè Ou",
+  },
+  "reg.fy_banner_desc": {
+    "en-US": "Creates your dedicated First-Year Student OS (/first-year) with secondary school profile, essays, recommendations, scholarships, and first-year workspaces.",
+    "fr-FR": "Initialise votre espace Première Année (/first-year) avec profil secondaire, essais, recommandations, bourses et candidatures première année.",
+    "ht-HT": "Kreye espas Premye Ane ou (/first-year) ak pwofil lekòl segondè, esè, rekòmandasyon, bous ak espas aplikasyon premye ane.",
+  },
+  "reg.transfer_banner_desc": {
+    "en-US": "Creates your dedicated Transfer Student OS (/transfer) with college transcript tracking, 3-tier course equivalency evaluation, and transfer workspaces.",
+    "fr-FR": "Initialise votre espace Transfert (/transfer) avec suivi des relevés universitaires, moteur d'équivalence de cours et candidatures de transfert.",
+    "ht-HT": "Kreye espas Transfè ou (/transfer) ak swivi relve nòt kolèj, evalyasyon ekivalans kredi 3 nivo, ak espas aplikasyon transfè.",
+  },
+  "reg.pw_rule_len": {
+    "en-US": "8+ characters",
+    "fr-FR": "8+ caractères",
+    "ht-HT": "8+ karaktè",
+  },
+  "reg.pw_rule_letter": {
+    "en-US": "At least 1 letter",
+    "fr-FR": "Au moins 1 lettre",
+    "ht-HT": "Omwen 1 lèt",
+  },
+  "reg.pw_rule_num": {
+    "en-US": "At least 1 number or symbol",
+    "fr-FR": "Au moins 1 chiffre ou symbole",
+    "ht-HT": "Omwen 1 chif oswa senbòl",
+  },
+  "reg.pw_match_ok": {
+    "en-US": "Passwords match",
+    "fr-FR": "Les mots de passe correspondent",
+    "ht-HT": "Modpas yo menm",
+  },
+  "reg.pw_match_err": {
+    "en-US": "Passwords do not match",
+    "fr-FR": "Les mots de passe ne correspondent pas",
+    "ht-HT": "Modpas yo pa menm",
+  },
+  "reg.terms_agreement": {
+    "en-US": "I agree to UniGlobe's Terms of Service and Privacy Policy, and understand that my account will be initialized under the selected applicant pathway.",
+    "fr-FR": "J'accepte les Conditions d'utilisation et la Politique de confidentialité d'UniGlobe, et je comprends que mon compte sera configuré sous le parcours sélectionné.",
+    "ht-HT": "Mwen aksepte Kondisyon Sèvis ak Politik Konfidansyalite UniGlobe, epi mwen konprann kont mwen ap kreye sou paskou mwen chwazi a.",
+  },
+
+  // Unknown-Pathway Selection & Route Guard
+  "select_pw.preserved_badge": {
+    "en-US": "100% of Your Profile, Saved Universities & Documents Are Preserved",
+    "fr-FR": "100 % de votre profil, vos universités et vos documents sont conservés",
+    "ht-HT": "100% Pwofil ou, Inivèsite ou Sove yo ak Dokiman ou Konsève",
+  },
+  "select_pw.title": {
+    "en-US": "Confirm Your Applicant Pathway",
+    "fr-FR": "Confirmez votre parcours candidat",
+    "ht-HT": "Konfime Paskou Aplikasyon Ou",
+  },
+  "select_pw.subtitle": {
+    "en-US": "UniGlobe now provides dedicated First-Year and Transfer Student OS experiences. Please confirm which pathway applies to you so we can open the right dashboard without guessing.",
+    "fr-FR": "UniGlobe offre désormais deux espaces distincts Première Année et Transfert. Veuillez confirmer votre parcours afin d'ouvrir le tableau de bord adapté.",
+    "ht-HT": "UniGlobe kounye a bay de espas separe pou Premye Ane ak Transfè. Tanpri konfime ki paskou ki pou ou pou nou louvri bon tablodbò a.",
+  },
+  "select_pw.confirm_btn": {
+    "en-US": "Confirm Pathway & Open My Student OS",
+    "fr-FR": "Confirmer mon parcours et ouvrir mon espace",
+    "ht-HT": "Konfime Paskou a epi Louvri Espas Mwen",
+  },
+  "guard.verifying": {
+    "en-US": "Verifying your Student OS pathway...",
+    "fr-FR": "Vérification de votre parcours étudiant...",
+    "ht-HT": "Ap verifye paskou Espas Etidyan ou...",
+  },
+  "guard.restricted_badge": {
+    "en-US": "Dedicated Applicant Pathway Separation",
+    "fr-FR": "Séparation stricte des parcours étudiants",
+    "ht-HT": "Separasyon Paskou Etidyan Dedye",
+  },
+  "guard.denied_for_fy_title": {
+    "en-US": "Your account is configured as a First-Year Student",
+    "fr-FR": "Votre compte est configuré en tant qu'Étudiant de première année",
+    "ht-HT": "Kont ou konfigire kòm Etidyan Premye Ane",
+  },
+  "guard.denied_for_fy_desc": {
+    "en-US": "To keep your secondary school requirements, essays, and first-year checklists focused and accurate, Transfer Student OS tools are separated from First-Year Student accounts.",
+    "fr-FR": "Afin de préserver la clarté de vos exigences du secondaire et de vos essais, les outils Transfert sont séparés des comptes Première Année.",
+    "ht-HT": "Pou kenbe kondisyon lekòl segondè ak esè ou yo klè epi egzak, zouti Transfè yo separe ak kont Premye Ane yo.",
+  },
+  "guard.denied_for_transfer_title": {
+    "en-US": "Your account is configured as a Transfer Student",
+    "fr-FR": "Votre compte est configuré en tant qu'Étudiant en transfert",
+    "ht-HT": "Kont ou konfigire kòm Etidyan Transfè",
+  },
+  "guard.denied_for_transfer_desc": {
+    "en-US": "To keep your credit evaluations, college transcripts, and transfer requirements clean and accurate, First-Year Student OS tools are separated from Transfer Student accounts.",
+    "fr-FR": "Afin de préserver la précision de vos évaluations de crédits et relevés universitaires, les outils Première Année sont séparés des comptes Transfert.",
+    "ht-HT": "Pou kenbe evalyasyon kredi ak relve nòt inivèsite ou yo egzak, zouti Premye Ane yo separe ak kont Transfè yo.",
+  },
+  "guard.go_fy_os": {
+    "en-US": "Open First-Year Student OS",
+    "fr-FR": "Ouvrir l'espace Première Année",
+    "ht-HT": "Louvri Espas Premye Ane",
+  },
+  "guard.go_transfer_os": {
+    "en-US": "Open Transfer Student OS",
+    "fr-FR": "Ouvrir l'espace Transfert",
+    "ht-HT": "Louvri Espas Transfè",
+  },
+  "guard.account_settings": {
+    "en-US": "Account Settings",
+    "fr-FR": "Paramètres du compte",
+    "ht-HT": "Paramèt Kont",
+  },
+
+  // Header & Strictly Separated Navigation Items
+  "header.fy_os": {
+    "en-US": "First-Year OS",
+    "fr-FR": "Espace 1re Année",
+    "ht-HT": "Espas 1ye Ane",
+  },
+  "header.transfer_os": {
+    "en-US": "Transfer OS",
+    "fr-FR": "Espace Transfert",
+    "ht-HT": "Espas Transfè",
+  },
+  "nav.get_started": {
+    "en-US": "Choose Applicant Pathway",
+    "fr-FR": "Choisir mon parcours",
+    "ht-HT": "Chwazi Paskou",
+  },
+  "nav.fy_dashboard": {
+    "en-US": "First-Year Dashboard",
+    "fr-FR": "Tableau de bord 1re Année",
+    "ht-HT": "Tablodbò Premye Ane",
+  },
+  "nav.fy_discovery": {
+    "en-US": "University Discovery",
+    "fr-FR": "Découverte d'universités",
+    "ht-HT": "Dekouvri Inivèsite",
+  },
+  "nav.fy_matching": {
+    "en-US": "First-Year Matching",
+    "fr-FR": "Matching 1re Année",
+    "ht-HT": "Matching Premye Ane",
+  },
+  "nav.fy_workspaces": {
+    "en-US": "First-Year Workspaces",
+    "fr-FR": "Candidatures 1re Année",
+    "ht-HT": "Aplikasyon Premye Ane",
+  },
+  "nav.fy_essays": {
+    "en-US": "Essays & Personal Statements",
+    "fr-FR": "Essais et lettres",
+    "ht-HT": "Esè ak Deklarasyon",
+  },
+  "nav.fy_recommendations": {
+    "en-US": "Recommendations",
+    "fr-FR": "Recommandations",
+    "ht-HT": "Rekòmandasyon",
+  },
+  "nav.fy_financial": {
+    "en-US": "Scholarships & Net Price",
+    "fr-FR": "Bourses et coût net",
+    "ht-HT": "Bous ak Pri Nèt",
+  },
+  "nav.fy_documents": {
+    "en-US": "Document Preparation",
+    "fr-FR": "Documents scolaires",
+    "ht-HT": "Preparasyon Dokiman",
+  },
+  "nav.fy_counselor": {
+    "en-US": "AI Admissions Counselor",
+    "fr-FR": "Conseiller IA Admission",
+    "ht-HT": "Konseye IA Admisyon",
+  },
+  "nav.tr_dashboard": {
+    "en-US": "Transfer Dashboard",
+    "fr-FR": "Tableau de bord Transfert",
+    "ht-HT": "Tablodbò Transfè",
+  },
+  "nav.tr_discovery": {
+    "en-US": "Transfer University Discovery",
+    "fr-FR": "Universités de transfert",
+    "ht-HT": "Inivèsite Transfè",
+  },
+  "nav.tr_matching": {
+    "en-US": "Transfer Matching",
+    "fr-FR": "Matching Transfert",
+    "ht-HT": "Matching Transfè",
+  },
+  "nav.tr_workspaces": {
+    "en-US": "Transfer Workspaces",
+    "fr-FR": "Candidatures Transfert",
+    "ht-HT": "Aplikasyon Transfè",
+  },
+  "nav.tr_credits": {
+    "en-US": "Credit & Equivalency Engine",
+    "fr-FR": "Crédits et équivalences",
+    "ht-HT": "Kredi ak Ekivalans",
+  },
+  "nav.tr_transcripts": {
+    "en-US": "Transcripts & Syllabi",
+    "fr-FR": "Relevés et syllabus",
+    "ht-HT": "Relve Nòt ak Silabis",
+  },
+  "nav.tr_financial": {
+    "en-US": "Transfer Aid & Scholarships",
+    "fr-FR": "Bourses de transfert",
+    "ht-HT": "Èd ak Bous Transfè",
+  },
+  "nav.tr_counselor": {
+    "en-US": "AI Transfer Counselor",
+    "fr-FR": "Conseiller IA Transfert",
+    "ht-HT": "Konseye IA Transfè",
+  },
+
+  // Account Settings & Pathway Change
+  "settings.tab_title": {
+    "en-US": "Account Settings",
+    "fr-FR": "Paramètres du compte",
+    "ht-HT": "Paramèt Kont",
+  },
+  "settings.account_type_label": {
+    "en-US": "Account Type",
+    "fr-FR": "Type de compte",
+    "ht-HT": "Tip Kont",
+  },
+  "settings.heading": {
+    "en-US": "Account Settings & Applicant Pathway",
+    "fr-FR": "Paramètres du compte et parcours candidat",
+    "ht-HT": "Paramèt Kont ak Paskou Aplikasyon",
+  },
+  "settings.confirm_change_btn": {
+    "en-US": "Confirm Applicant Pathway Change",
+    "fr-FR": "Confirmer le changement de parcours",
+    "ht-HT": "Konfime Chanjman Paskou a",
   },
 };

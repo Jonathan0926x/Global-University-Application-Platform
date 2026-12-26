@@ -40,6 +40,8 @@ import {
   CountryItem,
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
+import { auth } from "@/lib/auth";
+import { isStudentPathway, StudentPathway } from "@/lib/pathway-routing";
 import { CountryUniversityFilterBar } from "@/components/universities/CountryUniversityFilterBar";
 import { normalizeCountryTokenClient, splitCsvUnique } from "@/lib/filter-state";
 
@@ -156,6 +158,7 @@ function UniversitiesDiscoveryContent() {
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
 
   const [applyingId, setApplyingId] = useState<string | null>(null);
+  const [accountPathway, setAccountPathway] = useState<StudentPathway | null>(null);
   const [createdNotice, setCreatedNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -170,6 +173,24 @@ function UniversitiesDiscoveryContent() {
     }, 280);
     return () => clearTimeout(timer);
   }, [searchInput, debouncedQ]);
+
+  useEffect(() => {
+    const syncPw = () => {
+      const sess = auth.getSession();
+      if (auth.hasRealSession() && isStudentPathway(sess.user?.applicantType)) {
+        const pw = sess.user!.applicantType;
+        setAccountPathway(pw);
+        if (!searchParams.get("pathway") && !searchParams.get("accepts_transfer") && !searchParams.get("accepts_first_year")) {
+          setFilterPathway(pw);
+        }
+      } else {
+        setAccountPathway(null);
+      }
+    };
+    syncPw();
+    return auth.onAuthChange(syncPw);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     Promise.all([fetchInstitutionFilters(), fetchCountries(), fetchSavedInstitutions()])
@@ -1231,7 +1252,7 @@ function UniversitiesDiscoveryContent() {
                   </div>
 
                   <div className="flex gap-2">
-                    {inst.accepts_first_year && (
+                    {inst.accepts_first_year && accountPathway !== "transfer" && (
                       <button
                         type="button"
                         onClick={() => handleStartApplication(inst, "first_year")}
@@ -1244,7 +1265,7 @@ function UniversitiesDiscoveryContent() {
                           : t("common.first_year", "First-Year")}
                       </button>
                     )}
-                    {inst.accepts_transfer && (
+                    {inst.accepts_transfer && accountPathway !== "first_year" && (
                       <button
                         type="button"
                         onClick={() => handleStartApplication(inst, "transfer")}

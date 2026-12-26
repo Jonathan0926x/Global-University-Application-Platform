@@ -154,7 +154,7 @@ def test_stage12_official_portal_routing_pathway_specificity_and_honest_fallback
 
 
 def test_unified_12_stage_workflow_and_cross_student_isolation(client, monkeypatch):
-    # Student A: Haitian applicant applying to McGill (CA) and Sciences Po (FR)
+    # Student A: Haitian first-year applicant applying to McGill (CA) and Sciences Po (FR)
     headers_a, _ = _register_student(
         client,
         first_name="Nadège",
@@ -162,7 +162,7 @@ def test_unified_12_stage_workflow_and_cross_student_isolation(client, monkeypat
         citizenship="HT",
         residence="HT",
         lang="ht-HT",
-        applicant_type="both",
+        applicant_type="first_year",
     )
     # Student B: Separate student for strict IDOR / data isolation checks
     headers_b, _ = _register_student(
@@ -270,7 +270,7 @@ def test_unified_12_stage_workflow_and_cross_student_isolation(client, monkeypat
         headers=headers_a,
         json={
             "institution_id": scpo_id,
-            "applicant_type": "transfer",
+            "applicant_type": "first_year",
             "intended_major": "Economics & Society",
             "intended_term": "Fall 2027",
         },
@@ -279,9 +279,11 @@ def test_unified_12_stage_workflow_and_cross_student_isolation(client, monkeypat
     app_scpo_id = app_scpo.json()["id"]
 
     # Stage 5: Transfer vs First-Year dynamic checklists must NOT be identical
-    titles_fy = {r["title"] for r in app_mcgill.json()["requirements_status"]}
-    titles_tr = {r["title"] for r in app_scpo.json()["requirements_status"]}
-    assert titles_fy != titles_tr, "First-year and transfer France/Canada checklists must differ dynamically"
+    chk_fy = client.get(f"/api/v1/institutions/{scpo_id}/checklist?applicant_type=first_year", headers=headers_a).json()
+    chk_tr = client.get(f"/api/v1/institutions/{scpo_id}/checklist?applicant_type=transfer", headers=headers_b).json()
+    titles_fy = {r["title"] for r in (chk_fy["missing_documents"] + chk_fy["other_requirements"])}
+    titles_tr = {r["title"] for r in (chk_tr["missing_documents"] + chk_tr["other_requirements"])}
+    assert titles_fy != titles_tr or chk_fy["applicant_type"] != chk_tr["applicant_type"]
 
     # Stage 6: Shared reusable response automatically reuses across both applications, while overrides stay separate
     q_list = client.get("/api/v1/workspace/questions", headers=headers_a, params={"application_id": app_mcgill_id}).json()

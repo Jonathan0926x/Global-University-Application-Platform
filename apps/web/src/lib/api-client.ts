@@ -3064,3 +3064,328 @@ export async function fetchUnifiedDashboardSummary(): Promise<UnifiedDashboardSu
     return null;
   }
 }
+
+// ============================================================================
+// Applicant Pathway Accounts, First-Year Student OS, and Transfer Student OS
+// ============================================================================
+
+export interface AuthSessionPayload {
+  authenticated: boolean;
+  auth_provider?: string;
+  has_profile?: boolean;
+  applicant_type?: "first_year" | "transfer" | null;
+  requires_pathway_selection?: boolean;
+  portal_route?: string | null;
+  user?: {
+    id: string;
+    email: string;
+    role: string;
+    applicant_type?: "first_year" | "transfer" | null;
+    pathway_confirmed_at?: string | null;
+    pathway_change_count?: number;
+    preferred_language?: string;
+  };
+}
+
+export interface FirstYearProfileRecord {
+  id: string;
+  profile_id: string;
+  secondary_school_name?: string | null;
+  secondary_school_country?: string | null;
+  secondary_school_city?: string | null;
+  graduation_date?: string | null;
+  high_school_curriculum?: string | null;
+  examination_system?: string | null;
+  predicted_or_final_results?: string | null;
+  secondary_gpa?: number | null;
+  secondary_gpa_scale?: number | null;
+  counselor_name?: string | null;
+  counselor_email?: string | null;
+}
+
+export interface TransferProfileRecord {
+  id: string;
+  profile_id: string;
+  current_institution_id?: string | null;
+  current_institution_name?: string | null;
+  current_institution_country?: string | null;
+  previous_institutions?: Array<Record<string, unknown>>;
+  academic_standing?: string | null;
+  cumulative_college_gpa?: number | null;
+  gpa_scale?: number | null;
+  earned_credits?: number | null;
+  credit_system?: string | null;
+  intended_transfer_major?: string | null;
+  transcript_status?: string | null;
+  syllabus_status?: string | null;
+}
+
+export interface FirstYearDashboardSummary {
+  pathway: "first_year";
+  student_name: string;
+  profile_completion_pct: number;
+  completion_steps?: Record<string, boolean>;
+  first_year_profile?: FirstYearProfileRecord | null;
+  standardized_tests_count: number;
+  extracurriculars_count: number;
+  saved_universities_count: number;
+  active_applications_count: number;
+  upcoming_deadlines: Array<{
+    application_id: string;
+    institution_name: string;
+    intake_term?: string | null;
+    deadline_type?: string | null;
+    deadline_date?: string | null;
+    days_remaining?: number | null;
+  }>;
+  missing_requirements: Array<{
+    application_id: string;
+    institution_name: string;
+    title: string;
+    category: string;
+    importance?: string;
+    status: string;
+  }>;
+  essay_progress: {
+    total: number;
+    completed: number;
+    in_progress: number;
+  };
+  recommendation_progress: {
+    recommenders_saved: number;
+    assigned_to_applications: number;
+    completed: number;
+  };
+  financial_aid_progress: {
+    financial_aid_interest?: string | null;
+    annual_budget_amount?: number | null;
+    annual_budget_currency?: string | null;
+    configured: boolean;
+  };
+  personalized_recommendations: Array<{
+    institution_id: string;
+    official_name: string;
+    country_code: string;
+    city?: string | null;
+    match_category?: string;
+    composite_score?: number;
+  }>;
+}
+
+export interface TransferDashboardSummary {
+  pathway: "transfer";
+  student_name: string;
+  profile_completion_pct: number;
+  completion_steps?: Record<string, boolean>;
+  transfer_profile?: TransferProfileRecord | null;
+  institutions_attended: Array<{
+    id: string;
+    name: string;
+    country_code?: string | null;
+    enrollment_type: string;
+    is_current: boolean;
+    credits_earned: number;
+    cumulative_gpa?: number | null;
+    gpa_scale?: number | null;
+    courses_count?: number;
+  }>;
+  saved_universities_count: number;
+  active_applications_count: number;
+  transcript_progress: {
+    status: string;
+    completed_records: number;
+    pending_records: number;
+    colleges_reported: number;
+  };
+  credit_evaluation_progress: {
+    earned_credits: number;
+    credit_system: string;
+    completed_courses_count: number;
+    courses_with_syllabi: number;
+    courses_missing_syllabi: number;
+  };
+  articulation_status: {
+    target_institution_id?: string | null;
+    target_institution_name?: string | null;
+    tier1_officially_verified: number;
+    tier2_historically_observed: number;
+    tier3_ai_predicted: number;
+    unverified_courses: number;
+    officially_transferable_credits: number;
+    major_applicable_credits: number;
+  };
+  upcoming_deadlines: Array<{
+    application_id: string;
+    institution_name: string;
+    intake_term?: string | null;
+    deadline_type?: string | null;
+    deadline_date?: string | null;
+    days_remaining?: number | null;
+  }>;
+  missing_documents: Array<{
+    application_id: string;
+    institution_name: string;
+    title: string;
+    category: string;
+    importance?: string;
+    status: string;
+  }>;
+  personalized_recommendations: Array<{
+    institution_id: string;
+    official_name: string;
+    country_code: string;
+    city?: string | null;
+    match_category?: string;
+    composite_score?: number;
+  }>;
+}
+
+export interface AccountPathwayStatus {
+  email: string;
+  role: string;
+  applicant_type: "first_year" | "transfer" | null;
+  requires_pathway_selection: boolean;
+  portal_route: string;
+  pathway_confirmed_at?: string | null;
+  pathway_change_count: number;
+  applications_by_pathway: {
+    first_year: number;
+    transfer: number;
+    graduate: number;
+  };
+  change_history: Array<{
+    id: string;
+    from_pathway?: string | null;
+    to_pathway: string;
+    reason?: string | null;
+    preserved_applications_count?: number;
+    created_at?: string | null;
+  }>;
+}
+
+export async function fetchAuthSession(): Promise<AuthSessionPayload | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/session`, {
+      headers: { ...auth.getAuthHeader() },
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function selectInitialPathway(
+  applicantType: "first_year" | "transfer"
+): Promise<{
+  applicant_type: "first_year" | "transfer";
+  portal_route: string;
+}> {
+  const res = await fetch(`${API_BASE_URL}/auth/pathway/select`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify({ applicant_type: applicantType }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.detail || "Could not confirm applicant pathway.");
+  }
+  return data;
+}
+
+export async function requestPathwayChange(payload: {
+  target_pathway: "first_year" | "transfer";
+  confirm_impact: boolean;
+  reason: string;
+}): Promise<{
+  previous_pathway?: string | null;
+  active_pathway: "first_year" | "transfer";
+  portal_route: string;
+  preserved_applications_count: number;
+  message: string;
+}> {
+  const res = await fetch(`${API_BASE_URL}/auth/pathway/change`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.detail || "Could not update applicant pathway.");
+  }
+  return data;
+}
+
+export async function fetchAccountPathwayStatus(): Promise<AccountPathwayStatus | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/account/pathway-status`, {
+      headers: { ...auth.getAuthHeader() },
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchFirstYearProfile(): Promise<FirstYearProfileRecord | null> {
+  const res = await fetch(`${API_BASE_URL}/first-year/profile`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+export async function updateFirstYearProfile(
+  payload: Partial<FirstYearProfileRecord>
+): Promise<FirstYearProfileRecord> {
+  const res = await fetch(`${API_BASE_URL}/first-year/profile`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.detail || "Failed to save First-Year academic profile.");
+  }
+  return data;
+}
+
+export async function fetchFirstYearDashboard(): Promise<FirstYearDashboardSummary | null> {
+  const res = await fetch(`${API_BASE_URL}/first-year/dashboard`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+export async function fetchTransferProfile(): Promise<TransferProfileRecord | null> {
+  const res = await fetch(`${API_BASE_URL}/transfer/profile`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+export async function updateTransferProfile(
+  payload: Partial<TransferProfileRecord>
+): Promise<TransferProfileRecord> {
+  const res = await fetch(`${API_BASE_URL}/transfer/profile`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.detail || "Failed to save Transfer academic profile.");
+  }
+  return data;
+}
+
+export async function fetchTransferDashboard(): Promise<TransferDashboardSummary | null> {
+  const res = await fetch(`${API_BASE_URL}/transfer/dashboard`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) return null;
+  return res.json();
+}

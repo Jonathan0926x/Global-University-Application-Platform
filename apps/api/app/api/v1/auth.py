@@ -1,11 +1,18 @@
 from datetime import datetime, timedelta, timezone
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import (
+    VALID_STUDENT_PATHWAYS,
+    ensure_pathway_subprofile,
+    get_current_user,
+    get_effective_student_pathway,
+    portal_route_for_pathway,
+)
 from app.config import settings
 from app.core.password_auth import (
     create_access_token,
@@ -16,20 +23,36 @@ from app.core.password_auth import (
 )
 from app.core.security_logging import log_security_event
 from app.database import get_db
-from app.models.profile import StudentProfile
-from app.models.user import User
+from app.models.application import Application
+from app.models.profile import CitizenshipRecord, StudentProfile
+from app.models.user import PathwayChangeLog, User
 from app.schemas.auth import (
     AuthSessionResponse,
     AuthTokenResponse,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
+    PathwayChangeRequest,
+    PathwayChangeResponse,
+    PathwaySelectRequest,
     RegisterRequest,
     ResetPasswordRequest,
     UserResponse,
 )
+from app.services.country_normalization import normalize_single_country_input
 
 router = APIRouter()
+
+_WEAK_PASSWORDS = {
+    "password",
+    "password1",
+    "password123",
+    "12345678",
+    "123456789",
+    "qwerty123",
+    "uniglobe1",
+    "abcdefgh",
+}
 
 
 def _dev_or_test() -> bool:
@@ -42,17 +65,55 @@ def _dev_or_test() -> bool:
     )
 
 
+def _validate_password_strength(password: str) -> None:
+    if len(password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be at least 8 characters long.",
+        )
+    if password.strip().lower() in _WEAK_PASSWORDS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password is too weak. Choose a stronger password with letters and numbers or symbols.",
+        )
+    has_letter = bool(re.search(r"[A-Za-z]", password))
+    has_digit_or_symbol = bool(re.search(r"[0-9\W_]", password))
+    if not (has_letter and has_digit_or_symbol):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must contain at least one letter and at least one number or special character.",
+        )
+
+
+def _normalize_country_iso2(raw: str | None) -> str | None:
+    if not raw or not raw.strip():
+        return None
+    norm = normalize_single_country_input(raw)
+    if norm:
+        return norm
+    clean = raw.strip().upper()
+    return clean[:2] if len(clean) == 2 and clean.isalpha() else None
+
+
 @router.get("/session", response_model=AuthSessionResponse, tags=["Auth"])
 def get_auth_session(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
+    pathway = (
+        get_effective_student_pathway(db, current_user)
+        if current_user.role == "student"
+        else current_user.applicant_type
+    )
+    needs_selection = current_user.role == "student" and pathway not in VALID_STUDENT_PATHWAYS
     return AuthSessionResponse(
         authenticated=True,
         user=UserResponse.model_validate(current_user),
         has_profile=profile is not None,
-        applicant_type=profile.applicant_type if profile else None,
+        applicant_type=pathway,
+        requires_pathway_selection=needs_selection,
+        portal_route=portal_route_for_pathway(pathway) if current_user.role == "student" else "/operations",
     )
 
 
@@ -66,6 +127,28 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
             detail="An account with this email already exists.",
         )
 
+    raw_pathway = (payload.applicant_type or "").strip().lower()
+    if raw_pathway not in VALID_STUDENT_PATHWAYS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Applicant pathway is required and must be 'first_year' or 'transfer'.",
+        )
+
+    if not payload.accept_terms:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You must accept the Terms of Service and Privacy Policy to create an account.",
+        )
+
+    if payload.confirm_password is not None and payload.confirm_password != payload.password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password and confirmation password do not match.",
+        )
+
+    _validate_password_strength(payload.password)
+
+    now = datetime.now(timezone.utc)
     ext_id = f"local_{uuid.uuid4().hex}"
     lang = (payload.preferred_language or "fr-FR").strip()[:10]
     user = User(
@@ -74,24 +157,20 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
         email_verified=False,
         account_status="active",
         role="student",  # Strictly fixed server-side; never client-supplied
+        applicant_type=raw_pathway,
+        pathway_confirmed_at=now,
+        terms_accepted_at=now,
+        pathway_change_count=0,
         password_hash=hash_password(payload.password),
         preferred_language=lang,
-        last_login_at=datetime.now(timezone.utc),
+        last_login_at=now,
     )
     db.add(user)
     db.flush()
 
-    cit_code = payload.citizenship_country.strip().upper()[:2] if payload.citizenship_country else None
-    res_code = (
-        payload.country_of_residence.strip().upper()[:2]
-        if payload.country_of_residence
-        else cit_code
-    )
-    app_type = (
-        payload.applicant_type.strip().lower()
-        if payload.applicant_type in ("first_year", "transfer", "graduate", "both", "undecided")
-        else "undecided"
-    )
+    cit_code = _normalize_country_iso2(payload.citizenship_country)
+    res_code = _normalize_country_iso2(payload.country_of_residence) or cit_code
+
     profile = StudentProfile(
         user_id=user.id,
         first_name=(payload.first_name or "").strip() or None,
@@ -103,7 +182,7 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
         country_of_residence=res_code,
         address_line_1=(payload.address_line_1 or "").strip() or None,
         city=(payload.city or "").strip() or None,
-        applicant_type=app_type,
+        applicant_type=raw_pathway,
         profile_completion_pct=0,
     )
     completed_fields = sum(
@@ -115,15 +194,15 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
             profile.country_of_residence,
             profile.date_of_birth,
             profile.phone_number,
-            profile.applicant_type if profile.applicant_type != "undecided" else None,
+            raw_pathway,
         )
         if v
     )
     profile.profile_completion_pct = min(100, int(round((completed_fields / 8) * 100)))
     db.add(profile)
     db.flush()
+
     if cit_code:
-        from app.models.profile import CitizenshipRecord
         db.add(
             CitizenshipRecord(
                 profile_id=profile.id,
@@ -132,6 +211,9 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
                 is_primary="Y",
             )
         )
+
+    ensure_pathway_subprofile(db, profile, raw_pathway)
+
     db.commit()
     db.refresh(user)
     db.refresh(profile)
@@ -147,6 +229,7 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
         actor_user_id=str(user.id),
         resource_type="user",
         resource_id=str(user.id),
+        details={"applicant_type": raw_pathway},
     )
     return AuthTokenResponse(
         access_token=token,
@@ -154,7 +237,9 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
         authenticated=True,
         user=UserResponse.model_validate(user),
         has_profile=True,
-        applicant_type=profile.applicant_type,
+        applicant_type=raw_pathway,
+        requires_pathway_selection=False,
+        portal_route=portal_route_for_pathway(raw_pathway),
     )
 
 
@@ -180,6 +265,13 @@ def login_student(payload: LoginRequest, db: Session = Depends(get_db)):
     db.refresh(user)
 
     profile = db.query(StudentProfile).filter(StudentProfile.user_id == user.id).first()
+    pathway = (
+        get_effective_student_pathway(db, user)
+        if user.role == "student"
+        else user.applicant_type
+    )
+    needs_selection = user.role == "student" and pathway not in VALID_STUDENT_PATHWAYS
+
     token = create_access_token(
         external_auth_id=user.external_auth_id,
         email=user.email,
@@ -198,7 +290,183 @@ def login_student(payload: LoginRequest, db: Session = Depends(get_db)):
         authenticated=True,
         user=UserResponse.model_validate(user),
         has_profile=profile is not None,
-        applicant_type=profile.applicant_type if profile else None,
+        applicant_type=pathway,
+        requires_pathway_selection=needs_selection,
+        portal_route=portal_route_for_pathway(pathway) if user.role == "student" else "/operations",
+    )
+
+
+@router.post("/auth/pathway/select", response_model=AuthSessionResponse, tags=["Auth"])
+def select_initial_pathway_for_migrated_account(
+    payload: PathwaySelectRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Allows an existing migrated user whose applicant pathway could not be determined confidently
+    (`user.applicant_type is None`) to select First-Year or Transfer on login without losing any data.
+    """
+    existing_pathway = get_effective_student_pathway(db, current_user)
+    if existing_pathway in VALID_STUDENT_PATHWAYS:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Your account pathway is already configured. "
+                "To switch pathways, submit an explicit confirmation request in Account Settings."
+            ),
+        )
+
+    chosen = (payload.applicant_type or "").strip().lower()
+    if chosen not in VALID_STUDENT_PATHWAYS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Selected pathway must be 'first_year' or 'transfer'.",
+        )
+
+    now = datetime.now(timezone.utc)
+    current_user.applicant_type = chosen
+    current_user.pathway_confirmed_at = now
+
+    profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
+    if not profile:
+        profile = StudentProfile(
+            user_id=current_user.id,
+            first_name=current_user.email.split("@")[0].capitalize() if current_user.email else "Student",
+            last_name="",
+            applicant_type=chosen,
+            profile_completion_pct=15,
+        )
+        db.add(profile)
+        db.flush()
+    else:
+        profile.applicant_type = chosen
+
+    ensure_pathway_subprofile(db, profile, chosen)
+    preserved_apps = db.query(Application).filter(Application.profile_id == profile.id).count()
+    db.add(
+        PathwayChangeLog(
+            user_id=current_user.id,
+            from_pathway=None,
+            to_pathway=chosen,
+            reason="Initial pathway selection for migrated account",
+            preserved_applications_count=preserved_apps,
+            confirmed_impact=True,
+        )
+    )
+    db.commit()
+    db.refresh(current_user)
+
+    log_security_event(
+        "auth_pathway_selected",
+        "success",
+        actor_user_id=str(current_user.id),
+        resource_type="user",
+        resource_id=str(current_user.id),
+        details={"applicant_type": chosen, "preserved_applications": preserved_apps},
+    )
+    return AuthSessionResponse(
+        authenticated=True,
+        user=UserResponse.model_validate(current_user),
+        has_profile=True,
+        applicant_type=chosen,
+        requires_pathway_selection=False,
+        portal_route=portal_route_for_pathway(chosen),
+    )
+
+
+@router.post("/auth/pathway/change", response_model=PathwayChangeResponse, tags=["Auth"])
+def request_account_pathway_change(
+    payload: PathwayChangeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Formal Account Settings pathway migration flow.
+    Requires explicit impact confirmation and reason, preserves 100% of historical applications
+    and academic records (never deletes data), initializes the target sub-profile, and audits the transition.
+    """
+    target = (payload.target_pathway or "").strip().lower()
+    if target not in VALID_STUDENT_PATHWAYS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Target pathway must be 'first_year' or 'transfer'.",
+        )
+    if not payload.confirm_impact:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You must explicitly confirm the impact on your active workspaces before changing account pathway.",
+        )
+    reason_clean = (payload.reason or "").strip()
+    if len(reason_clean) < 5:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide a brief reason (at least 5 characters) for changing your applicant pathway.",
+        )
+
+    previous = get_effective_student_pathway(db, current_user)
+    if previous == target:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Your account is already set to '{target}'.",
+        )
+
+    now = datetime.now(timezone.utc)
+    profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
+    if not profile:
+        profile = StudentProfile(
+            user_id=current_user.id,
+            applicant_type=target,
+            profile_completion_pct=15,
+        )
+        db.add(profile)
+        db.flush()
+    else:
+        profile.applicant_type = target
+
+    ensure_pathway_subprofile(db, profile, target)
+
+    preserved_count = db.query(Application).filter(Application.profile_id == profile.id).count()
+    current_user.applicant_type = target
+    current_user.pathway_confirmed_at = now
+    current_user.pathway_change_count = (current_user.pathway_change_count or 0) + 1
+
+    db.add(
+        PathwayChangeLog(
+            user_id=current_user.id,
+            from_pathway=previous,
+            to_pathway=target,
+            reason=reason_clean,
+            preserved_applications_count=preserved_count,
+            confirmed_impact=True,
+        )
+    )
+    db.commit()
+    db.refresh(current_user)
+
+    log_security_event(
+        "auth_pathway_changed",
+        "success",
+        actor_user_id=str(current_user.id),
+        resource_type="user",
+        resource_id=str(current_user.id),
+        details={
+            "from_pathway": previous,
+            "to_pathway": target,
+            "preserved_applications": preserved_count,
+        },
+    )
+
+    label = "First-Year Student" if target == "first_year" else "Transfer Student"
+    return PathwayChangeResponse(
+        user=UserResponse.model_validate(current_user),
+        previous_pathway=previous,
+        active_pathway=target,
+        portal_route=portal_route_for_pathway(target),
+        preserved_applications_count=preserved_count,
+        message=(
+            f"Account pathway migrated to {label}. "
+            f"All {preserved_count} historical application workspace(s) and academic records have been preserved."
+        ),
     )
 
 
@@ -232,7 +500,6 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
             resource_type="user",
             resource_id=str(user.id),
         )
-        # Never expose reset tokens outside local development / test environments
         if _dev_or_test():
             dev_token = raw_token
         else:
@@ -253,6 +520,7 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
 
 @router.post("/auth/reset-password", tags=["Auth"])
 def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    _validate_password_strength(payload.new_password)
     token_hash = hash_reset_token(payload.token)
     user = db.query(User).filter(User.password_reset_token_hash == token_hash).first()
     now = datetime.now(timezone.utc)

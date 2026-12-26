@@ -19,6 +19,8 @@ import {
   Building2,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
+import { auth } from "@/lib/auth";
+import { isStudentPathway, StudentPathway } from "@/lib/pathway-routing";
 import {
   fetchProfile,
   fetchMatchingPreferences,
@@ -78,6 +80,7 @@ function dimensionBarColor(score: number, isNa: boolean) {
 export default function MatchingDashboardPage() {
   const { direction, t } = useI18n();
 
+  const [lockedAccountPathway, setLockedAccountPathway] = useState<StudentPathway | null>(null);
   const [applicantType, setApplicantType] = useState<"first_year" | "transfer">("transfer");
   const [intendedMajor, setIntendedMajor] = useState("Computer Science");
   const [maxAnnualBudget, setMaxAnnualBudget] = useState<string>("45000");
@@ -213,8 +216,14 @@ export default function MatchingDashboardPage() {
       ]);
       if (!active) return;
 
+      const sess = auth.getSession();
+      const accountPw =
+        auth.hasRealSession() && isStudentPathway(sess.user?.applicantType)
+          ? sess.user!.applicantType
+          : null;
+      setLockedAccountPathway(accountPw);
       const initialType: "first_year" | "transfer" =
-        profile?.applicant_type === "first_year" ? "first_year" : "transfer";
+        accountPw || (profile?.applicant_type === "first_year" ? "first_year" : "transfer");
       const initialMajor = profile?.intended_major || "Computer Science";
       setApplicantType(initialType);
       setIntendedMajor(initialMajor);
@@ -399,36 +408,55 @@ export default function MatchingDashboardPage() {
               </p>
             </div>
 
-            <div
-              role="group"
-              aria-label="Applicant Pathway Mode"
-              className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 shadow-xs self-start"
-            >
-              <button
-                type="button"
-                onClick={() => handleSwitchPathway("first_year")}
-                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                  applicantType === "first_year"
-                    ? "bg-zinc-900 text-white"
-                    : "text-zinc-700 hover:bg-zinc-100"
-                }`}
+            {lockedAccountPathway ? (
+              <div
+                data-testid="matching-locked-pathway-badge"
+                className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-900 px-4 py-2 text-xs font-bold text-white shadow-2xs self-start"
               >
-                <GraduationCap className="h-4 w-4" />
-                First-Year Applicant
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchPathway("transfer")}
-                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                  applicantType === "transfer"
-                    ? "bg-zinc-900 text-white"
-                    : "text-zinc-700 hover:bg-zinc-100"
-                }`}
+                {lockedAccountPathway === "first_year" ? (
+                  <>
+                    <GraduationCap className="h-4 w-4 text-indigo-300" />
+                    <span>{t("matching.locked_fy", "First-Year Match Engine")}</span>
+                  </>
+                ) : (
+                  <>
+                    <ArrowRightLeft className="h-4 w-4 text-sky-300" />
+                    <span>{t("matching.locked_tr", "Transfer Match Engine")}</span>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div
+                role="group"
+                aria-label="Applicant Pathway Mode"
+                className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 shadow-xs self-start"
               >
-                <ArrowRightLeft className="h-4 w-4" />
-                Transfer Applicant
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchPathway("first_year")}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    applicantType === "first_year"
+                      ? "bg-zinc-900 text-white"
+                      : "text-zinc-700 hover:bg-zinc-100"
+                  }`}
+                >
+                  <GraduationCap className="h-4 w-4" />
+                  First-Year Applicant
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchPathway("transfer")}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    applicantType === "transfer"
+                      ? "bg-zinc-900 text-white"
+                      : "text-zinc-700 hover:bg-zinc-100"
+                  }`}
+                >
+                  <ArrowRightLeft className="h-4 w-4" />
+                  Transfer Applicant
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">

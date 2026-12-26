@@ -3,17 +3,20 @@ import uuid
 
 def test_institutions_and_application_workspaces(client):
     uid = uuid.uuid4().hex[:8]
-    headers = {"Authorization": f"Bearer mock_app_{uid}@univ.edu"}
+    headers_tr = {"Authorization": f"Bearer mock_app_tr_{uid}@univ.edu"}
+    headers_fy = {"Authorization": f"Bearer mock_app_fy_{uid}@univ.edu"}
 
-    # 1. Initialize user profile
-    profile_payload = {
-        "first_name": "Maya",
-        "last_name": "Lin",
-        "applicant_type": "both",
-        "intended_major": "Architecture"
-    }
-    client.post("/api/v1/profile", json=profile_payload, headers=headers)
-
+    # 1. Initialize dedicated Transfer and First-Year user profiles
+    client.post(
+        "/api/v1/profile",
+        json={"first_name": "Maya", "last_name": "Lin", "applicant_type": "transfer", "intended_major": "Architecture"},
+        headers=headers_tr,
+    )
+    client.post(
+        "/api/v1/profile",
+        json={"first_name": "Leo", "last_name": "Chen", "applicant_type": "first_year", "intended_major": "Computer Science"},
+        headers=headers_fy,
+    )
 
     # 2. List institutions
     inst_res = client.get("/api/v1/institutions")
@@ -23,13 +26,13 @@ def test_institutions_and_application_workspaces(client):
     berkeley = next((i for i in institutions if "Berkeley" in i["official_name"]), None)
     assert berkeley is not None
 
-    # 3. Create Transfer Application Workspace
+    # 3. Create Transfer Application Workspace under Transfer account
     transfer_app_payload = {
         "institution_id": berkeley["id"],
         "applicant_type": "transfer",
         "intended_major": "Architecture"
     }
-    app_res = client.post("/api/v1/applications", json=transfer_app_payload, headers=headers)
+    app_res = client.post("/api/v1/applications", json=transfer_app_payload, headers=headers_tr)
     assert app_res.status_code == 201
     transfer_app = app_res.json()
     assert transfer_app["applicant_type"] == "transfer"
@@ -43,14 +46,17 @@ def test_institutions_and_application_workspaces(client):
     assert any("College Transcript" in t for t in titles)
     assert any("Transfer" in t for t in titles)
 
-    # 4. Create First-Year Application Workspace
+    # Cross-pathway guard: Transfer account cannot create First-Year workspace
     sfsu = next((i for i in institutions if "San Francisco State" in i["official_name"]), None)
     first_year_app_payload = {
         "institution_id": sfsu["id"],
         "applicant_type": "first_year",
         "intended_major": "Computer Science"
     }
-    fy_res = client.post("/api/v1/applications", json=first_year_app_payload, headers=headers)
+    assert client.post("/api/v1/applications", json=first_year_app_payload, headers=headers_tr).status_code == 403
+
+    # 4. Create First-Year Application Workspace under First-Year account
+    fy_res = client.post("/api/v1/applications", json=first_year_app_payload, headers=headers_fy)
     assert fy_res.status_code == 201
     fy_app = fy_res.json()
     assert fy_app["applicant_type"] == "first_year"
@@ -59,15 +65,13 @@ def test_institutions_and_application_workspaces(client):
     fy_titles = [req["title"] for req in fy_app["requirements_status"]]
     assert any("High School" in t for t in fy_titles)
 
-    # 5. Test Filtering by Pathway
-    list_all = client.get("/api/v1/applications", headers=headers)
-    assert len(list_all.json()) >= 2
-
-    list_transfer = client.get("/api/v1/applications?applicant_type=transfer", headers=headers)
+    # 5. Test Pathway-Scoped Application Listing & Cross-Pathway Query Rejection
+    list_transfer = client.get("/api/v1/applications?applicant_type=transfer", headers=headers_tr)
     assert len(list_transfer.json()) == 1
     assert list_transfer.json()[0]["applicant_type"] == "transfer"
+    assert client.get("/api/v1/applications?applicant_type=first_year", headers=headers_tr).status_code == 403
 
-    list_fy = client.get("/api/v1/applications?applicant_type=first_year", headers=headers)
+    list_fy = client.get("/api/v1/applications?applicant_type=first_year", headers=headers_fy)
     assert list_fy.json()[0]["applicant_type"] == "first_year"
 
 

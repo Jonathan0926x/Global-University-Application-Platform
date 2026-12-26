@@ -44,7 +44,7 @@ class InstitutionSummarySchema(BaseModel):
 
 class ApplicationCreate(BaseModel):
     institution_id: UUID
-    applicant_type: str  # first_year or transfer
+    applicant_type: Optional[str] = None  # Inherits current_user.applicant_type when omitted
     intended_major: Optional[str] = None
     intended_term: Optional[str] = None
     academic_year: Optional[str] = None

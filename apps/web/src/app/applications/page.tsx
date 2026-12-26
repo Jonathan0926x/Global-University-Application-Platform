@@ -79,6 +79,8 @@ import {
 import { OfficialPortalCard } from "@/components/universities/OfficialPortalCard";
 import { CountryUniversityFilterBar } from "@/components/universities/CountryUniversityFilterBar";
 import { detectCountryUniversityConflict, normalizeCountryTokenClient, splitCsvUnique } from "@/lib/filter-state";
+import { auth } from "@/lib/auth";
+import { isStudentPathway, StudentPathway } from "@/lib/pathway-routing";
 import { useI18n } from "@/lib/i18n/context";
 
 type WorkspaceTab =
@@ -158,6 +160,7 @@ function ApplicationsWorkspaceContent() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(initialTab);
   const [applications, setApplications] = useState<ApplicationWorkspace[]>([]);
   const [activeAppId, setActiveAppId] = useState<string>(paramAppId);
+  const [lockedPathway, setLockedPathway] = useState<StudentPathway | null>(null);
   const [pathwayFilter, setPathwayFilter] = useState<"all" | "first_year" | "transfer" | "graduate">("all");
   const [loadingApps, setLoadingApps] = useState(true);
 
@@ -281,6 +284,23 @@ function ApplicationsWorkspaceContent() {
       setLoadingApps(false);
     }
   }, [paramAppId, t]);
+
+  useEffect(() => {
+    const syncPw = () => {
+      const sess = auth.getSession();
+      if (auth.hasRealSession() && isStudentPathway(sess.user?.applicantType)) {
+        const pw = sess.user!.applicantType;
+        setLockedPathway(pw);
+        setNewPathway(pw);
+        setPathwayFilter(pw);
+        setDirPathway(pw);
+      } else {
+        setLockedPathway(null);
+      }
+    };
+    syncPw();
+    return auth.onAuthChange(syncPw);
+  }, []);
 
   useEffect(() => {
     loadApplications();
@@ -955,16 +975,27 @@ function ApplicationsWorkspaceContent() {
                     <label className="block text-[11px] font-bold uppercase tracking-wide text-zinc-500 mb-1">
                       {t("app.applicant_pathway", "Applicant Pathway")}
                     </label>
-                    <select
-                      aria-label={t("app.applicant_pathway", "Applicant Pathway")}
-                      value={newPathway}
-                      onChange={(e) => setNewPathway(e.target.value as "first_year" | "transfer" | "graduate")}
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900"
-                    >
-                      <option value="first_year">{t("common.first_year_applicant", "First-Year Applicant")}</option>
-                      <option value="transfer">{t("common.transfer_applicant", "Transfer Applicant")}</option>
-                      <option value="graduate">{t("common.graduate_applicant", "Graduate Applicant")}</option>
-                    </select>
+                    {lockedPathway ? (
+                      <div
+                        data-testid="applications-locked-pathway"
+                        className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-bold text-zinc-900"
+                      >
+                        {lockedPathway === "transfer"
+                          ? t("common.transfer_applicant", "Transfer Applicant")
+                          : t("common.first_year_applicant", "First-Year Applicant")}
+                      </div>
+                    ) : (
+                      <select
+                        aria-label={t("app.applicant_pathway", "Applicant Pathway")}
+                        value={newPathway}
+                        onChange={(e) => setNewPathway(e.target.value as "first_year" | "transfer" | "graduate")}
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900"
+                      >
+                        <option value="first_year">{t("common.first_year_applicant", "First-Year Applicant")}</option>
+                        <option value="transfer">{t("common.transfer_applicant", "Transfer Applicant")}</option>
+                        <option value="graduate">{t("common.graduate_applicant", "Graduate Applicant")}</option>
+                      </select>
+                    )}
                   </div>
 
                   <div>
@@ -1034,30 +1065,32 @@ function ApplicationsWorkspaceContent() {
               )}
             </div>
 
-            {/* Pathway Filter Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: "all", label: t("app.all_pathways", "All Pathways") },
-                  { id: "first_year", label: t("common.first_year", "First-Year") },
-                  { id: "transfer", label: t("common.transfer", "Transfer") },
-                  { id: "graduate", label: t("common.graduate", "Graduate") },
-                ] as const
-              ).map((pill) => (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => setPathwayFilter(pill.id)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
-                    pathwayFilter === pill.id
-                      ? "bg-indigo-600 text-white border-indigo-600"
-                      : "bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50"
-                  }`}
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
+            {/* Pathway Filter Pills (hidden when student account is locked to a dedicated pathway) */}
+            {!lockedPathway && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "all", label: t("app.all_pathways", "All Pathways") },
+                    { id: "first_year", label: t("common.first_year", "First-Year") },
+                    { id: "transfer", label: t("common.transfer", "Transfer") },
+                    { id: "graduate", label: t("common.graduate", "Graduate") },
+                  ] as const
+                ).map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setPathwayFilter(pill.id)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors ${
+                      pathwayFilter === pill.id
+                        ? "bg-indigo-600 text-white border-indigo-600"
+                        : "bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50"
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Active Application Cards */}
             {loadingApps ? (

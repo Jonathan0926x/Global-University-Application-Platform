@@ -88,6 +88,87 @@ class StandardizedTestSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class FirstYearProfileSchema(BaseModel):
+    id: Optional[UUID] = None
+    profile_id: Optional[UUID] = None
+    secondary_school_name: Optional[str] = None
+    secondary_school_country: Optional[str] = None
+    secondary_school_city: Optional[str] = None
+    graduation_date: Optional[date] = None
+    high_school_curriculum: Optional[str] = None
+    examination_system: Optional[str] = None
+    predicted_or_final_results: Optional[str] = None
+    secondary_gpa: Optional[float] = None
+    secondary_gpa_scale: Optional[float] = 20.0
+    counselor_name: Optional[str] = None
+    counselor_email: Optional[str] = None
+
+    @field_validator("secondary_gpa", "secondary_gpa_scale", mode="before")
+    @classmethod
+    def coerce_numeric_fy(cls, v):
+        return float(v) if v is not None else None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FirstYearProfileUpdate(BaseModel):
+    secondary_school_name: Optional[str] = None
+    secondary_school_country: Optional[str] = None
+    secondary_school_city: Optional[str] = None
+    graduation_date: Optional[date] = None
+    high_school_curriculum: Optional[str] = None
+    examination_system: Optional[str] = None
+    predicted_or_final_results: Optional[str] = None
+    secondary_gpa: Optional[float] = None
+    secondary_gpa_scale: Optional[float] = None
+    counselor_name: Optional[str] = None
+    counselor_email: Optional[str] = None
+
+
+class TransferProfileSchema(BaseModel):
+    id: Optional[UUID] = None
+    profile_id: Optional[UUID] = None
+    current_institution_id: Optional[UUID] = None
+    current_institution_name: Optional[str] = None
+    current_institution_country: Optional[str] = None
+    previous_institutions: List[Dict[str, Any]] = []
+    academic_standing: Optional[str] = "good_standing"
+    cumulative_college_gpa: Optional[float] = None
+    gpa_scale: Optional[float] = 4.0
+    earned_credits: Optional[float] = 0.0
+    credit_system: Optional[str] = "semester_hours"
+    intended_transfer_major: Optional[str] = None
+    transcript_status: Optional[str] = "pending"
+    syllabus_status: Optional[str] = "not_started"
+
+    @field_validator("previous_institutions", mode="before")
+    @classmethod
+    def coerce_prev_insts(cls, v):
+        return v if isinstance(v, list) else []
+
+    @field_validator("cumulative_college_gpa", "gpa_scale", "earned_credits", mode="before")
+    @classmethod
+    def coerce_numeric_tr(cls, v):
+        return float(v) if v is not None else None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TransferProfileUpdate(BaseModel):
+    current_institution_id: Optional[UUID] = None
+    current_institution_name: Optional[str] = None
+    current_institution_country: Optional[str] = None
+    previous_institutions: Optional[List[Dict[str, Any]]] = None
+    academic_standing: Optional[str] = None
+    cumulative_college_gpa: Optional[float] = None
+    gpa_scale: Optional[float] = None
+    earned_credits: Optional[float] = None
+    credit_system: Optional[str] = None
+    intended_transfer_major: Optional[str] = None
+    transcript_status: Optional[str] = None
+    syllabus_status: Optional[str] = None
+
+
 class StudentProfileCreate(BaseModel):
     first_name: str
     middle_name: Optional[str] = None
@@ -201,6 +282,8 @@ class StudentProfileResponse(BaseModel):
     enrollments: List[EnrollmentSchema] = []
     extracurriculars: List[ExtracurricularActivitySchema] = []
     standardized_tests: List[StandardizedTestSchema] = []
+    first_year_profile: Optional[FirstYearProfileSchema] = None
+    transfer_profile: Optional[TransferProfileSchema] = None
 
     @field_validator("secondary_interests", "preferred_countries", "languages_spoken", mode="before")
     @classmethod

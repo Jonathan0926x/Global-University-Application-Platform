@@ -1,9 +1,15 @@
+from datetime import datetime, timezone
 from typing import List
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import (
+    VALID_STUDENT_PATHWAYS,
+    ensure_pathway_subprofile,
+    get_current_user,
+    get_effective_student_pathway,
+)
 from app.database import get_db
 from app.models.application import ExtracurricularActivity, StandardizedTest
 from app.models.course import Course
@@ -107,12 +113,31 @@ def create_student_profile(
     if data.get("annual_budget_currency"):
         data["annual_budget_currency"] = data["annual_budget_currency"].strip().upper()[:3]
 
+    existing_pathway = get_effective_student_pathway(db, current_user, persist_if_deterministic=False)
+    req_pathway = (data.get("applicant_type") or "").strip().lower()
+    if existing_pathway in VALID_STUDENT_PATHWAYS:
+        if req_pathway in VALID_STUDENT_PATHWAYS and req_pathway != existing_pathway:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"Account pathway is permanently set to '{existing_pathway}'. "
+                    "Use Account Settings with explicit confirmation to request a pathway change."
+                ),
+            )
+        data["applicant_type"] = existing_pathway
+    elif req_pathway in VALID_STUDENT_PATHWAYS:
+        current_user.applicant_type = req_pathway
+        current_user.pathway_confirmed_at = datetime.now(timezone.utc)
+        data["applicant_type"] = req_pathway
+
     profile = StudentProfile(user_id=current_user.id, **data)
     profile.profile_completion_pct = calculate_profile_completion(profile)
 
     db.add(profile)
     db.flush()
     _sync_primary_citizenship(db, profile)
+    if profile.applicant_type in VALID_STUDENT_PATHWAYS:
+        ensure_pathway_subprofile(db, profile, profile.applicant_type)
     db.commit()
     db.refresh(profile)
     return profile
@@ -126,6 +151,20 @@ def update_student_profile(
 ):
     profile = _require_owned_profile(db, current_user)
     update_data = profile_update.model_dump(exclude_unset=True, exclude={"profile_completion_pct"})
+
+    existing_pathway = get_effective_student_pathway(db, current_user)
+    if "applicant_type" in update_data and update_data["applicant_type"] is not None:
+        attempted = update_data["applicant_type"].strip().lower()
+        if existing_pathway in VALID_STUDENT_PATHWAYS and attempted != existing_pathway:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    "Applicant pathway cannot be changed through ordinary profile edits. "
+                    "Use Account Settings pathway migration with explicit confirmation."
+                ),
+            )
+        if existing_pathway in VALID_STUDENT_PATHWAYS:
+            update_data["applicant_type"] = existing_pathway
 
     for code_field in ("country_code", "country_of_residence"):
         if update_data.get(code_field):

@@ -60,6 +60,7 @@ def test_mvp_local_jwt_register_login_reset_and_logout_flow(client):
             "last_name": "Pierre",
             "preferred_language": "fr-FR",
             "citizenship_country": "HT",
+            "applicant_type": "first_year",
         },
     )
     assert reg.status_code == 201, reg.text
@@ -69,7 +70,7 @@ def test_mvp_local_jwt_register_login_reset_and_logout_flow(client):
     token = reg_data["access_token"]
 
     # Duplicate email rejected
-    dup = client.post("/api/v1/auth/register", json={"email": email, "password": password})
+    dup = client.post("/api/v1/auth/register", json={"email": email, "password": password, "applicant_type": "first_year"})
     assert dup.status_code == 409
 
     # Session check works with real Bearer JWT
@@ -143,6 +144,7 @@ def test_mvp_security_cors_parser_reset_hiding_role_locking_and_isolation(client
             "first_name": "Alice",
             "last_name": "Toussaint",
             "citizenship_country": "HT",
+            "applicant_type": "first_year",
             "role": "admin",
         },
     )
@@ -154,6 +156,7 @@ def test_mvp_security_cors_parser_reset_hiding_role_locking_and_isolation(client
             "first_name": "Benoit",
             "last_name": "Dessalines",
             "citizenship_country": "HT",
+            "applicant_type": "first_year",
         },
     )
     assert reg_a.status_code == 201 and reg_b.status_code == 201
@@ -266,7 +269,7 @@ def test_mvp_expanded_application_tracker_statuses_preserve_honesty(client):
     email = f"tracker.{uuid.uuid4().hex[:8]}@exemple.ht"
     reg = client.post(
         "/api/v1/auth/register",
-        json={"email": email, "password": "StrongPassword123!", "first_name": "Jean", "last_name": "Louis", "citizenship_country": "HT"},
+        json={"email": email, "password": "StrongPassword123!", "first_name": "Jean", "last_name": "Louis", "citizenship_country": "HT", "applicant_type": "first_year"},
     )
     hdr = {"Authorization": f"Bearer {reg.json()['access_token']}"}
     inst = client.get("/api/v1/institutions/search?country=FR&q=Sorbonne&limit=1").json()["items"][0]
@@ -314,13 +317,23 @@ def test_mvp_user_supplied_catalog_searchable_and_applicable(client):
         assert res.json()["total"] >= min_count, f"{qs}: expected >= {min_count}, got {res.json()['total']}"
 
     # Verify a student can create both first-year and transfer workspaces for unverified user-supplied schools
-    email = f"catalog.apply.{uuid.uuid4().hex[:8]}@exemple.ht"
-    reg = client.post(
+    email_fy = f"catalog.fy.{uuid.uuid4().hex[:8]}@exemple.ht"
+    reg_fy = client.post(
         "/api/v1/auth/register",
-        json={"email": email, "password": "StrongPassword123!", "first_name": "Marc", "last_name": "Jean", "citizenship_country": "HT"},
+        json={"email": email_fy, "password": "StrongPassword123!", "first_name": "Marc", "last_name": "Jean", "citizenship_country": "HT", "applicant_type": "first_year"},
     )
-    hdr = {"Authorization": f"Bearer {reg.json()['access_token']}"}
-    for search_q, pathway in [("University+of+Macau", "first_year"), ("Université+de+Moncton", "transfer"), ("Pavillon+Bosio", "first_year")]:
+    email_tr = f"catalog.tr.{uuid.uuid4().hex[:8]}@exemple.ht"
+    reg_tr = client.post(
+        "/api/v1/auth/register",
+        json={"email": email_tr, "password": "StrongPassword123!", "first_name": "Nadine", "last_name": "Jean", "citizenship_country": "HT", "applicant_type": "transfer"},
+    )
+    hdr_fy = {"Authorization": f"Bearer {reg_fy.json()['access_token']}"}
+    hdr_tr = {"Authorization": f"Bearer {reg_tr.json()['access_token']}"}
+    for search_q, pathway, hdr in [
+        ("University+of+Macau", "first_year", hdr_fy),
+        ("Université+de+Moncton", "transfer", hdr_tr),
+        ("Pavillon+Bosio", "first_year", hdr_fy),
+    ]:
         inst = client.get(f"/api/v1/institutions/search?q={search_q}&limit=1").json()["items"][0]
         assert inst["accepts_first_year"] is True and inst["accepts_transfer"] is True
         app_res = client.post(

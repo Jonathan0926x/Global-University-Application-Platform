@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import VALID_STUDENT_PATHWAYS, get_current_user, get_effective_student_pathway
 from app.database import get_db
 from app.models.institution import Institution
 from app.models.matching import MatchingPreference, UniversityRecommendation
@@ -88,6 +88,18 @@ def run_matching_engine(
     profile = _get_or_init_profile(db, current_user)
     pref = _get_or_init_pref(db, profile)
 
+    effective_pathway = payload.applicant_type
+    if current_user.role == "student":
+        account_pathway = get_effective_student_pathway(db, current_user)
+        if account_pathway in VALID_STUDENT_PATHWAYS:
+            req_pw = (payload.applicant_type or "").strip().lower()
+            if req_pw in VALID_STUDENT_PATHWAYS and req_pw != account_pathway:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Cross-pathway matching access denied for '{account_pathway}' account.",
+                )
+            effective_pathway = account_pathway
+
     weights_override = None
     if any(
         v is not None
@@ -109,7 +121,7 @@ def run_matching_engine(
         db=db,
         profile=profile,
         pref=pref,
-        applicant_type=payload.applicant_type,
+        applicant_type=effective_pathway,
         intended_major=payload.intended_major,
         countries=payload.countries,
         institution_ids=payload.institution_ids,
@@ -140,9 +152,23 @@ def evaluate_specific_institution(
 
     profile = _get_or_init_profile(db, current_user)
     pref = _get_or_init_pref(db, profile)
-    pathway = (applicant_type or profile.applicant_type or "first_year").lower()
-    if pathway in ("undecided", "both"):
-        pathway = "first_year"
+    account_pathway = (
+        get_effective_student_pathway(db, current_user)
+        if current_user.role == "student"
+        else None
+    )
+    req_pw = (applicant_type or "").strip().lower()
+    if account_pathway in VALID_STUDENT_PATHWAYS:
+        if req_pw in VALID_STUDENT_PATHWAYS and req_pw != account_pathway:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Cross-pathway evaluation denied for '{account_pathway}' account.",
+            )
+        pathway = account_pathway
+    else:
+        pathway = (applicant_type or profile.applicant_type or "first_year").lower()
+        if pathway in ("undecided", "both"):
+            pathway = "first_year"
     major = intended_major or profile.intended_major
 
     result = evaluate_single_institution_match(

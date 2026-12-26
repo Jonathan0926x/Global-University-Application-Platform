@@ -12,6 +12,8 @@ export interface AuthUser {
   lastName?: string;
   role: string;
   preferredLanguage?: string;
+  applicantType?: "first_year" | "transfer" | null;
+  requiresPathwaySelection?: boolean;
 }
 
 export interface AuthSession {
@@ -104,6 +106,20 @@ export class AuthManager {
     window.localStorage.setItem(TOKEN_KEY, accessToken);
     window.localStorage.setItem(USER_KEY, JSON.stringify(user));
     window.dispatchEvent(new CustomEvent(AUTH_CHANGE_EVENT));
+  }
+
+  public updateStoredUser(patch: Partial<AuthUser>): void {
+    if (typeof window === "undefined") return;
+    const rawUser = window.localStorage.getItem(USER_KEY);
+    if (!rawUser) return;
+    try {
+      const current = JSON.parse(rawUser) as AuthUser;
+      const merged: AuthUser = { ...current, ...patch };
+      window.localStorage.setItem(USER_KEY, JSON.stringify(merged));
+      window.dispatchEvent(new CustomEvent(AUTH_CHANGE_EVENT));
+    } catch {
+      // Ignore malformed stored user JSON
+    }
   }
 
   public clearSession(): void {

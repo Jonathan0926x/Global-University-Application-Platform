@@ -5,7 +5,12 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from sqlalchemy import case
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_admin_claims
+from app.api.deps import (
+    VALID_STUDENT_PATHWAYS,
+    get_current_user,
+    get_effective_student_pathway,
+    require_admin_claims,
+)
 from app.core.auth_provider import UserClaims
 from app.database import get_db
 from app.ingestion.countries_seed import ensure_country_exists
@@ -234,6 +239,7 @@ def list_institutions(
 @router.get("/applications", response_model=List[ApplicationResponse], tags=["Applications"])
 def list_applications(
     applicant_type: Optional[str] = Query(None, description="Filter by 'first_year' or 'transfer'"),
+    include_historical: bool = Query(False, description="Include preserved historical workspaces after an explicit pathway change"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -241,9 +247,32 @@ def list_applications(
     if not profile:
         return []
 
+    account_pathway = (
+        get_effective_student_pathway(db, current_user)
+        if current_user.role == "student"
+        else None
+    )
+    requested_type = applicant_type.strip().lower() if applicant_type else None
+    if (
+        current_user.role == "student"
+        and account_pathway in VALID_STUDENT_PATHWAYS
+        and requested_type in VALID_STUDENT_PATHWAYS
+        and requested_type != account_pathway
+        and not include_historical
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"Cross-pathway workspace access denied: a {account_pathway} account cannot query "
+                f"{requested_type} workspaces."
+            ),
+        )
+
     query = db.query(Application).filter(Application.profile_id == profile.id)
-    if applicant_type:
-        query = query.filter(Application.applicant_type == applicant_type)
+    if requested_type:
+        query = query.filter(Application.applicant_type == requested_type)
+    elif account_pathway in VALID_STUDENT_PATHWAYS and not include_historical:
+        query = query.filter(Application.applicant_type == account_pathway)
     apps = query.order_by(Application.updated_at.desc(), Application.created_at.desc()).all()
     return [_serialize_application(db, a) for a in apps]
 
@@ -254,11 +283,11 @@ def create_application_workspace(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    pathway = (app_in.applicant_type or "").strip().lower()
-    if pathway not in ("first_year", "transfer", "graduate"):
+    requested_pathway = (app_in.applicant_type or "").strip().lower()
+    if requested_pathway and requested_pathway not in ("first_year", "transfer", "graduate"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid applicant_type. Must be 'first_year', 'transfer', or 'graduate'.",
+            detail="Invalid applicant_type. Must be 'first_year' or 'transfer'.",
         )
 
     profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
@@ -271,6 +300,28 @@ def create_application_workspace(
                 "and academic background) at /profile first."
             ),
         )
+
+    if current_user.role == "student":
+        account_pathway = get_effective_student_pathway(db, current_user)
+        if account_pathway not in VALID_STUDENT_PATHWAYS:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    "Account applicant pathway selection is required before creating an application workspace. "
+                    "Please select First-Year or Transfer first."
+                ),
+            )
+        if requested_pathway and requested_pathway != account_pathway:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"Cross-pathway workspace creation denied: your account is registered as '{account_pathway}' "
+                    f"and cannot create a '{requested_pathway}' application workspace."
+                ),
+            )
+        pathway = account_pathway
+    else:
+        pathway = requested_pathway or "first_year"
 
     institution = (
         db.query(Institution)

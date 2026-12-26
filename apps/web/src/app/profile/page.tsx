@@ -20,6 +20,7 @@ import {
   User,
 } from "lucide-react";
 import {
+  AccountPathwayStatus,
   addCourse,
   addEnrollment,
   addProfileActivity,
@@ -31,10 +32,14 @@ import {
   deleteEnrollment,
   deleteProfileActivity,
   deleteProfileTest,
+  fetchAccountPathwayStatus,
   fetchCountries,
   fetchProfile,
+  requestPathwayChange,
   StudentProfile,
 } from "@/lib/api-client";
+import { auth } from "@/lib/auth";
+import { isStudentPathway, StudentPathway } from "@/lib/pathway-routing";
 import { UniversityAutocomplete } from "@/components/universities/UniversityAutocomplete";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -72,7 +77,20 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"general" | "academic" | "pathway" | "activities_financial">("general");
+  const [activeTab, setActiveTab] = useState<
+    "general" | "academic" | "pathway" | "activities_financial" | "settings"
+  >("general");
+
+  // Section 9: Account Settings & Formal Pathway Migration state
+  const [pathwayStatus, setPathwayStatus] = useState<AccountPathwayStatus | null>(null);
+  const [confirmPathwayImpact, setConfirmPathwayImpact] = useState(false);
+  const [pathwayChangeReason, setPathwayChangeReason] = useState("");
+  const [changingPathway, setChangingPathway] = useState(false);
+  const [pathwayChangeNotice, setPathwayChangeNotice] = useState<{
+    kind: "success" | "error";
+    text: string;
+    newPortal?: string;
+  } | null>(null);
 
   // Stage 2.1: Personal & Contact state
   const [firstName, setFirstName] = useState("");
@@ -177,11 +195,38 @@ export default function ProfilePage() {
   };
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (
+        tabParam === "general" ||
+        tabParam === "academic" ||
+        tabParam === "pathway" ||
+        tabParam === "activities_financial" ||
+        tabParam === "settings"
+      ) {
+        setActiveTab(tabParam);
+      }
+    }
     async function loadData() {
       try {
-        const [p, countryList] = await Promise.all([fetchProfile(), fetchCountries()]);
+        const [p, countryList, pwStatus] = await Promise.all([
+          fetchProfile(),
+          fetchCountries(),
+          fetchAccountPathwayStatus(),
+        ]);
         setCountries(countryList);
         if (p) hydrateFromProfile(p);
+        if (pwStatus) {
+          setPathwayStatus(pwStatus);
+          if (isStudentPathway(pwStatus.applicant_type)) {
+            setApplicantType(pwStatus.applicant_type);
+          }
+        } else {
+          const sess = auth.getSession();
+          if (isStudentPathway(sess.user?.applicantType)) {
+            setApplicantType(sess.user.applicantType);
+          }
+        }
       } catch (err) {
         console.error("Failed to load profile:", err);
       }
@@ -201,7 +246,8 @@ export default function ProfilePage() {
         .filter(Boolean);
       const parsedBudget = annualBudgetAmount.trim() ? parseFloat(annualBudgetAmount) : null;
 
-      const updated = await createOrUpdateProfile({
+      // Note: applicant_type is a permanent account-level pathway managed only via Account Settings
+      const payload: Partial<StudentProfile> = {
         first_name: firstName,
         last_name: lastName,
         preferred_first_name: preferredName || undefined,
@@ -213,7 +259,6 @@ export default function ProfilePage() {
         country_of_residence: countryResidence,
         personal_background: personalBackground || undefined,
         languages_spoken: languagesSpoken,
-        applicant_type: applicantType,
         intended_degree_level: degreeLevel,
         intended_major: intendedMajor || undefined,
         secondary_interests: secondaryList,
@@ -222,7 +267,11 @@ export default function ProfilePage() {
         financial_aid_interest: financialAidInterest,
         annual_budget_amount: parsedBudget !== null && Number.isFinite(parsedBudget) ? parsedBudget : null,
         annual_budget_currency: annualBudgetCurrency,
-      });
+      };
+      if (!profile) {
+        payload.applicant_type = applicantType;
+      }
+      const updated = await createOrUpdateProfile(payload);
       hydrateFromProfile(updated);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
@@ -461,6 +510,18 @@ export default function ProfilePage() {
             }`}
           >
             <Award className="w-4 h-4" /> {t("prof.tab_activities_fin", "Activities & Financial Context")}
+          </button>
+          <button
+            type="button"
+            data-testid="tab-account-settings"
+            onClick={() => setActiveTab("settings")}
+            className={`pb-3 font-semibold transition-colors border-b-2 flex items-center gap-1.5 ${
+              activeTab === "settings"
+                ? "border-indigo-600 text-indigo-700"
+                : "border-transparent text-zinc-500 hover:text-zinc-900"
+            }`}
+          >
+            <Building2 className="w-4 h-4" /> {t("settings.tab_title", "Account Settings")}
           </button>
         </div>
       </div>
@@ -1258,54 +1319,30 @@ export default function ProfilePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {(
-              [
-                {
-                  id: "first_year",
-                  title: t("common.first_year_applicant", "First-Year Applicant"),
-                  desc: t("prof.pathway_fy_desc", "Entering undergraduate university after secondary school."),
-                },
-                {
-                  id: "transfer",
-                  title: t("common.transfer_applicant", "Transfer Applicant"),
-                  desc: t("prof.pathway_transfer_desc", "Transferring university or college credits to another institution."),
-                },
-                {
-                  id: "graduate",
-                  title: t("common.graduate_applicant", "Graduate Applicant"),
-                  desc: t("prof.pathway_grad_desc", "Applying for Master's, Doctoral, or professional post-graduate study."),
-                },
-                {
-                  id: "both",
-                  title: t("prof.pathway_both_title", "Dual Pathway"),
-                  desc: t("prof.pathway_both_desc", "Track both first-year and transfer options simultaneously."),
-                },
-              ] as const
-            ).map((opt) => (
-              <label
-                key={opt.id}
-                className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                  applicantType === opt.id
-                    ? "border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-500/20"
-                    : "border-zinc-200 hover:border-zinc-300"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="pathway"
-                  value={opt.id}
-                  checked={applicantType === opt.id}
-                  onChange={() => setApplicantType(opt.id)}
-                  className="sr-only"
-                />
-                <div className="font-bold text-zinc-900 text-xs flex items-center justify-between">
-                  <span>{opt.title}</span>
-                  {applicantType === opt.id && <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />}
-                </div>
-                <p className="text-[11px] text-zinc-500 mt-1.5 leading-relaxed">{opt.desc}</p>
-              </label>
-            ))}
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-900">
+                {t("settings.account_type_label", "Account Type")}
+              </span>
+              <p className="mt-0.5 text-sm font-extrabold text-zinc-900">
+                {(pathwayStatus?.applicant_type || applicantType) === "transfer"
+                  ? t("landing.transfer_title", "Transfer Student")
+                  : t("landing.fy_title", "First-Year Student")}
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-600">
+                {t(
+                  "settings.locked_note",
+                  "Your applicant pathway is locked to protect your dedicated Student OS checklists. Use Account Settings if your enrollment history changed."
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("settings")}
+              className="shrink-0 rounded-xl border border-indigo-300 bg-white px-3.5 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-50"
+            >
+              {t("settings.open_btn", "Manage in Account Settings →")}
+            </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
@@ -1678,6 +1715,215 @@ export default function ProfilePage() {
                 {saving ? t("common.saving", "Saving...") : t("prof.save_fin_context", "Save Financial Preferences")}
               </button>
             </div>
+          </form>
+        </div>
+      )}
+
+      {/* TAB 5: ACCOUNT SETTINGS & FORMAL APPLICANT PATHWAY MIGRATION (SECTION 9) */}
+      {activeTab === "settings" && (
+        <div
+          data-testid="pathway-change-section"
+          className="bg-white border border-zinc-200 rounded-2xl p-6 sm:p-8 shadow-xs space-y-6"
+        >
+          <div className="border-b border-zinc-100 pb-4">
+            <h2 className="text-lg font-bold text-zinc-900">
+              {t("settings.heading", "Account Settings & Applicant Pathway")}
+            </h2>
+            <p className="text-xs text-zinc-500 mt-1">
+              {t(
+                "settings.subheading",
+                "Review your permanent applicant pathway configuration or request a formal Student OS migration if your enrollment status changed."
+              )}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-zinc-200 bg-zinc-50/70 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                {t("settings.account_type_label", "Account Type")}
+              </span>
+              <p
+                data-testid="account-settings-pathway-value"
+                className="text-xl font-extrabold text-zinc-950"
+              >
+                {(pathwayStatus?.applicant_type || applicantType) === "transfer"
+                  ? t("landing.transfer_title", "Transfer Student")
+                  : t("landing.fy_title", "First-Year Student")}
+              </p>
+              <p className="text-xs text-zinc-600">
+                {t("settings.preserved_counts", "Preserved workspaces")}:{" "}
+                <strong>{pathwayStatus?.applications_by_pathway?.first_year ?? 0}</strong>{" "}
+                {t("common.first_year", "First-Year")} •{" "}
+                <strong>{pathwayStatus?.applications_by_pathway?.transfer ?? 0}</strong>{" "}
+                {t("common.transfer", "Transfer")}
+              </p>
+            </div>
+
+            <Link
+              href={
+                (pathwayStatus?.applicant_type || applicantType) === "transfer"
+                  ? "/transfer"
+                  : "/first-year"
+              }
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-zinc-800"
+            >
+              <span>{t("settings.open_active_os", "Open Active Student OS")}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          {pathwayChangeNotice && (
+            <div
+              role="status"
+              data-testid="pathway-change-feedback"
+              className={`rounded-xl border p-4 text-xs space-y-2 ${
+                pathwayChangeNotice.kind === "success"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+                  : "border-red-200 bg-red-50 text-red-950"
+              }`}
+            >
+              <p className="font-bold">{pathwayChangeNotice.text}</p>
+              {pathwayChangeNotice.newPortal && (
+                <Link
+                  href={pathwayChangeNotice.newPortal}
+                  data-testid="pathway-change-open-new-os-link"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-zinc-800"
+                >
+                  <span>{t("settings.go_new_os", "Enter Your Updated Student OS")}</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              )}
+            </div>
+          )}
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const currentPw: StudentPathway =
+                (pathwayStatus?.applicant_type || applicantType) === "transfer"
+                  ? "transfer"
+                  : "first_year";
+              const targetPw: StudentPathway =
+                currentPw === "transfer" ? "first_year" : "transfer";
+              setChangingPathway(true);
+              setPathwayChangeNotice(null);
+              try {
+                const res = await requestPathwayChange({
+                  target_pathway: targetPw,
+                  confirm_impact: confirmPathwayImpact,
+                  reason: pathwayChangeReason.trim(),
+                });
+                auth.updateStoredUser({
+                  applicantType: res.active_pathway,
+                  requiresPathwaySelection: false,
+                });
+                setApplicantType(res.active_pathway);
+                const refreshed = await fetchAccountPathwayStatus();
+                if (refreshed) setPathwayStatus(refreshed);
+                setConfirmPathwayImpact(false);
+                setPathwayChangeReason("");
+                setPathwayChangeNotice({
+                  kind: "success",
+                  text: res.message,
+                  newPortal: res.portal_route,
+                });
+              } catch (err) {
+                setPathwayChangeNotice({
+                  kind: "error",
+                  text:
+                    err instanceof Error
+                      ? err.message
+                      : t("settings.change_error", "Could not change applicant pathway."),
+                });
+              } finally {
+                setChangingPathway(false);
+              }
+            }}
+            className="rounded-2xl border border-amber-200 bg-amber-50/40 p-5 space-y-4"
+          >
+            <div>
+              <h3 className="text-sm font-bold text-zinc-900">
+                {(pathwayStatus?.applicant_type || applicantType) === "transfer"
+                  ? t("settings.request_switch_to_fy", "Request Pathway Change to First-Year Student")
+                  : t("settings.request_switch_to_tr", "Request Pathway Change to Transfer Student")}
+              </h3>
+              <ul className="mt-2 list-disc pl-5 text-xs text-zinc-700 space-y-1">
+                <li>
+                  {t(
+                    "settings.impact_1",
+                    "Switches your active dashboard, navigation bar, and workspace tools to the target Student OS."
+                  )}
+                </li>
+                <li>
+                  {t(
+                    "settings.impact_2",
+                    "Preserves 100% of your Universal Student Profile, saved universities, academic courses, documents, and historical workspaces."
+                  )}
+                </li>
+                <li>
+                  {t(
+                    "settings.impact_3",
+                    "Records an audit entry in your account history so you never lose prior admissions data."
+                  )}
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <label
+                htmlFor="pathway-change-reason"
+                className="block text-xs font-semibold text-zinc-800 mb-1"
+              >
+                {t("settings.reason_label", "Reason for Applicant Pathway Change")} *
+              </label>
+              <input
+                id="pathway-change-reason"
+                data-testid="pathway-change-reason-input"
+                type="text"
+                required
+                minLength={5}
+                value={pathwayChangeReason}
+                onChange={(e) => setPathwayChangeReason(e.target.value)}
+                placeholder={t(
+                  "settings.reason_placeholder",
+                  "e.g. Enrolled in community college this semester and now applying as a transfer student"
+                )}
+                className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs text-zinc-900"
+              />
+            </div>
+
+            <label
+              htmlFor="pathway-change-confirm"
+              className="flex items-start gap-2.5 text-xs text-zinc-800 cursor-pointer"
+            >
+              <input
+                id="pathway-change-confirm"
+                data-testid="pathway-change-confirm-checkbox"
+                type="checkbox"
+                checked={confirmPathwayImpact}
+                onChange={(e) => setConfirmPathwayImpact(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-zinc-300"
+              />
+              <span>
+                {t(
+                  "settings.confirm_checkbox",
+                  "I understand that changing my applicant pathway switches my active Student OS while preserving all historical profile and application data."
+                )}
+              </span>
+            </label>
+
+            <button
+              type="submit"
+              data-testid="pathway-change-submit-btn"
+              disabled={changingPathway || !confirmPathwayImpact || pathwayChangeReason.trim().length < 5}
+              className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50"
+            >
+              <span>
+                {changingPathway
+                  ? t("common.saving", "Updating...")
+                  : t("settings.confirm_change_btn", "Confirm Applicant Pathway Change")}
+              </span>
+            </button>
           </form>
         </div>
       )}
