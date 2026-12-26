@@ -1,9 +1,12 @@
+from collections import OrderedDict
 import math
+from threading import RLock
+import time
 from typing import Any, Dict, List, Optional, Set, Tuple
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import and_, case, cast, exists, func, literal, or_, String, text
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import and_, case, cast, event, exists, func, literal, or_, String, text
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_admin_claims
@@ -37,6 +40,53 @@ from app.services.country_normalization import (
 
 router = APIRouter()
 
+# ============================================================================
+# Public Catalog In-Memory TTL Cache (Strictly Public Institution/Country Data)
+# Automatically invalidated whenever an Institution or Country row is mutated.
+# Never stores user-specific or private application data.
+# ============================================================================
+_CATALOG_CACHE_LOCK = RLock()
+_CATALOG_CACHE_TTL_SEC = 60.0
+_CATALOG_CACHE_MAX_ENTRIES = 512
+_PUBLIC_CATALOG_CACHE: "OrderedDict[Tuple[Any, ...], Tuple[float, Any]]" = OrderedDict()
+_COUNTRY_MAP_CACHE: Optional[Tuple[float, Set[str], Dict[str, str], Dict[str, str]]] = None
+
+
+def clear_catalog_search_caches(*_args: Any, **_kwargs: Any) -> None:
+    global _COUNTRY_MAP_CACHE
+    with _CATALOG_CACHE_LOCK:
+        _PUBLIC_CATALOG_CACHE.clear()
+        _COUNTRY_MAP_CACHE = None
+
+
+for _evt in ("after_insert", "after_update", "after_delete"):
+    event.listen(Institution, _evt, clear_catalog_search_caches)
+    event.listen(Country, _evt, clear_catalog_search_caches)
+
+
+def _catalog_cache_get(key: Tuple[Any, ...]) -> Optional[Any]:
+    now = time.monotonic()
+    with _CATALOG_CACHE_LOCK:
+        item = _PUBLIC_CATALOG_CACHE.get(key)
+        if item is None:
+            return None
+        expires_at, payload = item
+        if now > expires_at:
+            _PUBLIC_CATALOG_CACHE.pop(key, None)
+            return None
+        _PUBLIC_CATALOG_CACHE.move_to_end(key)
+        return payload
+
+
+def _catalog_cache_set(key: Tuple[Any, ...], payload: Any, ttl_sec: float = _CATALOG_CACHE_TTL_SEC) -> None:
+    now = time.monotonic()
+    with _CATALOG_CACHE_LOCK:
+        if key in _PUBLIC_CATALOG_CACHE:
+            _PUBLIC_CATALOG_CACHE.pop(key, None)
+        elif len(_PUBLIC_CATALOG_CACHE) >= _CATALOG_CACHE_MAX_ENTRIES:
+            _PUBLIC_CATALOG_CACHE.popitem(last=False)
+        _PUBLIC_CATALOG_CACHE[key] = (now + ttl_sec, payload)
+
 
 def _split_csv(raw: Optional[str]) -> List[str]:
     if not raw:
@@ -55,8 +105,14 @@ def _norm_cc_col():
 def _load_db_country_maps(db: Session) -> Tuple[Set[str], Dict[str, str], Dict[str, str]]:
     """
     Returns `(valid_iso2_codes, normalized_name_to_iso2, iso2_to_english_name)`
-    from the `countries` table + published institutions.
+    from the `countries` table with a 5-minute in-memory TTL cache.
     """
+    global _COUNTRY_MAP_CACHE
+    now = time.monotonic()
+    with _CATALOG_CACHE_LOCK:
+        if _COUNTRY_MAP_CACHE is not None and now <= _COUNTRY_MAP_CACHE[0]:
+            return _COUNTRY_MAP_CACHE[1], _COUNTRY_MAP_CACHE[2], _COUNTRY_MAP_CACHE[3]
+
     rows = db.query(Country.code, Country.name, Country.name_local).all()
     valid_codes: Set[str] = set()
     name_map: Dict[str, str] = {}
@@ -74,7 +130,28 @@ def _load_db_country_maps(db: Session) -> Tuple[Set[str], Dict[str, str], Dict[s
                 norm_local = strip_accents_lower(part)
                 if norm_local:
                     name_map[norm_local] = cc
+
+    with _CATALOG_CACHE_LOCK:
+        _COUNTRY_MAP_CACHE = (now + 300.0, valid_codes, name_map, code_to_name)
     return valid_codes, name_map, code_to_name
+
+
+def _match_country_codes_by_name_substring(
+    token_norm: str,
+    name_map: Dict[str, str],
+) -> List[str]:
+    if len(token_norm) < 3:
+        return []
+    matched: Set[str] = set()
+    for norm_name, cc in name_map.items():
+        if token_norm in norm_name:
+            matched.add(cc)
+    for cc, aliases in COUNTRY_DISPLAY_ALIASES.items():
+        for al in aliases:
+            al_norm = strip_accents_lower(al)
+            if len(al_norm) >= 3 and token_norm in al_norm:
+                matched.add(cc)
+    return sorted(matched)
 
 
 def _parse_institution_uuid_list(raw: Optional[str]) -> List[UUID]:
@@ -101,32 +178,31 @@ def _build_search_filter_and_rank(
     joined_country: bool,
     valid_iso2_codes: Set[str],
     extra_name_map: Dict[str, str],
+    fuzzy_fallback: bool = False,
 ):
     """
-    Applies accent-insensitive (`uniglobe_unaccent`), ISO-2 / ISO-3 / country-alias (`FR`, `FRA`,
-    `UK` -> `GB`, `USA` -> `US`), country-name (`France`, `Canada`, `Haiti`), official/local/alias
-    university name, abbreviation, city, state/province, canonical ID, and `pg_trgm` fuzzy matching.
+    GIN-index-accelerated (`ix_institutions_search_text_trgm` + `idx_institutions_search` +
+    `ix_institutions_unaccent_abbr` + `ix_institutions_pub_upper_trim_country`) global search builder.
+
+    Eliminates per-row `uniglobe_unaccent` across 8 unindexed columns and avoids `LEFT OUTER JOIN countries`
+    inside `OR` predicates so PostgreSQL uses `Bitmap Index Scan` instead of full-table `Seq Scan`.
     """
     if not q or not q.strip():
         return query, None, joined_country
 
     q_clean = q.strip()
-    if not joined_country:
-        query = query.outerjoin(Country, func.upper(func.trim(Country.code)) == _norm_cc_col())
-        joined_country = True
+    q_norm_py = strip_accents_lower(q_clean)
+    if not q_norm_py:
+        return query, None, joined_country
 
-    q_norm = func.uniglobe_unaccent(func.lower(literal(q_clean)))
-    pat_norm = func.concat("%", q_norm, "%")
-    prefix_norm = func.concat(q_norm, "%")
+    pat_norm = f"%{q_norm_py}%"
+    prefix_norm = f"{q_norm_py}%"
 
+    search_text_col = Institution.search_text
     name_norm = _unaccent_lower(Institution.official_name)
     local_norm = _unaccent_lower(Institution.local_name)
     abbr_norm = _unaccent_lower(Institution.abbreviation)
-    alts_norm = func.uniglobe_unaccent(func.lower(cast(Institution.alternative_names, String)))
     city_norm = _unaccent_lower(Institution.city)
-    state_norm = _unaccent_lower(Institution.state_province)
-    country_name_norm = _unaccent_lower(Country.name)
-    country_local_norm = _unaccent_lower(Country.name_local)
     cc_col = _norm_cc_col()
 
     detected_cc, is_short_cc = detect_country_in_search_query(
@@ -136,62 +212,54 @@ def _build_search_filter_and_rank(
     )
 
     # Case 1: Short ISO-2 / ISO-3 / country code alias (e.g., FR, FRA, CA, CAN, HT, HTI, GB, UK, US, USA)
-    # Match institutions in that country OR institutions with that exact abbreviation (never random '%fr%' substrings!).
     if detected_cc and is_short_cc:
         query = query.filter(
             or_(
                 cc_col == detected_cc,
-                abbr_norm == q_norm,
+                abbr_norm == q_norm_py,
                 Institution.ucas_code == q_clean.upper(),
             )
         )
         rank_expr = case(
-            (and_(cc_col == detected_cc, abbr_norm == q_norm), 145.0),
+            (and_(cc_col == detected_cc, abbr_norm == q_norm_py), 145.0),
             (cc_col == detected_cc, 135.0),
-            (abbr_norm == q_norm, 130.0),
+            (abbr_norm == q_norm_py, 130.0),
             else_=50.0,
         )
         return query, rank_expr, joined_country
 
+    # Case 2: Index-backed trigram (`search_text`), FTS (`search_vector`), acronym, ID, and country matching
     ts_query_en = func.plainto_tsquery("english", q_clean)
-    ts_query_simple = func.plainto_tsquery("simple", func.uniglobe_unaccent(q_clean))
+    ts_query_simple = func.plainto_tsquery("simple", q_norm_py)
 
-    tokens = [t for t in q_clean.replace("’", "'").split() if len(t) >= 2]
+    raw_tokens = [t for t in q_clean.replace("’", "'").split() if len(t) >= 2]
     token_clauses = []
-    for tok in tokens[:6]:
+    for tok in raw_tokens[:6]:
+        tok_norm = strip_accents_lower(tok)
+        if not tok_norm:
+            continue
         tok_cc, tok_is_short = detect_country_in_search_query(
             tok,
             valid_iso2_codes=valid_iso2_codes,
             extra_name_map=extra_name_map,
         )
-        tok_pat = func.concat("%", func.uniglobe_unaccent(func.lower(literal(tok))), "%")
-        per_tok = [
-            name_norm.like(tok_pat),
-            local_norm.like(tok_pat),
-            alts_norm.like(tok_pat),
-            abbr_norm.like(tok_pat),
-            city_norm.like(tok_pat),
-            country_name_norm.like(tok_pat),
-            country_local_norm.like(tok_pat),
-        ]
-        if tok_cc:
-            if tok_is_short:
-                per_tok = [cc_col == tok_cc, abbr_norm == func.uniglobe_unaccent(func.lower(literal(tok)))]
+        if tok_cc and tok_is_short:
+            token_clauses.append(or_(cc_col == tok_cc, abbr_norm == tok_norm))
+        else:
+            tok_parts = [search_text_col.like(f"%{tok_norm}%")]
+            if tok_cc:
+                tok_parts.append(cc_col == tok_cc)
             else:
-                per_tok.append(cc_col == tok_cc)
-        token_clauses.append(or_(*per_tok))
+                tok_country_matches = _match_country_codes_by_name_substring(tok_norm, extra_name_map)
+                if tok_country_matches:
+                    tok_parts.append(cc_col.in_(tok_country_matches))
+            token_clauses.append(or_(*tok_parts) if len(tok_parts) > 1 else tok_parts[0])
 
     or_conditions = [
+        search_text_col.like(pat_norm),
+        abbr_norm == q_norm_py,
         Institution.search_vector.op("@@")(ts_query_en),
         Institution.search_vector.op("@@")(ts_query_simple),
-        name_norm.like(pat_norm),
-        local_norm.like(pat_norm),
-        abbr_norm.like(pat_norm),
-        alts_norm.like(pat_norm),
-        city_norm.like(pat_norm),
-        state_norm.like(pat_norm),
-        country_name_norm.like(pat_norm),
-        country_local_norm.like(pat_norm),
         Institution.ipeds_unit_id == q_clean,
         Institution.ror_id == q_clean,
         Institution.ucas_code == q_clean.upper(),
@@ -199,32 +267,34 @@ def _build_search_filter_and_rank(
 
     if detected_cc:
         or_conditions.append(cc_col == detected_cc)
+    else:
+        substr_ccs = _match_country_codes_by_name_substring(q_norm_py, extra_name_map)
+        if substr_ccs:
+            or_conditions.append(cc_col.in_(substr_ccs))
 
-    if len(tokens) >= 2 and token_clauses:
+    if len(token_clauses) >= 2:
         or_conditions.append(and_(*token_clauses))
-        if len(q_clean) >= 5:
-            or_conditions.append(func.similarity(q_norm, name_norm) >= 0.45)
-    elif len(q_clean) >= 4:
-        or_conditions.append(func.word_similarity(q_norm, name_norm) >= 0.46)
+
+    # Optional indexable pg_trgm word-similarity `<%` fallback for typo queries when primary pass hits 0 rows
+    if fuzzy_fallback and len(q_norm_py) >= 4:
+        or_conditions.append(literal(q_norm_py).op("<%")(search_text_col))
 
     query = query.filter(or_(*or_conditions))
 
     rank_expr = (
         case(
-            (abbr_norm == q_norm, 130.0),
-            (name_norm == q_norm, 125.0),
-            (local_norm == q_norm, 122.0),
+            (abbr_norm == q_norm_py, 130.0),
+            (name_norm == q_norm_py, 125.0),
+            (local_norm == q_norm_py, 122.0),
             (cc_col == detected_cc, 118.0) if detected_cc else (literal(False), 0.0),
             (name_norm.like(prefix_norm), 95.0),
             (local_norm.like(prefix_norm), 92.0),
             (name_norm.like(pat_norm), 80.0),
-            (alts_norm.like(pat_norm), 75.0),
             (city_norm.like(pat_norm), 60.0),
-            (country_name_norm.like(pat_norm), 55.0),
+            (search_text_col.like(pat_norm), 55.0),
             else_=0.0,
         )
         + (func.coalesce(func.ts_rank(Institution.search_vector, ts_query_en), 0.0) * 20.0)
-        + (func.coalesce(func.word_similarity(q_norm, name_norm), 0.0) * 15.0)
     )
 
     return query, rank_expr, joined_country
@@ -280,6 +350,7 @@ def list_countries(
     tags=["Institutions"],
 )
 def list_catalog_countries(
+    response: Response,
     q: Optional[str] = Query(None, description="Search catalog countries by name, local name, ISO-2, ISO-3, or alias"),
     accepts_first_year: Optional[bool] = Query(None),
     accepts_transfer: Optional[bool] = Query(None),
@@ -291,6 +362,20 @@ def list_catalog_countries(
     in the published global university catalog with exact eligible institution counts, ISO-2,
     ISO-3, local names, and aliases.
     """
+    cache_key = (
+        "catalog_countries",
+        strip_accents_lower(q) if q and q.strip() else "",
+        accepts_first_year,
+        accepts_transfer,
+        accepts_international,
+    )
+    response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+    cached = _catalog_cache_get(cache_key)
+    if cached is not None:
+        response.headers["X-Catalog-Cache"] = "HIT"
+        return cached
+
+    response.headers["X-Catalog-Cache"] = "MISS"
     qry = (
         db.query(
             _norm_cc_col().label("cc"),
@@ -363,6 +448,7 @@ def list_catalog_countries(
                 item.name,
             )
         )
+    _catalog_cache_set(cache_key, options)
     return options
 
 
@@ -614,6 +700,7 @@ def get_institution_filter_options(db: Session = Depends(get_db)):
 
 @router.get("/institutions/autocomplete", response_model=InstitutionAutocompleteResponse, tags=["Institutions"])
 def autocomplete_institutions(
+    response: Response,
     q: Optional[str] = Query(None, description="Debounced university search query (name, acronym, alias, city, country, code)"),
     country: Optional[str] = Query(None, description="Optional ISO-2 / ISO-3 / country-name filter (single or comma-separated)"),
     country_codes: Optional[str] = Query(None, description="Canonical multi-country filter (ISO-2, ISO-3, or country names)"),
@@ -627,70 +714,132 @@ def autocomplete_institutions(
     db: Session = Depends(get_db),
 ):
     """
-    Lightweight, fast global searchable university autocomplete across all published institutions.
-    Supports composable `country_codes` (`country`) + `q` + `institution_ids` server-side filtering.
+    High-speed GIN-indexed global searchable university autocomplete across all published institutions.
+    - Single-pass window count (`COUNT(*) OVER()`) + narrow column projection (never loads 60+ ORM columns / vectors).
+    - Public catalog TTL cache (`60s`) with instant automatic invalidation on catalog mutations.
     """
     eff_limit = page_size if page_size is not None else limit
-    valid_iso2, extra_name_map, _ = _load_db_country_maps(db)
-
-    query = (
-        db.query(Institution, Country.name.label("country_name"))
-        .outerjoin(Country, func.upper(func.trim(Country.code)) == _norm_cc_col())
-        .filter(Institution.is_published == True)
-    )
-    joined_country = True
-
+    valid_iso2, extra_name_map, code_to_name = _load_db_country_maps(db)
     resolved_countries = parse_country_filter_tokens([country_codes, country], extra_name_map=extra_name_map)
-    if len(resolved_countries) == 1:
-        query = query.filter(_norm_cc_col() == resolved_countries[0])
-    elif len(resolved_countries) > 1:
-        query = query.filter(_norm_cc_col().in_(resolved_countries))
-
     parsed_inst_ids = _parse_institution_uuid_list(institution_ids)
-    if len(parsed_inst_ids) == 1:
-        query = query.filter(Institution.id == parsed_inst_ids[0])
-    elif len(parsed_inst_ids) > 1:
-        query = query.filter(Institution.id.in_(parsed_inst_ids))
 
-    if accepts_first_year is not None:
-        query = query.filter(Institution.accepts_first_year == accepts_first_year)
-    if accepts_transfer is not None:
-        query = query.filter(Institution.accepts_transfer == accepts_transfer)
-    if accepts_international is not None:
-        query = query.filter(Institution.accepts_international == accepts_international)
-
-    query, rank_expr, _ = _build_search_filter_and_rank(
-        query,
-        q,
-        joined_country,
-        valid_iso2_codes=valid_iso2,
-        extra_name_map=extra_name_map,
+    cache_key = (
+        "autocomplete",
+        (q or "").strip().lower(),
+        tuple(resolved_countries),
+        tuple(str(u) for u in parsed_inst_ids),
+        accepts_first_year,
+        accepts_transfer,
+        accepts_international,
+        page,
+        eff_limit,
     )
+    response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+    cached = _catalog_cache_get(cache_key)
+    if cached is not None:
+        response.headers["X-Catalog-Cache"] = "HIT"
+        return cached
+    response.headers["X-Catalog-Cache"] = "MISS"
 
-    if rank_expr is not None:
-        query = query.order_by(
-            rank_expr.desc(),
-            Institution.is_verified.desc(),
-            Institution.data_completeness_score.desc(),
-            Institution.total_enrollment.desc().nullslast(),
-            Institution.official_name.asc(),
-            Institution.id.asc(),
+    def _run_projection_pass(use_fuzzy_fallback: bool):
+        base_q = db.query(
+            Institution.id,
+            Institution.official_name,
+            Institution.local_name,
+            Institution.abbreviation,
+            Institution.campus_name,
+            Institution.country_code,
+            Institution.state_province,
+            Institution.city,
+            Institution.institution_type,
+            Institution.control_type,
+            Institution.accepts_first_year,
+            Institution.accepts_transfer,
+            Institution.accepts_international,
+            Institution.is_verified,
+            Institution.data_completeness_score,
+            Institution.application_portal_url,
+            Institution.admissions_website,
+            func.count().over().label("_total_count"),
+        ).filter(Institution.is_published == True)
+
+        if len(resolved_countries) == 1:
+            base_q = base_q.filter(_norm_cc_col() == resolved_countries[0])
+        elif len(resolved_countries) > 1:
+            base_q = base_q.filter(_norm_cc_col().in_(resolved_countries))
+
+        if len(parsed_inst_ids) == 1:
+            base_q = base_q.filter(Institution.id == parsed_inst_ids[0])
+        elif len(parsed_inst_ids) > 1:
+            base_q = base_q.filter(Institution.id.in_(parsed_inst_ids))
+
+        if accepts_first_year is not None:
+            base_q = base_q.filter(Institution.accepts_first_year == accepts_first_year)
+        if accepts_transfer is not None:
+            base_q = base_q.filter(Institution.accepts_transfer == accepts_transfer)
+        if accepts_international is not None:
+            base_q = base_q.filter(Institution.accepts_international == accepts_international)
+
+        base_q, rank_expr, _ = _build_search_filter_and_rank(
+            base_q,
+            q,
+            joined_country=False,
+            valid_iso2_codes=valid_iso2,
+            extra_name_map=extra_name_map,
+            fuzzy_fallback=use_fuzzy_fallback,
         )
+
+        if rank_expr is not None:
+            base_q = base_q.order_by(
+                rank_expr.desc(),
+                Institution.is_verified.desc(),
+                Institution.data_completeness_score.desc(),
+                Institution.total_enrollment.desc().nullslast(),
+                Institution.official_name.asc(),
+                Institution.id.asc(),
+            )
+        else:
+            non_us_diversity = case((_norm_cc_col() != "US", 1), else_=0)
+            base_q = base_q.order_by(
+                Institution.is_verified.desc(),
+                non_us_diversity.desc(),
+                Institution.data_completeness_score.desc(),
+                Institution.total_enrollment.desc().nullslast(),
+                Institution.official_name.asc(),
+                Institution.id.asc(),
+            )
+
+        return base_q.offset((page - 1) * eff_limit).limit(eff_limit).all()
+
+    rows = _run_projection_pass(use_fuzzy_fallback=False)
+    if not rows and page == 1 and q and len(strip_accents_lower(q)) >= 4:
+        rows = _run_projection_pass(use_fuzzy_fallback=True)
+
+    if rows:
+        total = int(rows[0]._total_count or 0)
+    elif page > 1:
+        # Rare out-of-range page request: compute exact total count
+        cnt_q = db.query(func.count(Institution.id)).filter(Institution.is_published == True)
+        if len(resolved_countries) == 1:
+            cnt_q = cnt_q.filter(_norm_cc_col() == resolved_countries[0])
+        elif len(resolved_countries) > 1:
+            cnt_q = cnt_q.filter(_norm_cc_col().in_(resolved_countries))
+        if parsed_inst_ids:
+            cnt_q = cnt_q.filter(Institution.id.in_(parsed_inst_ids))
+        if accepts_first_year is not None:
+            cnt_q = cnt_q.filter(Institution.accepts_first_year == accepts_first_year)
+        if accepts_transfer is not None:
+            cnt_q = cnt_q.filter(Institution.accepts_transfer == accepts_transfer)
+        if accepts_international is not None:
+            cnt_q = cnt_q.filter(Institution.accepts_international == accepts_international)
+        cnt_q, _, _ = _build_search_filter_and_rank(
+            cnt_q, q, False, valid_iso2_codes=valid_iso2, extra_name_map=extra_name_map
+        )
+        total = int(cnt_q.scalar() or 0)
     else:
-        non_us_diversity = case((_norm_cc_col() != "US", 1), else_=0)
-        query = query.order_by(
-            Institution.is_verified.desc(),
-            non_us_diversity.desc(),
-            Institution.data_completeness_score.desc(),
-            Institution.total_enrollment.desc().nullslast(),
-            Institution.official_name.asc(),
-            Institution.id.asc(),
-        )
+        total = 0
 
-    total = query.count()
-    rows = query.offset((page - 1) * eff_limit).limit(eff_limit).all()
-
-    inst_ids = [inst.id for inst, _ in rows]
+    inst_ids = [r.id for r in rows]
     verified_req_inst_ids = set()
     if inst_ids:
         verified_req_inst_ids = {
@@ -705,11 +854,12 @@ def autocomplete_institutions(
         }
 
     items: List[InstitutionAutocompleteItemSchema] = []
-    for inst, country_name in rows:
-        score = float(inst.data_completeness_score or 0.0)
-        if inst.id in verified_req_inst_ids:
+    for r in rows:
+        cc_clean = (r.country_code or "").strip().upper()
+        score = float(r.data_completeness_score or 0.0)
+        if r.id in verified_req_inst_ids:
             cat_status = "verified_admissions"
-        elif not inst.is_verified:
+        elif not r.is_verified:
             cat_status = "needs_verification"
         elif score < 0.5:
             cat_status = "incomplete"
@@ -718,33 +868,35 @@ def autocomplete_institutions(
 
         items.append(
             InstitutionAutocompleteItemSchema(
-                id=inst.id,
-                official_name=inst.official_name,
-                local_name=inst.local_name,
-                abbreviation=inst.abbreviation,
-                campus_name=inst.campus_name,
-                country_code=(inst.country_code or "").strip().upper(),
-                country_name=country_name,
-                state_province=inst.state_province,
-                city=inst.city,
-                institution_type=inst.institution_type,
-                control_type=inst.control_type,
-                accepts_first_year=bool(inst.accepts_first_year),
-                accepts_transfer=bool(inst.accepts_transfer),
-                accepts_international=bool(inst.accepts_international),
-                is_verified=bool(inst.is_verified),
+                id=r.id,
+                official_name=r.official_name,
+                local_name=r.local_name,
+                abbreviation=r.abbreviation,
+                campus_name=r.campus_name,
+                country_code=cc_clean,
+                country_name=code_to_name.get(cc_clean),
+                state_province=r.state_province,
+                city=r.city,
+                institution_type=r.institution_type,
+                control_type=r.control_type,
+                accepts_first_year=bool(r.accepts_first_year),
+                accepts_transfer=bool(r.accepts_transfer),
+                accepts_international=bool(r.accepts_international),
+                is_verified=bool(r.is_verified),
                 catalog_status=cat_status,
-                has_portal_or_admissions_url=bool(inst.application_portal_url or inst.admissions_website),
+                has_portal_or_admissions_url=bool(r.application_portal_url or r.admissions_website),
             )
         )
 
-    return InstitutionAutocompleteResponse(
+    result = InstitutionAutocompleteResponse(
         items=items,
         total=total,
         page=page,
         limit=eff_limit,
         has_more=(page * eff_limit) < total,
     )
+    _catalog_cache_set(cache_key, result)
+    return result
 
 
 @router.get("/institutions/search", response_model=InstitutionSearchResponse, tags=["Institutions"])

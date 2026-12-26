@@ -9,8 +9,21 @@ import {
   isValidInstitutionUuid,
   submitApplicationWorkspace,
 } from "./application-creation";
+import {
+  CatalogSearchError,
+  isAbortLikeError,
+  publicCatalogCache,
+  SearchRequestSequencer,
+} from "./catalog-search-client";
 
-export { ApplicationCreationError, isValidInstitutionUuid };
+export {
+  ApplicationCreationError,
+  CatalogSearchError,
+  isAbortLikeError,
+  isValidInstitutionUuid,
+  publicCatalogCache,
+  SearchRequestSequencer,
+};
 export type { ApplicationCreationErrorCode };
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
@@ -981,12 +994,15 @@ export function countryCodeToFlag(code?: string | null): string {
   return String.fromCodePoint(...[...clean].map((c) => 0x1f1e6 - 65 + c.charCodeAt(0)));
 }
 
-export async function fetchCatalogCountries(params?: {
-  q?: string;
-  accepts_first_year?: boolean;
-  accepts_transfer?: boolean;
-  accepts_international?: boolean;
-}): Promise<CatalogCountryOption[]> {
+export async function fetchCatalogCountries(
+  params?: {
+    q?: string;
+    accepts_first_year?: boolean;
+    accepts_transfer?: boolean;
+    accepts_international?: boolean;
+  },
+  options?: { signal?: AbortSignal; bypassCache?: boolean }
+): Promise<CatalogCountryOption[]> {
   const qs = new URLSearchParams();
   if (params?.q) qs.append("q", params.q);
   if (params?.accepts_first_year !== undefined) qs.append("accepts_first_year", String(params.accepts_first_year));
@@ -995,23 +1011,27 @@ export async function fetchCatalogCountries(params?: {
     qs.append("accepts_international", String(params.accepts_international));
   }
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
-  const res = await fetch(`${API_BASE_URL}/institutions/countries${suffix}`);
-  if (!res.ok) throw new Error("Failed to fetch catalog countries");
-  return res.json();
+  return publicCatalogCache.fetchJson<CatalogCountryOption[]>(
+    `${API_BASE_URL}/institutions/countries${suffix}`,
+    options
+  );
 }
 
-export async function autocompleteInstitutions(params: {
-  q?: string;
-  country?: string;
-  country_codes?: string | string[];
-  institution_ids?: string | string[];
-  accepts_first_year?: boolean;
-  accepts_transfer?: boolean;
-  accepts_international?: boolean;
-  page?: number;
-  page_size?: number;
-  limit?: number;
-}): Promise<InstitutionAutocompleteResponse> {
+export async function autocompleteInstitutions(
+  params: {
+    q?: string;
+    country?: string;
+    country_codes?: string | string[];
+    institution_ids?: string | string[];
+    accepts_first_year?: boolean;
+    accepts_transfer?: boolean;
+    accepts_international?: boolean;
+    page?: number;
+    page_size?: number;
+    limit?: number;
+  },
+  options?: { signal?: AbortSignal; bypassCache?: boolean }
+): Promise<InstitutionAutocompleteResponse> {
   const qs = new URLSearchParams();
   if (params.q) qs.append("q", params.q);
   const cc = Array.isArray(params.country_codes)
@@ -1029,16 +1049,15 @@ export async function autocompleteInstitutions(params: {
   const size = params.page_size || params.limit || 15;
   qs.append("page_size", String(size));
 
-  const res = await fetch(`${API_BASE_URL}/institutions/autocomplete?${qs.toString()}`);
-  if (!res.ok) throw new Error(`Failed to autocomplete institutions (HTTP ${res.status})`);
-  return res.json();
+  return publicCatalogCache.fetchJson<InstitutionAutocompleteResponse>(
+    `${API_BASE_URL}/institutions/autocomplete?${qs.toString()}`,
+    options
+  );
 }
 
 export async function fetchCountries(): Promise<CountryItem[]> {
   try {
-    const res = await fetch(`${API_BASE_URL}/countries`);
-    if (!res.ok) return [];
-    return res.json();
+    return await publicCatalogCache.fetchJson<CountryItem[]>(`${API_BASE_URL}/countries`);
   } catch {
     return [];
   }
@@ -1046,51 +1065,52 @@ export async function fetchCountries(): Promise<CountryItem[]> {
 
 export async function fetchInstitutionFilters(): Promise<InstitutionFilterOptions | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/institutions/filters`);
-    if (!res.ok) return null;
-    return res.json();
+    return await publicCatalogCache.fetchJson<InstitutionFilterOptions>(`${API_BASE_URL}/institutions/filters`);
   } catch {
     return null;
   }
 }
 
-export async function searchInstitutions(params: {
-  q?: string;
-  country?: string;
-  country_codes?: string | string[];
-  institution_ids?: string | string[];
-  region?: string;
-  language?: string;
-  degree_level?: string;
-  state?: string;
-  city?: string;
-  type?: string;
-  control?: string;
-  program?: string;
-  cip_code?: string;
-  delivery_mode?: string;
-  accepts_transfer?: boolean;
-  accepts_first_year?: boolean;
-  accepts_international?: boolean;
-  has_verified_portal?: boolean;
-  has_deadlines?: boolean;
-  open_admissions?: boolean;
-  test_policy?: string;
-  accreditation_status?: string;
-  tuition_min?: number;
-  tuition_max?: number;
-  include_unreported_tuition?: boolean;
-  currency?: string;
-  has_financial_aid?: boolean;
-  has_scholarships?: boolean;
-  enrollment_min?: number;
-  enrollment_max?: number;
-  size_bucket?: string;
-  sort?: string;
-  page?: number;
-  page_size?: number;
-  limit?: number;
-}): Promise<InstitutionSearchResponse> {
+export async function searchInstitutions(
+  params: {
+    q?: string;
+    country?: string;
+    country_codes?: string | string[];
+    institution_ids?: string | string[];
+    region?: string;
+    language?: string;
+    degree_level?: string;
+    state?: string;
+    city?: string;
+    type?: string;
+    control?: string;
+    program?: string;
+    cip_code?: string;
+    delivery_mode?: string;
+    accepts_transfer?: boolean;
+    accepts_first_year?: boolean;
+    accepts_international?: boolean;
+    has_verified_portal?: boolean;
+    has_deadlines?: boolean;
+    open_admissions?: boolean;
+    test_policy?: string;
+    accreditation_status?: string;
+    tuition_min?: number;
+    tuition_max?: number;
+    include_unreported_tuition?: boolean;
+    currency?: string;
+    has_financial_aid?: boolean;
+    has_scholarships?: boolean;
+    enrollment_min?: number;
+    enrollment_max?: number;
+    size_bucket?: string;
+    sort?: string;
+    page?: number;
+    page_size?: number;
+    limit?: number;
+  },
+  options?: { signal?: AbortSignal; bypassCache?: boolean }
+): Promise<InstitutionSearchResponse> {
   const qs = new URLSearchParams();
   if (params.q) qs.append("q", params.q);
   const cc = Array.isArray(params.country_codes)
@@ -1133,15 +1153,14 @@ export async function searchInstitutions(params: {
   const size = params.page_size || params.limit || 24;
   qs.append("page_size", String(size));
 
-  const res = await fetch(`${API_BASE_URL}/institutions/search?${qs.toString()}`);
-  if (!res.ok) throw new Error(`Failed to search institutions (HTTP ${res.status})`);
-  return res.json();
+  return publicCatalogCache.fetchJson<InstitutionSearchResponse>(
+    `${API_BASE_URL}/institutions/search?${qs.toString()}`,
+    options
+  );
 }
 
 export async function fetchInstitutionDetail(id: string): Promise<InstitutionDetail> {
-  const res = await fetch(`${API_BASE_URL}/institutions/${id}`);
-  if (!res.ok) throw new Error("Failed to load institution details");
-  return res.json();
+  return publicCatalogCache.fetchJson<InstitutionDetail>(`${API_BASE_URL}/institutions/${id}`);
 }
 
 export async function fetchInstitutionProvenance(id: string): Promise<DataProvenanceItem[]> {
@@ -3388,4 +3407,645 @@ export async function fetchTransferDashboard(): Promise<TransferDashboardSummary
   });
   if (!res.ok) return null;
   return res.json();
+}
+
+// ============================================================================
+// Parts B–G: Native Application Builder, Confidential Recommender Portal,
+// Provider-Independent Submission Engine, and University Integration Directory
+// ============================================================================
+
+export class NativeBuilderApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "NativeBuilderApiError";
+    this.status = status;
+  }
+}
+
+export interface BuilderDynamicQuestion {
+  prompt_id: string;
+  institution_id?: string | null;
+  question_key: string;
+  scope: "shared" | "institution" | string;
+  section_key: string;
+  applicant_type: string;
+  category: string;
+  input_type:
+    | "text"
+    | "short_answer"
+    | "long_text"
+    | "long_essay"
+    | "single_choice"
+    | "multiple_choice"
+    | "yes_no"
+    | "multi_select"
+    | "date"
+    | "number"
+    | "file_attachment"
+    | string;
+  prompt_text: string;
+  prompt_translations: Record<string, string>;
+  help_text?: string | null;
+  options_json: string[];
+  word_limit?: number | null;
+  char_limit?: number | null;
+  is_required: boolean;
+  allow_reuse: boolean;
+  conditional_rule?: {
+    depends_on_key?: string;
+    operator?: string;
+    value?: unknown;
+  } | null;
+  is_currently_visible: boolean;
+  verification_status: string;
+  source_url?: string | null;
+  effective_response_text?: string | null;
+  effective_response_json?: unknown;
+  document_record_id?: string | null;
+  has_shared_saved_answer: boolean;
+  shared_answer_preview?: string | null;
+  is_reused_from_shared: boolean;
+  response_status: "empty" | "draft" | "completed" | string;
+}
+
+export interface UniversityIntegrationRecord {
+  id?: string | null;
+  institution_id: string;
+  official_institution_name: string;
+  country_code?: string | null;
+  supported_applicant_pathways: string[];
+  submission_method:
+    | "native_api"
+    | "authorized_institution_integration"
+    | "approved_application_network"
+    | "institution_approved_secure_handoff"
+    | "external_portal"
+    | string;
+  integration_provider: string;
+  integration_status:
+    | "not_integrated"
+    | "researching"
+    | "in_development"
+    | "pending_authorization"
+    | "approved"
+    | "active"
+    | "temporarily_unavailable"
+    | "deprecated"
+    | string;
+  official_source_name?: string | null;
+  official_source_url?: string | null;
+  authorization_status: string;
+  authorization_reference?: string | null;
+  has_configured_credentials: boolean;
+  direct_native_submission_enabled: boolean;
+  last_verified_at?: string | null;
+  supported_application_fields: string[];
+  supported_attachments: string[];
+  supports_status_tracking: boolean;
+  supports_cancellation: boolean;
+  notes?: string | null;
+}
+
+export interface BuilderValidationIssue {
+  section: string;
+  field: string;
+  severity: "blocking" | "warning" | string;
+  message: string;
+}
+
+export interface BuilderValidationReport {
+  application_id: string;
+  applicant_type: string;
+  is_valid_for_review: boolean;
+  is_ready_to_submit: boolean;
+  student_confirmed_review: boolean;
+  completion_pct: number;
+  section_status: Record<string, "completed" | "incomplete" | "attention" | string>;
+  blocking_issues: BuilderValidationIssue[];
+  warnings: BuilderValidationIssue[];
+}
+
+export interface SubmissionAttemptRecord {
+  id: string;
+  application_id: string;
+  institution_id: string;
+  applicant_type: string;
+  provider_category: string;
+  provider_name: string;
+  idempotency_key: string;
+  result_status: string;
+  provider_reference?: string | null;
+  error_classification?: string | null;
+  error_message?: string | null;
+  payload_sha256?: string | null;
+  confirmation_details: Record<string, unknown>;
+  consent_confirmed: boolean;
+  attempted_at: string;
+  completed_at?: string | null;
+}
+
+export interface SubmissionReceiptRecord {
+  id: string;
+  application_id: string;
+  attempt_id?: string | null;
+  institution_id: string;
+  institution_name?: string | null;
+  applicant_type: string;
+  receipt_number: string;
+  submission_channel:
+    | "uniglobe_native"
+    | "institution_confirmed"
+    | "external_portal_handoff"
+    | "external_self_reported"
+    | string;
+  status_label: string;
+  provider_category: string;
+  provider_reference?: string | null;
+  external_portal_url?: string | null;
+  reentry_fields_required: string[];
+  sections_summary: Record<string, unknown>;
+  issued_at: string;
+}
+
+export interface ApplicationBuilderState {
+  application: {
+    id: string;
+    institution_id: string;
+    institution_name: string;
+    country_code: string;
+    city?: string | null;
+    applicant_type: "first_year" | "transfer" | string;
+    status: string;
+    status_display_label: string;
+    readiness_pct: number;
+    student_confirmed_review_at?: string | null;
+    submission_method?: string | null;
+    submission_reference_id?: string | null;
+    external_portal_url?: string | null;
+    notes?: string | null;
+  };
+  sections: {
+    personal_info: {
+      first_name: string;
+      middle_name: string;
+      last_name: string;
+      preferred_first_name: string;
+      date_of_birth: string;
+      email: string;
+      phone_number: string;
+      country_code: string;
+      country_of_residence: string;
+      address_line_1: string;
+      city: string;
+      state_province: string;
+      postal_code: string;
+      emergency_contact_name: string;
+      emergency_contact_relationship: string;
+      emergency_contact_phone: string;
+    };
+    first_year_education?: {
+      secondary_school_name: string;
+      secondary_school_country: string;
+      secondary_school_city: string;
+      graduation_date: string;
+      high_school_curriculum: string;
+      examination_system: string;
+      predicted_or_final_results: string;
+      secondary_gpa?: number | null;
+      secondary_gpa_scale?: number | null;
+      counselor_name: string;
+      counselor_email: string;
+      secondary_enrollments: Array<{
+        id: string;
+        school_name?: string | null;
+        country: string;
+        curriculum?: string | null;
+        gpa?: number | null;
+        gpa_scale?: number | null;
+      }>;
+      standardized_tests: Array<{
+        id: string;
+        test_type: string;
+        total_score?: string | null;
+        test_date?: string | null;
+      }>;
+    } | null;
+    transfer_education?: {
+      current_institution_name: string;
+      current_institution_country: string;
+      previous_institutions: Array<{ name?: string } | string>;
+      academic_standing: string;
+      cumulative_college_gpa?: number | null;
+      gpa_scale?: number | null;
+      earned_credits?: number | null;
+      credit_system: string;
+      transcript_status: string;
+      syllabus_status: string;
+      college_enrollments: Array<{
+        id: string;
+        institution_name?: string | null;
+        country: string;
+        enrollment_type: string;
+        gpa?: number | null;
+        gpa_scale?: number | null;
+        credits_earned?: number | null;
+        courses: Array<{
+          id: string;
+          course_code?: string | null;
+          course_name: string;
+          credit_hours?: number | null;
+          grade?: string | null;
+          has_syllabus: boolean;
+        }>;
+      }>;
+    } | null;
+    academic_interests: {
+      intended_major: string;
+      secondary_major_or_interest: string;
+      degree_type: string;
+      intended_term: string;
+      campus_preference: string;
+      program_notes: string;
+    };
+    activities: Array<{
+      id: string;
+      category: string;
+      activity_name: string;
+      organization?: string | null;
+      role_title?: string | null;
+      description?: string | null;
+      hours_per_week?: number | null;
+      weeks_per_year?: number | null;
+    }>;
+    essays: {
+      active_and_shared: Array<{
+        id: string;
+        application_id?: string | null;
+        essay_type: string;
+        title: string;
+        prompt_text?: string | null;
+        body_text: string;
+        word_count: number;
+        char_count: number;
+        word_limit?: number | null;
+        char_limit?: number | null;
+        status: string;
+        scope: "application_specific" | "shared_library" | string;
+      }>;
+      other_application_essays: Array<{
+        id: string;
+        title: string;
+        essay_type: string;
+        word_count: number;
+        status: string;
+      }>;
+    };
+    recommendations: {
+      assigned: Array<{
+        id: string;
+        recommender_id: string;
+        recommender_name: string;
+        recommender_email?: string | null;
+        recommender_type: string;
+        requirement_role: string;
+        status: string;
+        is_confidential: boolean;
+        student_waived_right_of_access: boolean;
+        has_active_invite: boolean;
+        invite_expires_at?: string | null;
+        submitted_via_uniglobe: boolean;
+        completed_at?: string | null;
+        letter_content_visible_to_student: boolean;
+      }>;
+      directory: Array<{
+        id: string;
+        full_name: string;
+        email?: string | null;
+        recommender_type: string;
+        title_or_subject?: string | null;
+      }>;
+    };
+    documents: {
+      uploads_enabled: boolean;
+      upload_security_notice?: string | null;
+      items: Array<{
+        id: string;
+        document_category: string;
+        title: string;
+        issuing_institution?: string | null;
+        readiness_status: string;
+        needs_certified_translation: boolean;
+        needs_credential_evaluation: boolean;
+        linked_to_this_application: boolean;
+      }>;
+    };
+    university_questions: BuilderDynamicQuestion[];
+  };
+  integration: UniversityIntegrationRecord;
+  validation: BuilderValidationReport;
+  attempts: SubmissionAttemptRecord[];
+  receipts: SubmissionReceiptRecord[];
+}
+
+export interface BuilderQuestionAnswerPatch {
+  prompt_id?: string;
+  question_key: string;
+  response_text?: string | null;
+  response_json?: unknown;
+  document_record_id?: string | null;
+  save_to_shared_profile?: boolean;
+  reuse_shared_answer?: boolean;
+}
+
+export interface BuilderDraftPatchPayload {
+  personal_info?: Record<string, unknown>;
+  first_year_education?: Record<string, unknown>;
+  transfer_education?: Record<string, unknown>;
+  academic_interests?: Record<string, unknown>;
+  question_answers?: BuilderQuestionAnswerPatch[];
+  notes?: string | null;
+}
+
+export interface RecommenderInviteResult {
+  recommendation_id: string;
+  application_id: string;
+  recommender_name: string;
+  recommender_email?: string | null;
+  is_confidential: boolean;
+  student_waived_right_of_access: boolean;
+  status: string;
+  portal_path: string;
+  expires_at: string;
+  email_dispatched: boolean;
+  delivery_notice: string;
+}
+
+export interface RecommenderPortalView {
+  recommendation_id: string;
+  student_display_name: string;
+  institution_name: string;
+  applicant_pathway: string;
+  requirement_role: string;
+  recommender_name: string;
+  recommender_title?: string | null;
+  is_confidential: boolean;
+  student_waived_right_of_access: boolean;
+  already_submitted: boolean;
+  submitted_at?: string | null;
+  submission_instructions?: string | null;
+}
+
+export interface ApplicationSubmitResult {
+  application_id: string;
+  application_status: string;
+  status_display_label: string;
+  submitted_natively: boolean;
+  external_handoff_only: boolean;
+  idempotent_replay: boolean;
+  attempt: SubmissionAttemptRecord;
+  receipt?: SubmissionReceiptRecord | null;
+  message: string;
+}
+
+export interface IntegrationDirectoryResponse {
+  items: UniversityIntegrationRecord[];
+  total: number;
+  page: number;
+  page_size: number;
+  status_counts: Record<string, number>;
+  policy_notice: string;
+}
+
+async function parseBuilderResponse<T>(res: Response, fallbackError: string): Promise<T> {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail =
+      typeof data?.detail === "string"
+        ? data.detail
+        : Array.isArray(data?.detail)
+          ? data.detail.map((d: { msg?: string }) => d?.msg).filter(Boolean).join("; ")
+          : fallbackError;
+    throw new NativeBuilderApiError(detail || fallbackError, res.status);
+  }
+  return data as T;
+}
+
+export async function fetchApplicationBuilderState(
+  applicationId: string
+): Promise<ApplicationBuilderState> {
+  const res = await fetch(`${API_BASE_URL}/applications/${applicationId}/builder`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseBuilderResponse<ApplicationBuilderState>(
+    res,
+    "Failed to load Native Application Builder."
+  );
+}
+
+export async function saveApplicationBuilderDraft(
+  applicationId: string,
+  payload: BuilderDraftPatchPayload
+): Promise<ApplicationBuilderState> {
+  const res = await fetch(`${API_BASE_URL}/applications/${applicationId}/builder`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseBuilderResponse<ApplicationBuilderState>(
+    res,
+    "Failed to save application builder draft."
+  );
+}
+
+export async function validateApplicationBuilder(
+  applicationId: string
+): Promise<BuilderValidationReport> {
+  const res = await fetch(`${API_BASE_URL}/applications/${applicationId}/builder/validate`, {
+    method: "POST",
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseBuilderResponse<BuilderValidationReport>(
+    res,
+    "Failed to validate application builder."
+  );
+}
+
+export async function confirmApplicationBuilderReview(
+  applicationId: string,
+  confirmAnswersAccurate: boolean = true
+): Promise<{
+  application_id: string;
+  status: string;
+  status_display_label: string;
+  student_confirmed_review_at: string;
+  validation: BuilderValidationReport;
+}> {
+  const res = await fetch(`${API_BASE_URL}/applications/${applicationId}/builder/confirm-review`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify({ confirm_answers_accurate: confirmAnswersAccurate }),
+  });
+  return parseBuilderResponse(res, "Failed to confirm application review.");
+}
+
+export async function inviteApplicationRecommender(
+  applicationId: string,
+  recommendationId: string,
+  payload: {
+    is_confidential?: boolean;
+    student_waived_right_of_access?: boolean;
+    custom_note?: string;
+  } = {}
+): Promise<RecommenderInviteResult> {
+  const res = await fetch(
+    `${API_BASE_URL}/applications/${applicationId}/recommendations/${recommendationId}/invite`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+      body: JSON.stringify({
+        is_confidential: payload.is_confidential ?? true,
+        student_waived_right_of_access: payload.student_waived_right_of_access ?? true,
+        custom_note: payload.custom_note,
+      }),
+    }
+  );
+  return parseBuilderResponse<RecommenderInviteResult>(
+    res,
+    "Failed to generate secure recommender portal link."
+  );
+}
+
+export async function fetchRecommenderPortalView(token: string): Promise<RecommenderPortalView> {
+  const res = await fetch(`${API_BASE_URL}/recommender-portal/${encodeURIComponent(token)}`);
+  return parseBuilderResponse<RecommenderPortalView>(
+    res,
+    "Invalid or expired recommender invitation link."
+  );
+}
+
+export async function submitRecommenderPortalLetter(
+  token: string,
+  payload: {
+    letter_text: string;
+    recommender_signature: string;
+    confirm_original_authorship: boolean;
+  }
+): Promise<{
+  recommendation_id: string;
+  status: string;
+  is_confidential: boolean;
+  submitted_at: string;
+  message: string;
+}> {
+  const res = await fetch(`${API_BASE_URL}/recommender-portal/${encodeURIComponent(token)}/submit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseBuilderResponse(res, "Failed to submit confidential recommendation.");
+}
+
+export async function submitApplicationViaEngine(
+  applicationId: string,
+  payload: {
+    idempotency_key: string;
+    submission_mode?: "auto" | "native" | "external_handoff";
+    confirm_submission_consent: boolean;
+    applicant_pathway_assertion?: string;
+  }
+): Promise<ApplicationSubmitResult> {
+  const res = await fetch(`${API_BASE_URL}/applications/${applicationId}/submit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseBuilderResponse<ApplicationSubmitResult>(
+    res,
+    "Application submission request failed."
+  );
+}
+
+export async function reportExternalApplicationSubmission(
+  applicationId: string,
+  payload: {
+    external_confirmation_number?: string;
+    submitted_via?: string;
+    note?: string;
+  }
+): Promise<SubmissionReceiptRecord> {
+  const res = await fetch(`${API_BASE_URL}/applications/${applicationId}/submit/report-external`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseBuilderResponse<SubmissionReceiptRecord>(
+    res,
+    "Failed to record external portal submission."
+  );
+}
+
+export async function fetchApplicationSubmissionStatus(
+  applicationId: string
+): Promise<Record<string, unknown>> {
+  const res = await fetch(`${API_BASE_URL}/applications/${applicationId}/submission-status`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseBuilderResponse(res, "Failed to fetch submission status.");
+}
+
+export async function fetchApplicationReceipts(
+  applicationId: string
+): Promise<SubmissionReceiptRecord[]> {
+  const res = await fetch(`${API_BASE_URL}/applications/${applicationId}/receipts`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseBuilderResponse<SubmissionReceiptRecord[]>(res, "Failed to load submission receipts.");
+}
+
+export async function withdrawApplication(
+  applicationId: string,
+  reason?: string
+): Promise<Record<string, unknown>> {
+  const qs = reason ? `?reason=${encodeURIComponent(reason)}` : "";
+  const res = await fetch(`${API_BASE_URL}/applications/${applicationId}/withdraw${qs}`, {
+    method: "POST",
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseBuilderResponse(res, "Failed to withdraw application.");
+}
+
+export async function fetchIntegrationDirectory(params?: {
+  q?: string;
+  integration_status?: string;
+  submission_method?: string;
+  pathway?: string;
+  country_code?: string;
+  page?: number;
+  page_size?: number;
+}): Promise<IntegrationDirectoryResponse> {
+  const qs = new URLSearchParams();
+  if (params?.q) qs.set("q", params.q);
+  if (params?.integration_status) qs.set("integration_status", params.integration_status);
+  if (params?.submission_method) qs.set("submission_method", params.submission_method);
+  if (params?.pathway) qs.set("pathway", params.pathway);
+  if (params?.country_code) qs.set("country_code", params.country_code);
+  qs.set("page", String(params?.page || 1));
+  qs.set("page_size", String(params?.page_size || 25));
+  const res = await fetch(`${API_BASE_URL}/integrations/directory?${qs.toString()}`);
+  return parseBuilderResponse<IntegrationDirectoryResponse>(
+    res,
+    "Failed to load University Integration Directory."
+  );
+}
+
+export async function fetchInstitutionIntegration(
+  institutionId: string
+): Promise<UniversityIntegrationRecord> {
+  const res = await fetch(`${API_BASE_URL}/integrations/institutions/${institutionId}`);
+  return parseBuilderResponse<UniversityIntegrationRecord>(
+    res,
+    "Failed to load university integration details."
+  );
 }

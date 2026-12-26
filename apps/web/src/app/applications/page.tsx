@@ -119,13 +119,22 @@ const LIFECYCLE_STEP_KEYS = [
 
 const STATUS_BADGE_STYLE: Record<string, { bg: string; text: string; border: string }> = {
   not_started: { bg: "bg-zinc-100", text: "text-zinc-700", border: "border-zinc-200" },
+  draft: { bg: "bg-zinc-100", text: "text-zinc-700", border: "border-zinc-200" },
   interested: { bg: "bg-cyan-50", text: "text-cyan-800", border: "border-cyan-200" },
   researching: { bg: "bg-blue-50", text: "text-blue-800", border: "border-blue-200" },
   preparing: { bg: "bg-sky-50", text: "text-sky-800", border: "border-sky-200" },
+  in_progress: { bg: "bg-sky-50", text: "text-sky-800", border: "border-sky-200" },
+  ready_for_review: { bg: "bg-indigo-50", text: "text-indigo-800", border: "border-indigo-200" },
+  awaiting_student_confirmation: { bg: "bg-amber-50", text: "text-amber-800", border: "border-amber-200" },
   ready_to_apply: { bg: "bg-indigo-50", text: "text-indigo-800", border: "border-indigo-200" },
+  ready_to_submit: { bg: "bg-indigo-50", text: "text-indigo-800", border: "border-indigo-200" },
+  submitting: { bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300" },
   redirected_to_external_portal: { bg: "bg-amber-50", text: "text-amber-800", border: "border-amber-200" },
+  submitted_through_uniglobe: { bg: "bg-emerald-50", text: "text-emerald-900", border: "border-emerald-300" },
   student_reported_submitted: { bg: "bg-violet-50", text: "text-violet-800", border: "border-violet-200" },
+  submitted_externally_self_reported: { bg: "bg-violet-50", text: "text-violet-800", border: "border-violet-200" },
   submission_confirmed: { bg: "bg-emerald-50", text: "text-emerald-800", border: "border-emerald-200" },
+  submission_failed: { bg: "bg-red-50", text: "text-red-800", border: "border-red-200" },
   under_review: { bg: "bg-orange-50", text: "text-orange-800", border: "border-orange-200" },
   accepted: { bg: "bg-green-50", text: "text-green-800", border: "border-green-200" },
   rejected: { bg: "bg-red-50", text: "text-red-800", border: "border-red-200" },
@@ -826,6 +835,14 @@ function ApplicationsWorkspaceContent() {
               {t("nav.documents", "Documents")}
             </Link>
             <Link
+              href="/integrations"
+              data-testid="open-integrations-directory-link"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
+              {t("integrations.link_label", "Integration Directory")}
+            </Link>
+            <Link
               href="/counselor"
               className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
             >
@@ -1183,6 +1200,14 @@ function ApplicationsWorkspaceContent() {
 
                       {/* Workspace Deep-Action Buttons */}
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <Link
+                          href={`/applications/${app.id}/builder`}
+                          data-testid={`open-native-builder-${app.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:bg-indigo-700"
+                        >
+                          <Send className="h-3 w-3" />
+                          <span>{t("builder.open_btn", "Open Native Application Builder")}</span>
+                        </Link>
                         <button
                           type="button"
                           onClick={() => {

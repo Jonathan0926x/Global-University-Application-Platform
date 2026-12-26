@@ -68,7 +68,15 @@ class Application(Base):
     external_confirmation_number = Column(String(120), nullable=True)
 
     submitted_at = Column(DateTime(timezone=True), nullable=True)
-    submitted_via = Column(String(100), nullable=True) # Common App, Direct Portal, UC Application, UCAS, OUAC
+    submitted_via = Column(String(100), nullable=True) # Common App, Direct Portal, UC Application, UCAS, OUAC, UniGlobe Native
+
+    # Native Application Builder & Submission Engine Fields (Parts B, C, E)
+    builder_data = Column(JSONB, default=dict, nullable=False)
+    student_confirmed_review_at = Column(DateTime(timezone=True), nullable=True)
+    student_submission_consent_at = Column(DateTime(timezone=True), nullable=True)
+    submission_method = Column(String(60), nullable=True)
+    submission_reference_id = Column(String(160), nullable=True)
+    last_submission_error = Column(Text, nullable=True)
 
     created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
     updated_at = Column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow)

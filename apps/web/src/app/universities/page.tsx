@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -38,6 +38,8 @@ import {
   saveInstitutionToShortlist,
   searchInstitutions,
   CountryItem,
+  isAbortLikeError,
+  SearchRequestSequencer,
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
 import { auth } from "@/lib/auth";
@@ -162,6 +164,14 @@ function UniversitiesDiscoveryContent() {
   const [createdNotice, setCreatedNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const searchSeqRef = useRef(new SearchRequestSequencer());
+
+  useEffect(() => {
+    const seq = searchSeqRef.current;
+    return () => {
+      seq.cancelActive();
+    };
+  }, []);
 
   // Debounce text search
   useEffect(() => {
@@ -289,6 +299,7 @@ function UniversitiesDiscoveryContent() {
 
   const loadResults = useCallback(async () => {
     if (savedOnly && effectiveInstitutionIds.length === 0) {
+      searchSeqRef.current.cancelActive();
       setInstitutions([]);
       setTotal(0);
       setConflictDetected(false);
@@ -296,51 +307,59 @@ function UniversitiesDiscoveryContent() {
       setLoading(false);
       return;
     }
+    const { seq, signal } = searchSeqRef.current.next();
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await searchInstitutions({
-        q: debouncedQ || undefined,
-        country_codes: countryParam || undefined,
-        institution_ids: effectiveInstitutionIds.length > 0 ? effectiveInstitutionIds : undefined,
-        region: region || undefined,
-        language: language || undefined,
-        degree_level: degreeLevel || undefined,
-        state: stateCode || undefined,
-        city: city.trim() || undefined,
-        type: instType || undefined,
-        control: control || undefined,
-        program: programQuery.trim() || undefined,
-        delivery_mode: deliveryMode || undefined,
-        accepts_transfer: filterPathway === "transfer" ? true : undefined,
-        accepts_first_year: filterPathway === "first_year" ? true : undefined,
-        accepts_international: acceptsInternational ? true : undefined,
-        has_verified_portal: hasVerifiedPortal ? true : undefined,
-        has_deadlines: hasDeadlines ? true : undefined,
-        test_policy: testPolicy || undefined,
-        accreditation_status: accreditation || undefined,
-        tuition_min: tuitionMin ? Number(tuitionMin) : undefined,
-        tuition_max: tuitionMax ? Number(tuitionMax) : undefined,
-        include_unreported_tuition: includeUnreportedTuition,
-        currency: currencyFilter || undefined,
-        has_financial_aid: hasFinancialAid ? true : undefined,
-        has_scholarships: hasScholarships ? true : undefined,
-        size_bucket: sizeBucket || undefined,
-        enrollment_min: enrollmentMin ? Number(enrollmentMin) : undefined,
-        enrollment_max: enrollmentMax ? Number(enrollmentMax) : undefined,
-        sort: sortBy,
-        page,
-        page_size: limit,
-      });
+      const res = await searchInstitutions(
+        {
+          q: debouncedQ || undefined,
+          country_codes: countryParam || undefined,
+          institution_ids: effectiveInstitutionIds.length > 0 ? effectiveInstitutionIds : undefined,
+          region: region || undefined,
+          language: language || undefined,
+          degree_level: degreeLevel || undefined,
+          state: stateCode || undefined,
+          city: city.trim() || undefined,
+          type: instType || undefined,
+          control: control || undefined,
+          program: programQuery.trim() || undefined,
+          delivery_mode: deliveryMode || undefined,
+          accepts_transfer: filterPathway === "transfer" ? true : undefined,
+          accepts_first_year: filterPathway === "first_year" ? true : undefined,
+          accepts_international: acceptsInternational ? true : undefined,
+          has_verified_portal: hasVerifiedPortal ? true : undefined,
+          has_deadlines: hasDeadlines ? true : undefined,
+          test_policy: testPolicy || undefined,
+          accreditation_status: accreditation || undefined,
+          tuition_min: tuitionMin ? Number(tuitionMin) : undefined,
+          tuition_max: tuitionMax ? Number(tuitionMax) : undefined,
+          include_unreported_tuition: includeUnreportedTuition,
+          currency: currencyFilter || undefined,
+          has_financial_aid: hasFinancialAid ? true : undefined,
+          has_scholarships: hasScholarships ? true : undefined,
+          size_bucket: sizeBucket || undefined,
+          enrollment_min: enrollmentMin ? Number(enrollmentMin) : undefined,
+          enrollment_max: enrollmentMax ? Number(enrollmentMax) : undefined,
+          sort: sortBy,
+          page,
+          page_size: limit,
+        },
+        { signal }
+      );
+      if (!searchSeqRef.current.isLatest(seq)) return;
       setInstitutions(res.items);
       setTotal(res.total);
       setConflictDetected(Boolean(res.conflict_detected));
       setConflictMessage(res.conflict_message || null);
     } catch (err) {
+      if (isAbortLikeError(err) || !searchSeqRef.current.isLatest(seq)) return;
       console.error("Failed to search institutions:", err);
       setLoadError(t("univ.load_error", "Unable to load university catalog. Please check your connection and retry."));
     } finally {
-      setLoading(false);
+      if (searchSeqRef.current.isLatest(seq)) {
+        setLoading(false);
+      }
     }
   }, [
     savedOnly,

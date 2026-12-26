@@ -17,6 +17,8 @@ import {
   countryCodeToFlag,
   fetchInstitutionDetail,
   InstitutionAutocompleteItem,
+  isAbortLikeError,
+  SearchRequestSequencer,
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -75,6 +77,11 @@ export function UniversityFilterSelect({
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState<number>(-1);
   const [selectedMap, setSelectedMap] = useState<Record<string, InstitutionAutocompleteItem>>({});
+  const sequencerRef = useRef<SearchRequestSequencer>(new SearchRequestSequencer());
+  const onTotalMatchingChangeRef = useRef(onTotalMatchingChange);
+  onTotalMatchingChangeRef.current = onTotalMatchingChange;
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const normalizedValue = useMemo(
     () => Array.from(new Set((value || []).map((id) => id.trim()).filter(Boolean))),
@@ -171,85 +178,77 @@ export function UniversityFilterSelect({
     onSelectedItemsChange?.(selectedItems);
   }, [selectedItems, onSelectedItemsChange]);
 
-  // Debounce search text (260ms)
+  // Debounce search text (220ms) — immediately clears stale error when user types
   useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed === debouncedQuery) return;
     const timer = setTimeout(() => {
-      setDebouncedQuery(query.trim());
-    }, 260);
+      setDebouncedQuery(trimmed);
+    }, 220);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, debouncedQuery]);
 
-  // Keep server-side total matching count synchronized when countryCodes change even before opening
+  // Cancel any active request on unmount
   useEffect(() => {
-    if (isOpen || !onTotalMatchingChange) return;
-    let active = true;
-    autocompleteInstitutions({
-      country_codes: countryKey || undefined,
-      accepts_first_year: acceptsFirstYear,
-      accepts_transfer: acceptsTransfer,
-      accepts_international: acceptsInternational,
-      page: 1,
-      page_size: 1,
-    })
-      .then((res) => {
-        if (!active) return;
-        setTotal(res.total);
-        onTotalMatchingChange(res.total);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [
-    isOpen,
-    countryKey,
-    acceptsFirstYear,
-    acceptsTransfer,
-    acceptsInternational,
-    onTotalMatchingChange,
-  ]);
+    const seq = sequencerRef.current;
+    return () => seq.cancelActive();
+  }, []);
 
-  const executeSearch = useCallback(async () => {
-    setLoading(true);
-    setFetchError(null);
-    setPage(1);
-    try {
-      const res = await autocompleteInstitutions({
-        q: debouncedQuery || undefined,
-        country_codes: countryKey || undefined,
-        accepts_first_year: acceptsFirstYear,
-        accepts_transfer: acceptsTransfer,
-        accepts_international: acceptsInternational,
-        page: 1,
-        page_size: 15,
-      });
-      setItems(res.items);
-      setTotal(res.total);
-      setHasMore(res.has_more);
-      setActiveIndex(res.items.length > 0 ? 0 : -1);
-      onTotalMatchingChange?.(res.total);
-    } catch {
-      setItems([]);
-      setHasMore(false);
-      setFetchError(
-        t("filter.fetch_error", "Could not reach the university catalog service. Please retry.")
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [
-    debouncedQuery,
-    countryKey,
-    acceptsFirstYear,
-    acceptsTransfer,
-    acceptsInternational,
-    onTotalMatchingChange,
-    t,
-  ]);
+  const executeSearch = useCallback(
+    async (bypassCache = false) => {
+      const { seq, signal } = sequencerRef.current.next();
+      setLoading(true);
+      setFetchError(null);
+      setPage(1);
+      try {
+        const res = await autocompleteInstitutions(
+          {
+            q: debouncedQuery || undefined,
+            country_codes: countryKey || undefined,
+            accepts_first_year: acceptsFirstYear,
+            accepts_transfer: acceptsTransfer,
+            accepts_international: acceptsInternational,
+            page: 1,
+            page_size: 15,
+          },
+          { signal, bypassCache }
+        );
+        if (!sequencerRef.current.isLatest(seq)) return;
+        setItems(res.items);
+        setTotal(res.total);
+        setHasMore(res.has_more);
+        setActiveIndex(res.items.length > 0 ? 0 : -1);
+        onTotalMatchingChangeRef.current?.(res.total);
+      } catch (err) {
+        if (isAbortLikeError(err) || !sequencerRef.current.isLatest(seq)) {
+          return;
+        }
+        setItems([]);
+        setHasMore(false);
+        setFetchError(
+          tRef.current(
+            "filter.fetch_error",
+            "Could not reach the university catalog service. Please retry."
+          )
+        );
+      } finally {
+        if (sequencerRef.current.isLatest(seq)) {
+          setLoading(false);
+        }
+      }
+    },
+    [
+      debouncedQuery,
+      countryKey,
+      acceptsFirstYear,
+      acceptsTransfer,
+      acceptsInternational,
+    ]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
-    executeSearch();
+    executeSearch(false);
   }, [isOpen, executeSearch]);
 
   const handleLoadMore = async (e: React.MouseEvent) => {
@@ -578,9 +577,10 @@ export function UniversityFilterSelect({
               <p className="text-xs font-semibold text-red-900">{fetchError}</p>
               <button
                 type="button"
+                data-testid="university-filter-retry-btn"
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  executeSearch();
+                  executeSearch(true);
                 }}
                 className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
               >
@@ -592,7 +592,7 @@ export function UniversityFilterSelect({
             <div data-testid="university-filter-empty" className="p-6 text-center space-y-1.5">
               <Building2 className="h-6 w-6 text-zinc-400 mx-auto" />
               <p className="text-xs font-semibold text-zinc-800">
-                {t("ac.empty_title", "No matching universities found")}
+                {t("ac.empty_title", "No universities found")}
               </p>
               <p className="text-[11px] text-zinc-500">
                 {t(

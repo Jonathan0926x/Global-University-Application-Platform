@@ -2133,4 +2133,147 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
     "fr-FR": "Confirmer le changement de parcours",
     "ht-HT": "Konfime Chanjman Paskou a",
   },
+
+  // Search Performance & Error States
+  "ac.empty_title": {
+    "en-US": "No universities found",
+    "fr-FR": "Aucune université trouvée",
+    "ht-HT": "Nou pa jwenn okenn inivèsite",
+  },
+  "ac.retry_btn": {
+    "en-US": "Retry search",
+    "fr-FR": "Réessayer la recherche",
+    "ht-HT": "Eseye chèche ankò",
+  },
+  "ac.network_error": {
+    "en-US": "Unable to search university catalog right now. Please check your connection and retry.",
+    "fr-FR": "Impossible d'interroger le catalogue universitaire. Vérifiez votre connexion et réessayez.",
+    "ht-HT": "Nou pa kapab chèche nan lis inivèsite a kounye a. Verifye koneksyon w epi eseye ankò.",
+  },
+
+  // 11-State Native Application Lifecycle Labels
+  "app.status.draft": { "en-US": "Draft", "fr-FR": "Brouillon", "ht-HT": "Bwouyon" },
+  "app.status.in_progress": { "en-US": "In progress", "fr-FR": "En cours", "ht-HT": "An kou" },
+  "app.status.ready_for_review": {
+    "en-US": "Ready for review",
+    "fr-FR": "Prête pour vérification",
+    "ht-HT": "Prè pou revizyon",
+  },
+  "app.status.awaiting_student_confirmation": {
+    "en-US": "Awaiting student confirmation",
+    "fr-FR": "En attente de confirmation étudiante",
+    "ht-HT": "Ap tann konfimasyon etidyan an",
+  },
+  "app.status.ready_to_submit": {
+    "en-US": "Ready to submit",
+    "fr-FR": "Prête à soumettre",
+    "ht-HT": "Prè pou soumèt",
+  },
+  "app.status.submitting": {
+    "en-US": "Submitting — awaiting verification",
+    "fr-FR": "Soumission en cours — vérification",
+    "ht-HT": "Ap soumèt — ap verifye",
+  },
+  "app.status.submitted_through_uniglobe": {
+    "en-US": "Submitted through UniGlobe",
+    "fr-FR": "Soumise via UniGlobe",
+    "ht-HT": "Soumèt atravè UniGlobe",
+  },
+  "app.status.submitted_externally_self_reported": {
+    "en-US": "Submitted externally — student reported",
+    "fr-FR": "Soumise sur portail externe — déclarée par l'étudiant",
+    "ht-HT": "Soumèt sou pòtay ekstèn — etidyan an deklare",
+  },
+  "app.status.submission_failed": {
+    "en-US": "Submission failed",
+    "fr-FR": "Échec de la soumission",
+    "ht-HT": "Soumisyon an echwe",
+  },
+
+  // Native 9-Section Application Builder & Integration Directory
+  "builder.open_btn": {
+    "en-US": "Open Native Application Builder",
+    "fr-FR": "Ouvrir le dossier de candidature UniGlobe",
+    "ht-HT": "Louvri Aplikasyon UniGlobe la",
+  },
+  "builder.eyebrow_fy": {
+    "en-US": "First-Year Native Application Builder",
+    "fr-FR": "Dossier de candidature Première Année UniGlobe",
+    "ht-HT": "Aplikasyon Premye Ane UniGlobe",
+  },
+  "builder.eyebrow_transfer": {
+    "en-US": "Transfer Native Application Builder",
+    "fr-FR": "Dossier de candidature Transfert UniGlobe",
+    "ht-HT": "Aplikasyon Transfè UniGlobe",
+  },
+  "builder.save_draft": {
+    "en-US": "Save Application Draft",
+    "fr-FR": "Enregistrer le brouillon",
+    "ht-HT": "Sove Bwouyon Aplikasyon an",
+  },
+  "builder.sec1_title": {
+    "en-US": "1. Personal Information",
+    "fr-FR": "1. Informations personnelles",
+    "ht-HT": "1. Enfòmasyon Pèsonèl",
+  },
+  "builder.sec2_fy_title": {
+    "en-US": "2. Secondary School & Exam History",
+    "fr-FR": "2. Scolarité secondaire et examens",
+    "ht-HT": "2. Lekòl Segondè ak Egzamen",
+  },
+  "builder.sec2_tr_title": {
+    "en-US": "2. College History & Transfer Credits",
+    "fr-FR": "2. Parcours universitaire et crédits",
+    "ht-HT": "2. Inivèsite ak Kredi Transfè",
+  },
+  "builder.sec3_title": {
+    "en-US": "3. Academic Interests",
+    "fr-FR": "3. Projet académique",
+    "ht-HT": "3. Enterè Akademik",
+  },
+  "builder.sec4_title": {
+    "en-US": "4. Activities & Experience",
+    "fr-FR": "4. Activités et expériences",
+    "ht-HT": "4. Aktivite ak Eksperyans",
+  },
+  "builder.sec5_title": {
+    "en-US": "5. Essays & Written Responses",
+    "fr-FR": "5. Essais et écrits",
+    "ht-HT": "5. Esè ak Redaksyon",
+  },
+  "builder.sec6_title": {
+    "en-US": "6. Confidential Recommendations",
+    "fr-FR": "6. Recommandations confidentielles",
+    "ht-HT": "6. Rekòmandasyon Konfidansyèl",
+  },
+  "builder.sec7_title": {
+    "en-US": "7. Documents & Credentials",
+    "fr-FR": "7. Documents et justificatifs",
+    "ht-HT": "7. Dokiman ak Pyès",
+  },
+  "builder.sec8_title": {
+    "en-US": "8. University Questions",
+    "fr-FR": "8. Questions de l'université",
+    "ht-HT": "8. Kesyon Inivèsite a",
+  },
+  "builder.sec9_title": {
+    "en-US": "9. Review & Submission",
+    "fr-FR": "9. Vérification et soumission",
+    "ht-HT": "9. Revizyon ak Soumisyon",
+  },
+  "integrations.link_label": {
+    "en-US": "Integration Directory",
+    "fr-FR": "Répertoire des intégrations",
+    "ht-HT": "Lis Entegrasyon Inivèsite",
+  },
+  "integrations.title": {
+    "en-US": "University Application Integration Directory",
+    "fr-FR": "Répertoire des intégrations de candidature universitaire",
+    "ht-HT": "Lis Entegrasyon Aplikasyon Inivèsite",
+  },
+  "rec_portal.title": {
+    "en-US": "UniGlobe Confidential Recommender Portal",
+    "fr-FR": "Portail confidentiel des référents UniGlobe",
+    "ht-HT": "Pòtay Konfidansyèl Rekòmandasyon UniGlobe",
+  },
 };

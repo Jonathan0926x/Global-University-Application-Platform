@@ -124,6 +124,67 @@ SHARED_QUESTION_PROMPTS: List[Dict[str, Any]] = [
             "ht-HT": "Pou kandida transfè yo : Eksplike rezon ki fè w vle transfere soti nan inivèsite aktyèl ou ak kijan kou ou deja pran yo prepare w.",
         },
     },
+    {
+        "question_key": "shared_first_gen_family_context",
+        "applicant_type": "all",
+        "category": "personal_background",
+        "input_type": "short_answer",
+        "word_limit": 120,
+        "char_limit": 900,
+        "is_required": True,
+        "conditional_rule": {
+            "depends_on_key": "shared_first_generation_status",
+            "operator": "equals",
+            "value": "Yes",
+        },
+        "prompt_text": "First-Generation Follow-Up: Briefly share any family or community context that would help admissions officers understand your pathway to higher education.",
+        "prompt_translations": {
+            "fr-FR": "Suivi première génération : Partagez brièvement le contexte familial ou communautaire éclairant votre parcours vers l'enseignement supérieur.",
+            "ht-HT": "Swivi premye jenerasyon : Pataje an brèf kontèks fanmi oswa kominote w pou ede komite admisyon an konprann pakou w.",
+        },
+    },
+    {
+        "question_key": "shared_support_services_interest",
+        "applicant_type": "all",
+        "category": "program_choice",
+        "input_type": "multi_select",
+        "is_required": False,
+        "options_json": [
+            "International Student Visa Advising",
+            "Academic Writing & Language Support",
+            "Merit & Need-Based Financial Aid Advising",
+            "Undergraduate Research Mentorship",
+        ],
+        "prompt_text": "Optional: Select any campus student-support programs you would like information about:",
+        "prompt_translations": {
+            "fr-FR": "Facultatif : Sélectionnez les services d'accompagnement étudiant qui vous intéressent :",
+            "ht-HT": "Opsyonèl : Chwazi sèvis sipò sou kanpis la ou ta renmen resevwa enfòmasyon sou yo :",
+        },
+    },
+    {
+        "question_key": "shared_transfer_completed_college_terms",
+        "applicant_type": "transfer",
+        "category": "academic_history",
+        "input_type": "number",
+        "is_required": True,
+        "prompt_text": "Number of post-secondary college or university terms completed (or in progress) prior to intended transfer entry:",
+        "prompt_translations": {
+            "fr-FR": "Nombre de semestres ou trimestres universitaires complétés (ou en cours) avant votre entrée en transfert :",
+            "ht-HT": "Kantite sesyon kolèj oswa inivèsite ou deja konplete (oswa k ap fèt kounye a) anvan antre transfè ou :",
+        },
+    },
+    {
+        "question_key": "shared_transfer_syllabus_packet_ref",
+        "applicant_type": "transfer",
+        "category": "academic_history",
+        "input_type": "file_attachment",
+        "is_required": False,
+        "prompt_text": "Optional Transfer Attachment: Link a course syllabus or transcript checklist item for credit articulation review:",
+        "prompt_translations": {
+            "fr-FR": "Pièce jointe facultative (Transfert) : Associez un syllabus de cours ou relevé de votre liste de documents :",
+            "ht-HT": "Dokiman opsyonèl (Transfè) : Lye yon silabis kou oswa relve nòt nan lis dokiman ou :",
+        },
+    },
 ]
 
 
@@ -210,7 +271,7 @@ def seed_application_question_prompts(db: Session) -> Dict[str, int]:
     created_shared = 0
     created_inst = 0
 
-    for item in SHARED_QUESTION_PROMPTS:
+    for idx, item in enumerate(SHARED_QUESTION_PROMPTS):
         exists = (
             db.query(ApplicationQuestionPrompt)
             .filter(
@@ -225,6 +286,7 @@ def seed_application_question_prompts(db: Session) -> Dict[str, int]:
                     institution_id=None,
                     question_key=item["question_key"],
                     scope="shared",
+                    section_key=item.get("section_key", "university_questions"),
                     applicant_type=item["applicant_type"],
                     category=item["category"],
                     input_type=item["input_type"],
@@ -234,13 +296,19 @@ def seed_application_question_prompts(db: Session) -> Dict[str, int]:
                     word_limit=item.get("word_limit"),
                     char_limit=item.get("char_limit"),
                     is_required=item.get("is_required", True),
+                    allow_reuse=item.get("allow_reuse", True),
+                    conditional_rule=item.get("conditional_rule"),
+                    sort_order=idx,
                     academic_year="2026-2027",
                     verification_status="general_guideline",
                 )
             )
             created_shared += 1
+        else:
+            if item.get("conditional_rule") and not exists.conditional_rule:
+                exists.conditional_rule = item["conditional_rule"]
 
-    for item in INSTITUTION_SPECIFIC_PROMPTS:
+    for idx, item in enumerate(INSTITUTION_SPECIFIC_PROMPTS):
         inst = (
             db.query(Institution)
             .filter(Institution.official_name == item["institution_name"])
@@ -262,6 +330,7 @@ def seed_application_question_prompts(db: Session) -> Dict[str, int]:
                     institution_id=inst.id,
                     question_key=item["question_key"],
                     scope="institution_specific",
+                    section_key="university_questions",
                     applicant_type=item["applicant_type"],
                     category=item["category"],
                     input_type=item["input_type"],
@@ -271,11 +340,15 @@ def seed_application_question_prompts(db: Session) -> Dict[str, int]:
                     word_limit=item.get("word_limit"),
                     char_limit=item.get("char_limit"),
                     is_required=item.get("is_required", True),
+                    allow_reuse=False,
+                    sort_order=100 + idx,
                     academic_year="2026-2027",
                     verification_status="general_guideline",
                 )
             )
             created_inst += 1
+        else:
+            exists.allow_reuse = False
 
     db.commit()
     return {"shared_created": created_shared, "institution_specific_created": created_inst}

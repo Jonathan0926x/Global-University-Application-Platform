@@ -17,6 +17,8 @@ import {
   countryCodeToFlag,
   fetchInstitutionDetail,
   InstitutionAutocompleteItem,
+  isAbortLikeError,
+  SearchRequestSequencer,
 } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -64,6 +66,9 @@ export function UniversityAutocomplete({
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState<number>(-1);
   const [selectedItem, setSelectedItem] = useState<InstitutionAutocompleteItem | null>(null);
+  const sequencerRef = useRef<SearchRequestSequencer>(new SearchRequestSequencer());
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const effectiveCountryCodes =
     countryCodes && countryCodes.length > 0 ? countryCodes.join(",") : countryFilter;
@@ -121,54 +126,71 @@ export function UniversityAutocomplete({
     };
   }, [value, selectedItem?.id, items]);
 
-  // Debounce search input (260ms)
+  // Debounce search input (220ms)
   useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed === debouncedQuery) return;
     const timer = setTimeout(() => {
-      setDebouncedQuery(query.trim());
-    }, 260);
+      setDebouncedQuery(trimmed);
+    }, 220);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, debouncedQuery]);
 
-  // Fetch matching institutions when open or debouncedQuery changes
-  const runAutocompleteQuery = useCallback(async () => {
-    setLoading(true);
-    setFetchError(null);
-    setPage(1);
-    try {
-      const res = await autocompleteInstitutions({
-        q: debouncedQuery || undefined,
-        country_codes: effectiveCountryCodes || undefined,
-        accepts_first_year: acceptsFirstYear,
-        accepts_transfer: acceptsTransfer,
-        accepts_international: acceptsInternational,
-        page: 1,
-        page_size: 15,
-      });
-      setItems(res.items);
-      setTotal(res.total);
-      setHasMore(res.has_more);
-      setActiveIndex(res.items.length > 0 ? 0 : -1);
-    } catch {
-      setItems([]);
-      setHasMore(false);
-      setFetchError(
-        t("filter.fetch_error", "Could not reach the university catalog service. Please retry.")
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [
-    debouncedQuery,
-    effectiveCountryCodes,
-    acceptsFirstYear,
-    acceptsTransfer,
-    acceptsInternational,
-    t,
-  ]);
+  useEffect(() => {
+    const seq = sequencerRef.current;
+    return () => seq.cancelActive();
+  }, []);
+
+  // Fetch matching institutions when open or debouncedQuery changes with AbortController cancellation
+  const runAutocompleteQuery = useCallback(
+    async (bypassCache = false) => {
+      const { seq, signal } = sequencerRef.current.next();
+      setLoading(true);
+      setFetchError(null);
+      setPage(1);
+      try {
+        const res = await autocompleteInstitutions(
+          {
+            q: debouncedQuery || undefined,
+            country_codes: effectiveCountryCodes || undefined,
+            accepts_first_year: acceptsFirstYear,
+            accepts_transfer: acceptsTransfer,
+            accepts_international: acceptsInternational,
+            page: 1,
+            page_size: 15,
+          },
+          { signal, bypassCache }
+        );
+        if (!sequencerRef.current.isLatest(seq)) return;
+        setItems(res.items);
+        setTotal(res.total);
+        setHasMore(res.has_more);
+        setActiveIndex(res.items.length > 0 ? 0 : -1);
+      } catch (err) {
+        if (isAbortLikeError(err) || !sequencerRef.current.isLatest(seq)) return;
+        setItems([]);
+        setHasMore(false);
+        setFetchError(
+          tRef.current("filter.fetch_error", "Could not reach the university catalog service. Please retry.")
+        );
+      } finally {
+        if (sequencerRef.current.isLatest(seq)) {
+          setLoading(false);
+        }
+      }
+    },
+    [
+      debouncedQuery,
+      effectiveCountryCodes,
+      acceptsFirstYear,
+      acceptsTransfer,
+      acceptsInternational,
+    ]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
-    runAutocompleteQuery();
+    runAutocompleteQuery(false);
   }, [isOpen, runAutocompleteQuery]);
 
   const handleLoadMore = async (e: React.MouseEvent) => {
@@ -382,7 +404,7 @@ export function UniversityAutocomplete({
                 type="button"
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  runAutocompleteQuery();
+                  runAutocompleteQuery(true);
                 }}
                 className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
               >
@@ -394,7 +416,7 @@ export function UniversityAutocomplete({
             <div className="p-6 text-center space-y-1.5">
               <Building2 className="h-6 w-6 text-zinc-400 mx-auto" />
               <p className="text-xs font-semibold text-zinc-800">
-                {t("ac.empty_title", "No matching universities found")}
+                {t("ac.empty_title", "No universities found")}
               </p>
               <p className="text-[11px] text-zinc-500">
                 {t("ac.empty_hint", "Try searching by official name, unaccented spelling, city, or 2-letter country code (e.g., FR, CA, HT).")}

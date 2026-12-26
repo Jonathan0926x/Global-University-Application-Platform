@@ -16,6 +16,7 @@ from app.api.v1.financial import router as financial_router
 from app.api.v1.credentials import router as credentials_router
 from app.api.v1.workspace import router as workspace_router
 from app.api.v1.pathway_os import router as pathway_os_router
+from app.api.v1.submission import router as submission_router
 
 api_router = APIRouter()
 
@@ -33,6 +34,7 @@ api_router.include_router(credentials_router)
 api_router.include_router(applications_router)
 api_router.include_router(workspace_router)
 api_router.include_router(pathway_os_router)
+api_router.include_router(submission_router)
 api_router.include_router(preferences_router)
 api_router.include_router(documents_router)
 api_router.include_router(counselor_router)

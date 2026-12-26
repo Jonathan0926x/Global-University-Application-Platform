@@ -953,6 +953,14 @@ function FirstYearStudentOsContent() {
                         {app.readiness_pct}%
                       </span>
                     </div>
+                    <Link
+                      href={`/applications/${app.id}/builder`}
+                      data-testid={`open-native-builder-${app.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:bg-indigo-700"
+                    >
+                      <Send className="h-3 w-3" />
+                      <span>{t("builder.open_btn", "Open Native Application Builder")}</span>
+                    </Link>
                     <button
                       type="button"
                       onClick={async () => {

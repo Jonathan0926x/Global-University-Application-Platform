@@ -83,6 +83,11 @@ class ApplicationQuestionPrompt(Base):
     word_limit = Column(Integer, nullable=True)
     char_limit = Column(Integer, nullable=True)
     is_required = Column(Boolean, default=True, nullable=False)
+    section_key = Column(String(50), default="university_questions", nullable=False)
+    conditional_rule = Column(JSONB, nullable=True)
+    allow_reuse = Column(Boolean, default=True, nullable=False)
+    help_text = Column(Text, nullable=True)
+    sort_order = Column(Integer, default=0, nullable=False)
     academic_year = Column(String(9), default="2026-2027", nullable=False)
     source_url = Column(Text, nullable=True)
     verification_status = Column(String(30), default="general_guideline", nullable=False)
@@ -121,6 +126,11 @@ class StudentQuestionResponse(Base):
     question_key = Column(String(120), nullable=False, index=True)
     response_text = Column(Text, nullable=True)
     response_json = Column(JSONB, nullable=True)
+    document_record_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("student_document_records.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     is_reused_from_shared = Column(Boolean, default=False, nullable=False)
     status = Column(String(20), default="draft", nullable=False)  # draft | completed
     updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
@@ -227,6 +237,16 @@ class ApplicationRecommendation(Base):
     requested_at = Column(DateTime(timezone=True), nullable=True)
     completed_at = Column(DateTime(timezone=True), nullable=True)
     notes = Column(Text, nullable=True)
+
+    # Confidential Recommender Invitation & Isolated Portal Submission (Section 6.6)
+    is_confidential = Column(Boolean, default=True, nullable=False)
+    student_waived_right_of_access = Column(Boolean, default=True, nullable=False)
+    invite_token_hash = Column(String(128), nullable=True, unique=True, index=True)
+    invite_expires_at = Column(DateTime(timezone=True), nullable=True)
+    confidential_letter_text = Column(Text, nullable=True)
+    recommender_signature = Column(String(200), nullable=True)
+    submitted_via_uniglobe = Column(Boolean, default=False, nullable=False)
+
     updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
 
     recommender = relationship("StudentRecommender")

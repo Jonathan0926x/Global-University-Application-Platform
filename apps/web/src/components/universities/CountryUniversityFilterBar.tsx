@@ -94,6 +94,16 @@ export function CountryUniversityFilterBar({
       );
       return matchingSelected.length;
     }
+    if (autocompleteTotal > 0) return autocompleteTotal;
+    if (catalogCountries.length > 0) {
+      if (countryCodes.length === 0) {
+        return catalogCountries.reduce((acc, c) => acc + (c.count || 0), 0);
+      }
+      const ccSet = new Set(countryCodes.map((c) => c.toUpperCase()));
+      return catalogCountries
+        .filter((c) => ccSet.has(c.code.toUpperCase()))
+        .reduce((acc, c) => acc + (c.count || 0), 0);
+    }
     return autocompleteTotal;
   }, [
     isConflict,
@@ -102,6 +112,7 @@ export function CountryUniversityFilterBar({
     countryCodes,
     selectedUniversities,
     autocompleteTotal,
+    catalogCountries,
   ]);
 
   const handleClearAll = () => {

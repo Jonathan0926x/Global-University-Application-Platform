@@ -779,3 +779,140 @@ test("Pathway Redirects, Route Guards, and Strict Navigation Separation: First-Y
   assert.equal(FIRST_YEAR_OS_TOOLS.some((t) => t.href.startsWith("/transfer")), false);
   assert.equal(TRANSFER_OS_TOOLS.some((t) => t.href.startsWith("/first-year")), false);
 });
+
+test("PublicCatalogSearchCache: deduplicates concurrent requests, caches TTL hits, cancels via AbortController, and surfaces retryable timeouts/errors", async () => {
+  const {
+    CatalogSearchError,
+    isAbortLikeError,
+    PublicCatalogSearchCache,
+    SearchRequestSequencer,
+  } = await import("./catalog-search-client.ts");
+
+  // 1. Concurrent identical requests share a single underlying network call + subsequent call hits TTL cache
+  let fetchCalls = 0;
+  const cache = new PublicCatalogSearchCache({
+    ttlMs: 30_000,
+    maxEntries: 3,
+    defaultTimeoutMs: 500,
+    fetchImpl: async (input) => {
+      fetchCalls += 1;
+      await new Promise((r) => setTimeout(r, 25));
+      return new Response(
+        JSON.stringify({ url: String(input), total: 42, items: [{ id: "u1" }] }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    },
+  });
+
+  const targetUrl = "https://api.uniglobe.edu/api/v1/institutions/autocomplete?q=Harvard&page=1&page_size=15";
+  const [r1, r2, r3] = await Promise.all([
+    cache.fetchJson<{ total: number }>(targetUrl),
+    cache.fetchJson<{ total: number }>(targetUrl),
+    cache.fetchJson<{ total: number }>(targetUrl),
+  ]);
+  assert.equal(fetchCalls, 1, "Concurrent identical queries must share one in-flight fetch");
+  assert.equal(r1.total, 42);
+  assert.equal(r2.total, 42);
+  assert.equal(r3.total, 42);
+
+  // Repeat call is served synchronously from TTL memory cache in <5 ms with 0 extra network fetches
+  const t0 = performance.now();
+  const cachedHit = await cache.fetchJson<{ total: number }>(targetUrl);
+  const elapsedMs = performance.now() - t0;
+  assert.equal(cachedHit.total, 42);
+  assert.equal(fetchCalls, 1);
+  assert.ok(elapsedMs < 15, `Expected instant cache hit (<15ms), got ${elapsedMs.toFixed(2)}ms`);
+
+  // 2. AbortController cancellation rejects cancelled caller with abort error without breaking sibling caller
+  let slowCalls = 0;
+  const abortCache = new PublicCatalogSearchCache({
+    ttlMs: 30_000,
+    defaultTimeoutMs: 1_000,
+    fetchImpl: async () => {
+      slowCalls += 1;
+      await new Promise((r) => setTimeout(r, 60));
+      return new Response(JSON.stringify({ total: 7 }), { status: 200 });
+    },
+  });
+
+  const abortCtrl = new AbortController();
+  const abortedPromise = abortCache.fetchJson<{ total: number }>(
+    "https://api.uniglobe.edu/api/v1/institutions/autocomplete?q=Montreal",
+    { signal: abortCtrl.signal }
+  );
+  const survivingPromise = abortCache.fetchJson<{ total: number }>(
+    "https://api.uniglobe.edu/api/v1/institutions/autocomplete?q=Montreal"
+  );
+  setTimeout(() => abortCtrl.abort(), 10);
+
+  await assert.rejects(
+    () => abortedPromise,
+    (err: unknown) => {
+      assert.ok(err instanceof CatalogSearchError);
+      assert.equal(err.kind, "aborted");
+      assert.equal(err.retryable, false);
+      assert.equal(isAbortLikeError(err), true);
+      return true;
+    }
+  );
+  const survivingResult = await survivingPromise;
+  assert.equal(survivingResult.total, 7);
+  assert.equal(slowCalls, 1);
+
+  // 3. Timeout surfaces retryable CatalogSearchError('timeout') instead of hanging spinner forever
+  const timeoutCache = new PublicCatalogSearchCache({
+    ttlMs: 5_000,
+    defaultTimeoutMs: 35,
+    fetchImpl: async (_url, init) => {
+      await new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          const domErr = new Error("Aborted");
+          domErr.name = "AbortError";
+          reject(domErr);
+        });
+      });
+      return new Response("{}", { status: 200 });
+    },
+  });
+
+  await assert.rejects(
+    () => timeoutCache.fetchJson("https://api.uniglobe.edu/api/v1/institutions/autocomplete?q=SlowColdStart"),
+    (err: unknown) => {
+      assert.ok(err instanceof CatalogSearchError);
+      assert.equal(err.kind, "timeout");
+      assert.equal(err.retryable, true);
+      assert.equal(isAbortLikeError(err), false);
+      return true;
+    }
+  );
+
+  // 4. HTTP 503 surfaces retryable HTTP error (never silently returns 0 universities!)
+  const errorCache = new PublicCatalogSearchCache({
+    fetchImpl: async () => new Response("Service Unavailable", { status: 503 }),
+  });
+  await assert.rejects(
+    () => errorCache.fetchJson("https://api.uniglobe.edu/api/v1/institutions/autocomplete?q=Sorbonne"),
+    (err: unknown) => {
+      assert.ok(err instanceof CatalogSearchError);
+      assert.equal(err.kind, "http");
+      assert.equal(err.status, 503);
+      assert.equal(err.retryable, true);
+      return true;
+    }
+  );
+
+  // 5. SearchRequestSequencer cancels superseded requests and rejects stale out-of-order responses
+  const sequencer = new SearchRequestSequencer();
+  const req1 = sequencer.next();
+  assert.equal(req1.signal.aborted, false);
+  assert.equal(sequencer.isLatest(req1.seq), true);
+
+  const req2 = sequencer.next();
+  assert.equal(req1.signal.aborted, true, "New keystroke search must abort previous in-flight signal");
+  assert.equal(sequencer.isLatest(req1.seq), false, "Out-of-order response from req1 must be ignored");
+  assert.equal(sequencer.isLatest(req2.seq), true);
+
+  sequencer.cancelActive();
+  assert.equal(req2.signal.aborted, true);
+  assert.equal(sequencer.isLatest(req2.seq), false);
+});

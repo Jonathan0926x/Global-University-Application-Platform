@@ -42,6 +42,11 @@ from app.models.workspace import (
     StudentDocumentRecord,
     ApplicationDocumentLink,
 )
+from app.models.submission import (
+    UniversitySubmissionIntegration,
+    ApplicationSubmissionAttempt,
+    ApplicationSubmissionReceipt,
+)
 
 __all__ = [
     "Base",
@@ -100,4 +105,7 @@ __all__ = [
     "ApplicationRecommendation",
     "StudentDocumentRecord",
     "ApplicationDocumentLink",
+    "UniversitySubmissionIntegration",
+    "ApplicationSubmissionAttempt",
+    "ApplicationSubmissionReceipt",
 ]

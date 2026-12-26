@@ -100,9 +100,10 @@ class Institution(Base):
     accepts_first_year = Column(Boolean, default=True)
     accepts_international = Column(Boolean, default=True)
 
-    # Vector embedding & Full-Text Search
+    # Vector embedding, Full-Text Search & Pre-normalized Trigram Search Text
     embedding = Column(Vector(1536), nullable=True)
     search_vector = Column(TSVECTOR, nullable=True)
+    search_text = Column(Text, nullable=True)
 
     # Data quality & verification
     data_completeness_score = Column(Numeric(3, 2), default=0.0)
