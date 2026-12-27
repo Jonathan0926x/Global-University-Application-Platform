@@ -972,3 +972,448 @@ test("Clean Application Workspace & Single Destination Action UI: removes APPLIC
   assert.equal(operationsSrc.includes("ops-tab-destinations"), true);
   assert.equal(operationsSrc.includes("ops-destinations-panel"), true);
 });
+
+function buildSyntheticTestJwt(payload: Record<string, unknown>): string {
+  const b64url = (obj: Record<string, unknown>) =>
+    Buffer.from(JSON.stringify(obj), "utf8")
+      .toString("base64")
+      .replace(/=+$/g, "")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_");
+  return `${b64url({ alg: "HS256", typ: "JWT" })}.${b64url(payload)}.synthetic_sig_bytes`;
+}
+
+test("Login Request Client: 15s timeout, unreachable API, HTTP 400/401/403/422/429/500, duplicate-submit gate, and First-Year vs Transfer redirects", async () => {
+  const {
+    executeLoginRequest,
+    extractSafeApiErrorDetail,
+    LOGIN_REQUEST_TIMEOUT_MS,
+    LoginClientError,
+    LoginSubmissionGate,
+  } = await import("./auth-client.ts");
+
+  assert.equal(LOGIN_REQUEST_TIMEOUT_MS, 15_000, "Login request timeout must be strictly 15 seconds");
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const validJwt = buildSyntheticTestJwt({
+    sub: "local_user_123",
+    email: "nadine@uniglobe.edu",
+    role: "student",
+    iss: "uniglobe-auth",
+    iat: nowSec,
+    exp: nowSec + 3600,
+  });
+
+  // 1. Successful First-Year login -> redirects to /first-year & normalizes email
+  let sentBody: Record<string, unknown> | null = null;
+  const fyOutcome = await executeLoginRequest({
+    email: "  Nadine@UniGlobe.edu ",
+    password: "HaitiScholar!2026",
+    apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+    fetchImpl: async (_url, init) => {
+      sentBody = JSON.parse(String(init?.body));
+      return new Response(
+        JSON.stringify({
+          access_token: validJwt,
+          token_type: "bearer",
+          authenticated: true,
+          applicant_type: "first_year",
+          requires_pathway_selection: false,
+          portal_route: "/first-year",
+          user: {
+            id: "11111111-1111-4111-8111-111111111111",
+            email: "nadine@uniglobe.edu",
+            first_name: "Nadine",
+            last_name: "Pierre",
+            role: "student",
+            preferred_language: "fr-FR",
+            applicant_type: "first_year",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    },
+  });
+  assert.deepEqual(sentBody, { email: "nadine@uniglobe.edu", password: "HaitiScholar!2026" });
+  assert.equal(fyOutcome.destination, "/first-year");
+  assert.equal(fyOutcome.applicantType, "first_year");
+  assert.equal(fyOutcome.user.firstName, "Nadine");
+
+  // 2. Successful Transfer login -> redirects to /transfer
+  const trOutcome = await executeLoginRequest({
+    email: "marc@uniglobe.edu",
+    password: "HaitiScholar!2026",
+    apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify({
+          access_token: validJwt,
+          token_type: "bearer",
+          authenticated: true,
+          applicant_type: "transfer",
+          requires_pathway_selection: false,
+          portal_route: "/transfer",
+          user: {
+            id: "22222222-2222-4222-8222-222222222222",
+            email: "marc@uniglobe.edu",
+            role: "student",
+            preferred_language: "ht-HT",
+            applicant_type: "transfer",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ),
+  });
+  assert.equal(trOutcome.destination, "/transfer");
+  assert.equal(trOutcome.applicantType, "transfer");
+
+  // 3. Invalid credentials (HTTP 401) -> non-retryable clear error
+  await assert.rejects(
+    () =>
+      executeLoginRequest({
+        email: "marc@uniglobe.edu",
+        password: "WrongPassword1!",
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ detail: "Invalid email or password." }), { status: 401 }),
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof LoginClientError);
+      assert.equal(err.kind, "invalid_credentials");
+      assert.equal(err.status, 401);
+      assert.equal(err.retryable, false);
+      assert.equal(err.message, "Invalid email or password.");
+      return true;
+    }
+  );
+
+  // 4. Backend unavailable (network failure) -> retryable 'unreachable' error
+  await assert.rejects(
+    () =>
+      executeLoginRequest({
+        email: "marc@uniglobe.edu",
+        password: "HaitiScholar!2026",
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        fetchImpl: async () => {
+          throw new TypeError("Failed to fetch");
+        },
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof LoginClientError);
+      assert.equal(err.kind, "unreachable");
+      assert.equal(err.retryable, true);
+      return true;
+    }
+  );
+
+  // 5. Request timeout via AbortController -> retryable 'timeout' error (never hangs forever)
+  await assert.rejects(
+    () =>
+      executeLoginRequest({
+        email: "marc@uniglobe.edu",
+        password: "HaitiScholar!2026",
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        timeoutMs: 40,
+        fetchImpl: async (_url, init) =>
+          await new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              const abortErr = new Error("The operation was aborted.");
+              abortErr.name = "AbortError";
+              reject(abortErr);
+            });
+          }),
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof LoginClientError);
+      assert.equal(err.kind, "timeout");
+      assert.equal(err.retryable, true);
+      assert.match(err.message, /timed out/i);
+      return true;
+    }
+  );
+
+  // 6. HTTP 500 / 503, 403, 429, and 422 Pydantic validation array handling
+  await assert.rejects(
+    () =>
+      executeLoginRequest({
+        email: "marc@uniglobe.edu",
+        password: "HaitiScholar!2026",
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ detail: "psycopg.OperationalError: sqlalchemy traceback" }), {
+            status: 500,
+          }),
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof LoginClientError);
+      assert.equal(err.kind, "server_error");
+      assert.equal(err.status, 500);
+      assert.equal(err.retryable, true);
+      assert.equal(err.message.toLowerCase().includes("sqlalchemy"), false);
+      return true;
+    }
+  );
+
+  await assert.rejects(
+    () =>
+      executeLoginRequest({
+        email: "suspended@uniglobe.edu",
+        password: "HaitiScholar!2026",
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ detail: "Account is inactive or suspended." }), {
+            status: 403,
+          }),
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof LoginClientError);
+      assert.equal(err.kind, "forbidden");
+      assert.equal(err.status, 403);
+      assert.equal(err.retryable, false);
+      return true;
+    }
+  );
+
+  await assert.rejects(
+    () =>
+      executeLoginRequest({
+        email: "ratelimited@uniglobe.edu",
+        password: "HaitiScholar!2026",
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ detail: "Too many requests." }), { status: 429 }),
+      }),
+    (err: unknown) => {
+      assert.ok(err instanceof LoginClientError);
+      assert.equal(err.kind, "rate_limited");
+      assert.equal(err.status, 429);
+      assert.equal(err.retryable, true);
+      return true;
+    }
+  );
+
+  // FastAPI 422 array detail is normalized to a clean string (never passes raw objects to React JSX)
+  const msg422 = extractSafeApiErrorDetail(
+    {
+      detail: [
+        {
+          type: "value_error",
+          loc: ["body", "email"],
+          msg: "Value error, Invalid email domain.",
+        },
+      ],
+    },
+    "Fallback"
+  );
+  assert.equal(typeof msg422, "string");
+  assert.equal(msg422, "Invalid email domain.");
+
+  // 7. Synchronous duplicate-submission guard prevents double-clicks and releases in finally
+  const gate = new LoginSubmissionGate();
+  let networkCalls = 0;
+  const runGuardedSubmit = async () => {
+    if (!gate.tryAcquire()) return "duplicate_blocked";
+    try {
+      return await executeLoginRequest({
+        email: "marc@uniglobe.edu",
+        password: "HaitiScholar!2026",
+        apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+        fetchImpl: async () => {
+          networkCalls += 1;
+          await new Promise((r) => setTimeout(r, 25));
+          return new Response(
+            JSON.stringify({
+              access_token: validJwt,
+              user: { id: "u2", email: "marc@uniglobe.edu", role: "student" },
+              applicant_type: "transfer",
+            }),
+            { status: 200 }
+          );
+        },
+      });
+    } finally {
+      gate.release();
+    }
+  };
+
+  const [firstAttempt, secondConcurrentAttempt] = await Promise.all([
+    runGuardedSubmit(),
+    runGuardedSubmit(),
+  ]);
+  assert.notEqual(firstAttempt, "duplicate_blocked");
+  assert.equal(secondConcurrentAttempt, "duplicate_blocked");
+  assert.equal(networkCalls, 1, "Concurrent duplicate login submit must not fire a second POST");
+  assert.equal(gate.isLocked(), false, "Submission gate must always unlock in finally");
+});
+
+test("Session Validation, Stale Authenticated Nav Isolation, and Production API URL Localhost Guard", async () => {
+  const { ApiConfigurationError, resolveApiBaseUrl } = await import("./api-config.ts");
+  const { inspectJwtToken } = await import("./auth/index.ts");
+  const { shouldShowAuthenticatedNavigation, verifyStoredSession } = await import("./auth-client.ts");
+
+  const nowMs = 1_800_000_000_000;
+  const nowSec = Math.floor(nowMs / 1000);
+
+  const liveJwt = buildSyntheticTestJwt({
+    sub: "local_abc",
+    email: "student@uniglobe.edu",
+    role: "student",
+    exp: nowSec + 1800,
+  });
+  const expiredJwt = buildSyntheticTestJwt({
+    sub: "local_abc",
+    email: "student@uniglobe.edu",
+    role: "student",
+    exp: nowSec - 10,
+  });
+
+  // 1. JWT inspection catches expired and malformed tokens immediately
+  assert.equal(inspectJwtToken(liveJwt, { nowMs, allowDevMockTokens: false }).valid, true);
+  const expCheck = inspectJwtToken(expiredJwt, { nowMs, allowDevMockTokens: false });
+  assert.equal(expCheck.valid, false);
+  assert.equal(expCheck.isExpired, true);
+  assert.equal(inspectJwtToken("not-a-jwt", { nowMs, allowDevMockTokens: false }).valid, false);
+
+  // 2. Cached user object alone (or with expired JWT) is rejected & cleared immediately
+  let clearedCount = 0;
+  const staleNoToken = await verifyStoredSession({
+    rawToken: null,
+    storedUser: { id: "u1", email: "stale@uniglobe.edu", role: "student", applicantType: "transfer" },
+    nowMs,
+    allowDevMockTokens: false,
+    onClearInvalidSession: () => {
+      clearedCount += 1;
+    },
+  });
+  assert.equal(staleNoToken.status, "invalid");
+  assert.equal(clearedCount, 1);
+
+  const staleExpired = await verifyStoredSession({
+    rawToken: expiredJwt,
+    storedUser: { id: "u1", email: "stale@uniglobe.edu", role: "student", applicantType: "transfer" },
+    nowMs,
+    allowDevMockTokens: false,
+    onClearInvalidSession: () => {
+      clearedCount += 1;
+    },
+  });
+  assert.equal(staleExpired.status, "invalid");
+  assert.equal(clearedCount, 2);
+
+  // 3. Server 401 on /session clears stale session (fixing the previous fetchAuthSession()->null leak!)
+  const serverRejected = await verifyStoredSession({
+    rawToken: liveJwt,
+    storedUser: { id: "u1", email: "stale@uniglobe.edu", role: "student", applicantType: "transfer" },
+    apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+    nowMs,
+    allowDevMockTokens: false,
+    onClearInvalidSession: () => {
+      clearedCount += 1;
+    },
+    fetchImpl: async () => new Response(JSON.stringify({ detail: "Invalid credentials" }), { status: 401 }),
+  });
+  assert.equal(serverRejected.status, "invalid");
+  assert.equal(clearedCount, 3);
+
+  // 4. Transient 503 / network hiccup does NOT clear a locally valid unexpired JWT
+  const transientOutage = await verifyStoredSession({
+    rawToken: liveJwt,
+    storedUser: { id: "u1", email: "live@uniglobe.edu", role: "student", applicantType: "transfer" },
+    apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+    nowMs,
+    allowDevMockTokens: false,
+    onClearInvalidSession: () => {
+      clearedCount += 1;
+    },
+    fetchImpl: async () => new Response("Service Unavailable", { status: 503 }),
+  });
+  assert.equal(transientOutage.status, "unreachable");
+  assert.equal(clearedCount, 3, "Transient 503 must not unnecessarily log out a student with an unexpired JWT");
+
+  // 5. Valid existing session redirects First-Year -> /first-year and Transfer -> /transfer
+  const validExisting = await verifyStoredSession({
+    rawToken: liveJwt,
+    storedUser: { id: "u1", email: "live@uniglobe.edu", role: "student", applicantType: "transfer" },
+    apiBaseUrl: "https://uniglobe-api.onrender.com/api/v1",
+    nowMs,
+    allowDevMockTokens: false,
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify({
+          authenticated: true,
+          has_profile: true,
+          applicant_type: "transfer",
+          requires_pathway_selection: false,
+          portal_route: "/transfer",
+          user: {
+            id: "u1",
+            email: "live@uniglobe.edu",
+            role: "student",
+            applicant_type: "transfer",
+          },
+        }),
+        { status: 200 }
+      ),
+  });
+  assert.equal(validExisting.status, "valid");
+  if (validExisting.status === "valid") {
+    assert.equal(validExisting.destination, "/transfer");
+  }
+
+  // 6. Authenticated navigation is NEVER exposed on unauthenticated auth routes (/login, /register, /forgot-password, /reset-password)
+  for (const authRoute of ["/login", "/register", "/forgot-password", "/reset-password"]) {
+    assert.equal(
+      shouldShowAuthenticatedNavigation({
+        pathname: authRoute,
+        hasValidatedRealToken: true,
+        isAuthenticated: true,
+      }),
+      false,
+      `Authenticated Student OS header must never be displayed on ${authRoute}`
+    );
+  }
+  assert.equal(
+    shouldShowAuthenticatedNavigation({
+      pathname: "/transfer",
+      hasValidatedRealToken: true,
+      isAuthenticated: true,
+    }),
+    true
+  );
+
+  // 7. Production API URL resolver rejects missing or localhost fallback on public production domains
+  assert.throws(
+    () =>
+      resolveApiBaseUrl({
+        envApiUrl: "",
+        nodeEnv: "production",
+        browserHostname: "global-university-application-platf.vercel.app",
+      }),
+    ApiConfigurationError
+  );
+  assert.throws(
+    () =>
+      resolveApiBaseUrl({
+        envApiUrl: "http://127.0.0.1:8000/api/v1",
+        nodeEnv: "production",
+        browserHostname: "global-university-application-platf.vercel.app",
+      }),
+    ApiConfigurationError
+  );
+  assert.equal(
+    resolveApiBaseUrl({
+      envApiUrl: "https://uniglobe-api.onrender.com/",
+      nodeEnv: "production",
+      browserHostname: "global-university-application-platf.vercel.app",
+    }),
+    "https://uniglobe-api.onrender.com/api/v1"
+  );
+  assert.equal(
+    resolveApiBaseUrl({
+      envApiUrl: "",
+      nodeEnv: "production",
+      browserHostname: "127.0.0.1",
+    }),
+    "http://127.0.0.1:8000/api/v1"
+  );
+});

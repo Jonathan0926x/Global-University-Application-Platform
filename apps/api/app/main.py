@@ -25,42 +25,80 @@ logger = logging.getLogger("uniglobe.api")
 
 _RATE_LIMIT_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
 
+# Expected current Alembic head revision. If the database is already at this revision
+# (e.g. migrated by Render preDeployCommand), lifespan skips importing Alembic's
+# autogenerate plugin stack on routine restarts/cold starts while still running
+# `alembic upgrade head` automatically whenever the DB revision differs or is missing.
+EXPECTED_ALEMBIC_HEAD = "b3e9d4c18a22"
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     env = (settings.ENVIRONMENT or "development").strip().lower()
+    inst_count = 0
     if env not in ("test", "testing"):
         try:
-            from alembic import command as alembic_command
-            from alembic.config import Config as AlembicConfig
-            from sqlalchemy import func
-            from app.ingestion.production_catalog_bootstrap import bootstrap_production_catalog
+            from sqlalchemy import func, text
             from app.models.institution import Institution
             from app.models.workspace import ApplicationQuestionPrompt
 
-            api_root = os.path.realpath(os.path.join(os.path.dirname(__file__), ".."))
-            alembic_cfg = AlembicConfig(os.path.join(api_root, "alembic.ini"))
-            alembic_cfg.set_main_option("script_location", os.path.join(api_root, "alembic"))
-            alembic_command.upgrade(alembic_cfg, "head")
+            db_boot = SessionLocal()
+            current_rev = None
+            try:
+                try:
+                    current_rev = db_boot.execute(
+                        text("SELECT version_num FROM alembic_version LIMIT 1")
+                    ).scalar()
+                except Exception:
+                    db_boot.rollback()
+                    current_rev = None
+            finally:
+                db_boot.close()
+
+            if current_rev != EXPECTED_ALEMBIC_HEAD:
+                from alembic import command as alembic_command
+                from alembic.config import Config as AlembicConfig
+
+                logger.info(
+                    "Applying Alembic migrations on startup (current=%s, target=%s)...",
+                    current_rev,
+                    EXPECTED_ALEMBIC_HEAD,
+                )
+                api_root = os.path.realpath(os.path.join(os.path.dirname(__file__), ".."))
+                alembic_cfg = AlembicConfig(os.path.join(api_root, "alembic.ini"))
+                alembic_cfg.set_main_option("script_location", os.path.join(api_root, "alembic"))
+                alembic_command.upgrade(alembic_cfg, "head")
 
             db_boot = SessionLocal()
             try:
-                inst_count = db_boot.query(func.count(Institution.id)).filter(Institution.is_published == True).scalar() or 0
+                inst_count = (
+                    db_boot.query(func.count(Institution.id))
+                    .filter(Institution.is_published == True)
+                    .scalar()
+                    or 0
+                )
                 prompt_count = db_boot.query(func.count(ApplicationQuestionPrompt.id)).scalar() or 0
                 if inst_count < 7400 or prompt_count == 0:
-                    logger.info("Running idempotent production catalog bootstrap (current published=%d)...", inst_count)
+                    from app.ingestion.production_catalog_bootstrap import bootstrap_production_catalog
+
+                    logger.info(
+                        "Running idempotent production catalog bootstrap (current published=%d)...",
+                        inst_count,
+                    )
                     stats = bootstrap_production_catalog(db_boot)
+                    inst_count = int(stats.get("published_institutions") or inst_count)
                     logger.info("Production catalog bootstrap complete: %s", stats)
             finally:
                 db_boot.close()
         except Exception as exc:
             logger.exception("Production startup migration/catalog check warning: %s", exc)
 
-    db = SessionLocal()
-    try:
-        seed_sample_institutions_if_empty(db)
-    finally:
-        db.close()
+    if inst_count == 0:
+        db = SessionLocal()
+        try:
+            seed_sample_institutions_if_empty(db)
+        finally:
+            db.close()
 
     sweep_task = None
     if settings.ENABLE_AUTOMATED_EXPIRY_SWEEPS:

@@ -21,6 +21,8 @@ import {
   User,
 } from "lucide-react";
 import { auth } from "@/lib/auth";
+import { resolveApiBaseUrl } from "@/lib/api-config";
+import { extractSafeApiErrorDetail, LOGIN_REQUEST_TIMEOUT_MS } from "@/lib/auth-client";
 import { CountryItem, countryCodeToFlag, fetchCountries } from "@/lib/api-client";
 import {
   evaluatePasswordStrength,
@@ -30,8 +32,6 @@ import {
   validateRegistrationInput,
 } from "@/lib/pathway-routing";
 import { useI18n } from "@/lib/i18n/context";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
 
 const FALLBACK_COUNTRIES: Array<{ code: string; name: string }> = [
   { code: "HT", name: "Haiti" },
@@ -162,10 +162,18 @@ function RegisterFormContent() {
 
     setFieldErrors({});
     setSubmitting(true);
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, LOGIN_REQUEST_TIMEOUT_MS);
     try {
-      const res = await fetch(`${API_BASE}/auth/register`, {
+      const apiBase = resolveApiBaseUrl();
+      const res = await fetch(`${apiBase}/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           email: email.trim(),
           password,
@@ -186,13 +194,9 @@ function RegisterFormContent() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const detail =
-          typeof data?.detail === "string"
-            ? data.detail
-            : Array.isArray(data?.detail)
-              ? data.detail[0]?.msg || t("auth.register_failed", "Registration failed.")
-              : t("auth.register_failed", "Registration failed.");
-        setError(detail);
+        setError(
+          extractSafeApiErrorDetail(data, t("auth.register_failed", "Registration failed."))
+        );
         return;
       }
 
@@ -218,9 +222,21 @@ function RegisterFormContent() {
         portalRouteFromServer: data.portal_route,
       });
       router.push(destination);
-    } catch {
-      setError(t("auth.network_error", "Network error. Please verify the API is reachable."));
+    } catch (err) {
+      if (timedOut) {
+        setError(
+          t(
+            "auth.login_timeout",
+            "Request timed out after 15 seconds. The authentication server may be waking up or restarting — please try again."
+          )
+        );
+      } else if (err instanceof Error && err.name === "ApiConfigurationError") {
+        setError(err.message);
+      } else {
+        setError(t("auth.network_error", "Network error. Please verify the API is reachable."));
+      }
     } finally {
+      clearTimeout(timer);
       setSubmitting(false);
     }
   };

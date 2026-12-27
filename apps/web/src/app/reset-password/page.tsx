@@ -4,9 +4,9 @@ import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Lock, CheckCircle2, AlertCircle } from "lucide-react";
+import { resolveApiBaseUrl } from "@/lib/api-config";
+import { extractSafeApiErrorDetail, LOGIN_REQUEST_TIMEOUT_MS } from "@/lib/auth-client";
 import { useI18n } from "@/lib/i18n/context";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
 
 function ResetPasswordForm() {
   const params = useSearchParams();
@@ -21,19 +21,34 @@ function ResetPasswordForm() {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
+    const ctrl = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      ctrl.abort();
+    }, LOGIN_REQUEST_TIMEOUT_MS);
     try {
-      const res = await fetch(`${API_BASE}/auth/reset-password`, {
+      const apiBase = resolveApiBaseUrl();
+      const res = await fetch(`${apiBase}/auth/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, new_password: newPassword }),
+        signal: ctrl.signal,
+        body: JSON.stringify({ token: token.trim(), new_password: newPassword }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data?.detail || "Invalid or expired token.");
+        setError(extractSafeApiErrorDetail(data, "Invalid or expired token."));
         return;
       }
       setDone(true);
+    } catch {
+      setError(
+        timedOut
+          ? "Request timed out after 15 seconds. Please try again."
+          : "Unable to reach the authentication server. Please try again."
+      );
     } finally {
+      clearTimeout(timer);
       setSubmitting(false);
     }
   };

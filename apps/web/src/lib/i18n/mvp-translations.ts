@@ -2296,4 +2296,32 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
     "fr-FR": "Déclarer une soumission externe",
     "ht-HT": "Deklare Soumisyon Ekstèn",
   },
+  "auth.signing_in": {
+    "en-US": "Signing in...",
+    "fr-FR": "Connexion en cours...",
+    "ht-HT": "Koneksyon an ap fèt...",
+  },
+  "auth.checking_session": {
+    "en-US": "Checking active session...",
+    "fr-FR": "Vérification de la session active...",
+    "ht-HT": "Ap verifye sesyon aktif la...",
+  },
+  "auth.login_timeout": {
+    "en-US":
+      "Sign-in timed out after 15 seconds. The authentication server may be waking up or restarting — please click Retry.",
+    "fr-FR":
+      "Délai de connexion dépassé (15 secondes). Le serveur d'authentification est peut-être en cours de redémarrage — veuillez cliquer sur Réessayer.",
+    "ht-HT":
+      "Koneksyon an pran plis pase 15 segonn. Sèvè otantifikasyon an ka ap rekòmanse — tanpri klike sou Eseye ankò.",
+  },
+  "auth.retry_sign_in": {
+    "en-US": "Retry Sign In",
+    "fr-FR": "Réessayer la connexion",
+    "ht-HT": "Eseye konekte ankò",
+  },
+  "auth.verifying_credentials_notice": {
+    "en-US": "Verifying your credentials with UniGlobe (up to 15s if server is waking up)...",
+    "fr-FR": "Vérification de vos identifiants (jusqu'à 15 s si le serveur démarre)...",
+    "ht-HT": "Ap verifye enfòmasyon ou yo (jiska 15s si sèvè a ap leve)...",
+  },
 };

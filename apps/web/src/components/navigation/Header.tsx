@@ -25,6 +25,11 @@ import {
 import { useI18n } from "@/lib/i18n/context";
 import { LanguageModal } from "@/components/i18n/LanguageModal";
 import { auth, AuthSession } from "@/lib/auth";
+import { getConfiguredApiBaseUrl } from "@/lib/api-config";
+import {
+  shouldShowAuthenticatedNavigation,
+  verifyStoredSession,
+} from "@/lib/auth-client";
 import {
   getNavigationItemsForPathway,
   isStudentPathway,
@@ -61,24 +66,70 @@ export function Header() {
 
   useEffect(() => {
     const sync = () => {
+      const hasToken = auth.hasRealSession();
+      setHasRealToken(hasToken);
       setSession(auth.getSession());
-      setHasRealToken(auth.hasRealSession());
     };
     sync();
     return auth.onAuthChange(sync);
   }, []);
 
+  // Re-validate stored JWT against `/api/v1/session` so expired, revoked, or rotated tokens
+  // are automatically cleared instead of displaying stale authenticated navigation.
+  useEffect(() => {
+    if (!hasRealToken) return;
+    let active = true;
+    const rawToken = auth.getRawToken();
+    const current = auth.getSession();
+    if (!rawToken || !current.user) return;
+
+    void verifyStoredSession({
+      rawToken,
+      storedUser: current.user,
+      onClearInvalidSession: () => auth.clearSession(),
+    }).then((res) => {
+      if (!active) return;
+      if (res.status === "valid") {
+        auth.updateStoredUser(res.userPatch);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [hasRealToken, pathname]);
+
   const handleLogout = () => {
+    const prevHeader = auth.getAuthHeader();
     auth.clearSession();
     setMobileMenuOpen(false);
-    router.push("/");
+    const apiBase = getConfiguredApiBaseUrl();
+    if (apiBase && prevHeader.Authorization) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4_000);
+      fetch(`${apiBase}/auth/logout`, {
+        method: "POST",
+        headers: prevHeader,
+        signal: ctrl.signal,
+      })
+        .catch(() => {})
+        .finally(() => clearTimeout(timer));
+    }
+    router.push("/login");
   };
 
-  const userPathway = isStudentPathway(session.user?.applicantType)
-    ? session.user?.applicantType
-    : null;
+  const showAuthenticatedNav = shouldShowAuthenticatedNavigation({
+    pathname,
+    hasValidatedRealToken: hasRealToken,
+    isAuthenticated: session.isAuthenticated,
+  });
 
-  const navItems = getNavigationItemsForPathway(userPathway, hasRealToken && session.isAuthenticated);
+  const userPathway =
+    showAuthenticatedNav && isStudentPathway(session.user?.applicantType)
+      ? session.user?.applicantType
+      : null;
+
+  const navItems = getNavigationItemsForPathway(userPathway, showAuthenticatedNav);
 
   return (
     <>
@@ -92,7 +143,7 @@ export function Header() {
               <span className="font-semibold tracking-tight text-zinc-900 text-base">UniGlobe</span>
             </Link>
 
-            {hasRealToken && userPathway && (
+            {showAuthenticatedNav && userPathway && (
               <span
                 data-testid="header-pathway-badge"
                 className={`hidden sm:inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
@@ -162,7 +213,7 @@ export function Header() {
               <ChevronDown className="h-3 w-3 text-zinc-400" />
             </button>
 
-            {hasRealToken && session.isAuthenticated && session.user ? (
+            {showAuthenticatedNav && session.user ? (
               <div className="flex items-center gap-1.5">
                 <Link
                   href="/profile?tab=settings"
@@ -221,7 +272,7 @@ export function Header() {
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
           <div className="2xl:hidden border-t border-zinc-200 bg-white px-4 py-3 space-y-1 shadow-lg">
-            {hasRealToken && userPathway && (
+            {showAuthenticatedNav && userPathway && (
               <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
                 {userPathway === "transfer"
                   ? t("header.transfer_os", "Transfer Student OS")

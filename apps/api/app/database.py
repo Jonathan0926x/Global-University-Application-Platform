@@ -22,11 +22,19 @@ def normalize_database_url(raw_url: str) -> str:
 
 SQLALCHEMY_DATABASE_URL = normalize_database_url(settings.DATABASE_URL)
 
+_ENGINE_CONNECT_ARGS = (
+    {"connect_timeout": 10}
+    if SQLALCHEMY_DATABASE_URL.startswith("postgresql")
+    else {}
+)
+
 engine = create_engine(
     SQLALCHEMY_DATABASE_URL,
     pool_pre_ping=True,
+    pool_recycle=300,
     pool_size=10,
     max_overflow=20,
+    connect_args=_ENGINE_CONNECT_ARGS,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

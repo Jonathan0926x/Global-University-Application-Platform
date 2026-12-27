@@ -4,6 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -107,9 +108,13 @@ def get_auth_session(
         else current_user.applicant_type
     )
     needs_selection = current_user.role == "student" and pathway not in VALID_STUDENT_PATHWAYS
+    user_resp = UserResponse.model_validate(current_user)
+    if profile is not None:
+        user_resp.first_name = profile.first_name
+        user_resp.last_name = profile.last_name
     return AuthSessionResponse(
         authenticated=True,
-        user=UserResponse.model_validate(current_user),
+        user=user_resp,
         has_profile=profile is not None,
         applicant_type=pathway,
         requires_pathway_selection=needs_selection,
@@ -231,11 +236,14 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
         resource_id=str(user.id),
         details={"applicant_type": raw_pathway},
     )
+    user_resp = UserResponse.model_validate(user)
+    user_resp.first_name = profile.first_name
+    user_resp.last_name = profile.last_name
     return AuthTokenResponse(
         access_token=token,
         token_type="bearer",
         authenticated=True,
-        user=UserResponse.model_validate(user),
+        user=user_resp,
         has_profile=True,
         applicant_type=raw_pathway,
         requires_pathway_selection=False,
@@ -245,50 +253,98 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/auth/login", response_model=AuthTokenResponse, tags=["Auth"])
 def login_student(payload: LoginRequest, db: Session = Depends(get_db)):
-    email_norm = payload.email.strip().lower()
-    user = db.query(User).filter(func.lower(User.email) == email_norm).first()
-    if not user or not verify_password(payload.password, user.password_hash):
-        log_security_event("auth_login", "failed", details={"reason": "invalid_credentials"})
+    email_norm = (payload.email or "").strip().lower()
+    if not email_norm or not payload.password:
+        log_security_event("auth_login", "failed", details={"reason": "missing_credentials"})
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    if user.account_status != "active":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is inactive or suspended.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email and password are required.",
         )
 
-    user.last_login_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(user)
+    try:
+        user = db.query(User).filter(func.lower(func.trim(User.email)) == email_norm).first()
+        if not user or not verify_password(payload.password, user.password_hash):
+            log_security_event("auth_login", "failed", details={"reason": "invalid_credentials"})
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid email or password.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        if user.account_status != "active":
+            log_security_event(
+                "auth_login",
+                "blocked",
+                actor_user_id=str(user.id),
+                resource_type="user",
+                resource_id=str(user.id),
+                details={"reason": "account_inactive"},
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Account is inactive or suspended.",
+            )
 
-    profile = db.query(StudentProfile).filter(StudentProfile.user_id == user.id).first()
-    pathway = (
-        get_effective_student_pathway(db, user)
-        if user.role == "student"
-        else user.applicant_type
-    )
+        user.last_login_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(user)
+
+        profile = db.query(StudentProfile).filter(StudentProfile.user_id == user.id).first()
+        pathway = (
+            get_effective_student_pathway(db, user)
+            if user.role == "student"
+            else user.applicant_type
+        )
+    except HTTPException:
+        raise
+    except SQLAlchemyError as exc:
+        db.rollback()
+        log_security_event(
+            "auth_login",
+            "error",
+            details={"reason": "database_error", "error_type": exc.__class__.__name__},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service is temporarily unavailable. Please retry in a moment.",
+        )
+
     needs_selection = user.role == "student" and pathway not in VALID_STUDENT_PATHWAYS
 
-    token = create_access_token(
-        external_auth_id=user.external_auth_id,
-        email=user.email,
-        role=user.role or "student",
-    )
+    try:
+        token = create_access_token(
+            external_auth_id=user.external_auth_id,
+            email=user.email,
+            role=user.role or "student",
+        )
+    except RuntimeError as exc:
+        log_security_event(
+            "auth_login",
+            "error",
+            actor_user_id=str(user.id),
+            details={"reason": "jwt_configuration_error", "error_type": exc.__class__.__name__},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service configuration error.",
+        )
+
     log_security_event(
         "auth_login",
         "success",
         actor_user_id=str(user.id),
         resource_type="user",
         resource_id=str(user.id),
+        details={"applicant_type": pathway},
     )
+    user_resp = UserResponse.model_validate(user)
+    if profile is not None:
+        user_resp.first_name = profile.first_name
+        user_resp.last_name = profile.last_name
     return AuthTokenResponse(
         access_token=token,
         token_type="bearer",
         authenticated=True,
-        user=UserResponse.model_validate(user),
+        user=user_resp,
         has_profile=profile is not None,
         applicant_type=pathway,
         requires_pathway_selection=needs_selection,

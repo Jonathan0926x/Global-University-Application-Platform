@@ -8,6 +8,8 @@ class UserResponse(BaseModel):
     id: UUID
     external_auth_id: str
     email: EmailStr
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
     account_status: str
     role: str = "student"
     applicant_type: Optional[str] = None

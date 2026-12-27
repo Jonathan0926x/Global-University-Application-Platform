@@ -14,7 +14,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { auth, AuthSession } from "@/lib/auth";
-import { fetchAuthSession } from "@/lib/api-client";
+import { verifyStoredSession } from "@/lib/auth-client";
 import { evaluatePathwayRouteAccess, StudentPathway } from "@/lib/pathway-routing";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -51,26 +51,29 @@ export function PathwayRouteGuard({ requiredPathway, children }: PathwayRouteGua
     if (!mounted) return;
     let active = true;
     async function verifyWithServer() {
-      const current = auth.getSession();
       const realToken = auth.hasRealSession();
+      const current = auth.getSession();
       if (!current.isAuthenticated || !realToken) {
-        if (active) setVerifying(false);
+        if (active) {
+          setHasToken(false);
+          setSession(auth.getSession());
+          setVerifying(false);
+        }
         return;
       }
-      const serverSession = await fetchAuthSession();
+
+      const result = await verifyStoredSession({
+        rawToken: auth.getRawToken(),
+        storedUser: current.user,
+        onClearInvalidSession: () => auth.clearSession(),
+      });
       if (!active) return;
-      if (serverSession && serverSession.authenticated && serverSession.user) {
-        const effectivePw =
-          serverSession.applicant_type ?? serverSession.user.applicant_type ?? null;
-        const needsSelect = Boolean(serverSession.requires_pathway_selection);
-        auth.updateStoredUser({
-          role: serverSession.user.role,
-          applicantType: effectivePw,
-          requiresPathwaySelection: needsSelect,
-          preferredLanguage: serverSession.user.preferred_language,
-        });
+
+      if (result.status === "valid") {
+        auth.updateStoredUser(result.userPatch);
         setSession(auth.getSession());
-      } else if (serverSession && !serverSession.authenticated) {
+        setHasToken(true);
+      } else if (result.status === "invalid" || result.status === "missing") {
         auth.clearSession();
         setSession(auth.getSession());
         setHasToken(false);

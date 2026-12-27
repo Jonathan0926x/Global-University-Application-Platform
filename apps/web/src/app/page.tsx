@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { auth, AuthSession } from "@/lib/auth";
+import { verifyStoredSession } from "@/lib/auth-client";
 import { resolvePostAuthRedirect } from "@/lib/pathway-routing";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -26,15 +27,33 @@ export default function HomePage() {
   const [realSession, setRealSession] = useState<AuthSession | null>(null);
 
   useEffect(() => {
+    let active = true;
     const sync = () => {
       if (auth.hasRealSession()) {
-        setRealSession(auth.getSession());
+        const current = auth.getSession();
+        setRealSession(current);
+        void verifyStoredSession({
+          rawToken: auth.getRawToken(),
+          storedUser: current.user,
+          onClearInvalidSession: () => auth.clearSession(),
+        }).then((res) => {
+          if (!active) return;
+          if (res.status === "valid") {
+            auth.updateStoredUser(res.userPatch);
+          } else if (res.status === "invalid" || res.status === "missing") {
+            setRealSession(null);
+          }
+        });
       } else {
         setRealSession(null);
       }
     };
     sync();
-    return auth.onAuthChange(sync);
+    const unsub = auth.onAuthChange(sync);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   const activePortalHref =

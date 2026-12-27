@@ -10,6 +10,7 @@ import {
 import { formatNumber, formatCurrency, formatDate, formatGPA } from "./formatters";
 import { translate } from "./translations";
 import { auth } from "../auth";
+import { getConfiguredApiBaseUrl } from "../api-config";
 
 export interface UserPreferencesState {
   language: LanguageDefinition;
@@ -99,8 +100,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
     // Sync with backend if authenticated
     const authSession = auth.getSession();
-    if (authSession.isAuthenticated && authSession.token) {
-      fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1"}/preferences`, {
+    const apiBase = getConfiguredApiBaseUrl();
+    if (apiBase && auth.hasRealSession() && authSession.isAuthenticated && authSession.token) {
+      fetch(`${apiBase}/preferences`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",

@@ -4,7 +4,7 @@ import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { auth } from "@/lib/auth";
-import { fetchAuthSession } from "@/lib/api-client";
+import { verifyStoredSession } from "@/lib/auth-client";
 import { resolvePostAuthRedirect } from "@/lib/pathway-routing";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -27,27 +27,26 @@ export default function DashboardRedirectPage() {
         return;
       }
 
-      const server = await fetchAuthSession();
+      const result = await verifyStoredSession({
+        rawToken: auth.getRawToken(),
+        storedUser: local.user,
+        onClearInvalidSession: () => auth.clearSession(),
+      });
       if (!active) return;
-      if (server && server.authenticated && server.user) {
-        const effectivePw = server.applicant_type ?? server.user.applicant_type ?? null;
-        const needsSel = Boolean(server.requires_pathway_selection);
-        auth.updateStoredUser({
-          role: server.user.role,
-          applicantType: effectivePw,
-          requiresPathwaySelection: needsSel,
-        });
-        router.replace(
-          resolvePostAuthRedirect({
-            role: server.user.role,
-            applicantType: effectivePw,
-            requiresPathwaySelection: needsSel,
-            portalRouteFromServer: server.portal_route,
-          })
-        );
+
+      if (result.status === "valid") {
+        auth.updateStoredUser(result.userPatch);
+        router.replace(result.destination);
         return;
       }
 
+      if (result.status === "invalid" || result.status === "missing") {
+        auth.clearSession();
+        router.replace("/login");
+        return;
+      }
+
+      // Transient network hiccup with locally valid unexpired JWT: route to stored Student OS without unnecessary logout
       router.replace(
         resolvePostAuthRedirect({
           role: local.user?.role,

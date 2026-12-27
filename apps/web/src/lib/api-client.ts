@@ -4,6 +4,11 @@
 
 import { auth } from "./auth";
 import {
+  ApiConfigurationError,
+  getConfiguredApiBaseUrl,
+  resolveApiBaseUrl,
+} from "./api-config";
+import {
   ApplicationCreationError,
   ApplicationCreationErrorCode,
   isValidInstitutionUuid,
@@ -17,16 +22,18 @@ import {
 } from "./catalog-search-client";
 
 export {
+  ApiConfigurationError,
   ApplicationCreationError,
   CatalogSearchError,
   isAbortLikeError,
   isValidInstitutionUuid,
   publicCatalogCache,
+  resolveApiBaseUrl,
   SearchRequestSequencer,
 };
 export type { ApplicationCreationErrorCode };
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
+const API_BASE_URL = getConfiguredApiBaseUrl();
 
 export interface ExtracurricularActivityItem {
   id?: string;
@@ -3284,14 +3291,24 @@ export interface AccountPathwayStatus {
 }
 
 export async function fetchAuthSession(): Promise<AuthSessionPayload | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8_000);
   try {
-    const res = await fetch(`${API_BASE_URL}/session`, {
+    const base = resolveApiBaseUrl();
+    const res = await fetch(`${base}/session`, {
       headers: { ...auth.getAuthHeader() },
+      signal: ctrl.signal,
     });
+    if (res.status === 401 || res.status === 403) {
+      auth.clearSession();
+      return null;
+    }
     if (!res.ok) return null;
     return res.json();
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
