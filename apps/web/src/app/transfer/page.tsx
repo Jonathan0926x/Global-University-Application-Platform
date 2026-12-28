@@ -485,6 +485,22 @@ function TransferStudentOsContent() {
               <span>{t("tr.tool_discovery", "Transfer University Discovery")}</span>
             </Link>
             <Link
+              href="/documents"
+              data-testid="tr-document-vault-link"
+              className="inline-flex items-center gap-2 rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-xs font-bold text-sky-900 hover:bg-sky-50"
+            >
+              <BookOpen className="h-4 w-4 text-sky-600" />
+              <span>{t("vault.nav_short", "Document Vault")}</span>
+            </Link>
+            <Link
+              href="/recommendations"
+              data-testid="tr-recommendations-link"
+              className="inline-flex items-center gap-2 rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-xs font-bold text-sky-900 hover:bg-sky-50"
+            >
+              <Compass className="h-4 w-4 text-sky-600" />
+              <span>{t("rec.nav_title", "Recommendations")}</span>
+            </Link>
+            <Link
               href="/profile"
               className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
             >

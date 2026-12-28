@@ -318,6 +318,22 @@ function FirstYearStudentOsContent() {
               <span>{t("fy.tool_discovery", "Global University Discovery")}</span>
             </Link>
             <Link
+              href="/documents"
+              data-testid="fy-document-vault-link"
+              className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-xs font-bold text-indigo-800 hover:bg-indigo-50"
+            >
+              <FileText className="h-4 w-4 text-indigo-600" />
+              <span>{t("vault.nav_short", "Document Vault")}</span>
+            </Link>
+            <Link
+              href="/recommendations"
+              data-testid="fy-recommendations-link"
+              className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-xs font-bold text-indigo-800 hover:bg-indigo-50"
+            >
+              <Compass className="h-4 w-4 text-indigo-600" />
+              <span>{t("rec.nav_title", "Recommendations")}</span>
+            </Link>
+            <Link
               href="/profile"
               className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
             >

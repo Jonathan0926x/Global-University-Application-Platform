@@ -4046,4 +4046,597 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
     "fr-FR": "Ajouter le cours à l'historique",
     "ht-HT": "Ajoute Kou nan Istorik Kredi",
   },
+  // =========================================================================
+  // Milestone 2 — Document Vault, Application Checklist & Recommendations
+  // =========================================================================
+  "nav.tr_recommendations": {
+    "en-US": "Recommendations",
+    "fr-FR": "Recommandations",
+    "ht-HT": "Rekòmandasyon",
+  },
+  "vault.nav_short": {
+    "en-US": "Document Vault",
+    "fr-FR": "Coffre-fort de documents",
+    "ht-HT": "Kòf Dokiman",
+  },
+  "vault.title": {
+    "en-US": "UniGlobe Document Vault",
+    "fr-FR": "Coffre-fort de documents UniGlobe",
+    "ht-HT": "Kòf Dokiman Sekirize UniGlobe",
+  },
+  "vault.eyebrow_fy": {
+    "en-US": "First-Year Student OS — Secure Document Vault & Transcript Library",
+    "fr-FR": "OS Première Année — Coffre-fort de documents & relevés scolaires",
+    "ht-HT": "OS Premye Ane — Kòf Dokiman & Bibliyotèk Relve Nòt",
+  },
+  "vault.eyebrow_transfer": {
+    "en-US": "Transfer Student OS — Secure Document Vault & Syllabi Library",
+    "fr-FR": "OS Transfert — Coffre-fort de documents & syllabus universitaires",
+    "ht-HT": "OS Transfè — Kòf Dokiman & Bibliyotèk Silabis",
+  },
+  "vault.subtitle_fy": {
+    "en-US": "Upload, version, preview, and reuse secondary school transcripts, diplomas, SAT/TOEFL/IELTS scores, essays, and financial proofs across your First-Year university applications.",
+    "fr-FR": "Téléversez, versionnez, prévisualisez et réutilisez vos relevés secondaires, diplômes, résultats SAT/TOEFL/IELTS, essais et preuves financières dans vos candidatures Première Année.",
+    "ht-HT": "Telechaje, jere vèsyon, gade epi reyitilize relve nòt lekòl segondè, diplòm, rezilta egzamen, esè ak prèv finansye nan tout aplikasyon Premye Ane ou yo.",
+  },
+  "vault.subtitle_transfer": {
+    "en-US": "Upload, version, preview, and reuse college transcripts, course syllabi, course descriptions, resumes, and financial proofs across your Transfer university applications.",
+    "fr-FR": "Téléversez, versionnez, prévisualisez et réutilisez vos relevés universitaires, syllabus de cours, descriptions, CV et preuves financières dans vos candidatures de Transfert.",
+    "ht-HT": "Telechaje, jere vèsyon, gade epi reyitilize relve nòt kolèj/inivèsite, silabis kou, deskripsyon kou, CV ak prèv finansye nan aplikasyon Transfè ou yo.",
+  },
+  "vault.priority_heading_fy": {
+    "en-US": "First-Year Pathway Priority Documents:",
+    "fr-FR": "Documents prioritaires (Première Année) :",
+    "ht-HT": "Dokiman Priyoritè pou Premye Ane:",
+  },
+  "vault.priority_list_fy": {
+    "en-US": "High School Transcripts, National Exam Diplomas/Certificates, Standardized & English Test Results, Personal Statements, and Proof of Funding.",
+    "fr-FR": "Relevés du secondaire, diplômes d'examens nationaux, tests standardisés et d'anglais, lettres de motivation et justificatifs financiers.",
+    "ht-HT": "Relve Nòt Lekòl Segondè, Diplòm Egzamen Leta, Rezilta Tès Anglè/Estandadize, Esè Pèsonèl ak Prèv Finansman.",
+  },
+  "vault.priority_heading_tr": {
+    "en-US": "Transfer Pathway Priority Documents:",
+    "fr-FR": "Documents prioritaires (Transfert) :",
+    "ht-HT": "Dokiman Priyoritè pou Transfè:",
+  },
+  "vault.priority_list_tr": {
+    "en-US": "College & University Transcripts, Course Syllabi, Course Descriptions, Resume/CV, Transfer Statements, and Proof of Funding.",
+    "fr-FR": "Relevés universitaires, syllabus de cours, descriptions de cours, CV, lettres de transfert et justificatifs financiers.",
+    "ht-HT": "Relve Nòt Kolèj ak Inivèsite, Silabis Kou, Deskripsyon Kou, CV, Esè Transfè ak Prèv Finansman.",
+  },
+  "vault.immutable_pin_note": {
+    "en-US": "Submitted applications lock exact approved file versions",
+    "fr-FR": "Les candidatures soumises verrouillent la version exacte du fichier approuvé",
+    "ht-HT": "Aplikasyon ki deja soumèt yo bloke vèsyon egzak fichye ou te apwouve a",
+  },
+  "vault.missing_env_label": {
+    "en-US": "Required configuration:",
+    "fr-FR": "Configuration requise :",
+    "ht-HT": "Konfigirasyon ki nesesè:",
+  },
+  "vault.upload_heading": {
+    "en-US": "Upload & Malware-Scan New Document",
+    "fr-FR": "Téléverser et analyser un nouveau document",
+    "ht-HT": "Telechaje epi Analize yon Nouvo Dokiman",
+  },
+  "vault.upload_subheading": {
+    "en-US": "Accepted formats: PDF, DOCX, PNG, JPG, TXT, CSV, XLSX (up to {max} MB). Private storage only — never publicly exposed.",
+    "fr-FR": "Formats acceptés : PDF, DOCX, PNG, JPG, TXT, CSV, XLSX (jusqu'à {max} Mo). Stockage privé uniquement — jamais public.",
+    "ht-HT": "Fòma aksepte: PDF, DOCX, PNG, JPG, TXT, CSV, XLSX (jiska {max} MB). Depo prive sèlman — pa janm piblik.",
+  },
+  "vault.select_file_label": {
+    "en-US": "Select File",
+    "fr-FR": "Choisir un fichier",
+    "ht-HT": "Chwazi Fichye",
+  },
+  "vault.display_name_label": {
+    "en-US": "Display Name",
+    "fr-FR": "Nom d'affichage",
+    "ht-HT": "Non Afichaj",
+  },
+  "vault.assoc_univ_label": {
+    "en-US": "University (Optional)",
+    "fr-FR": "Université (Optionnel)",
+    "ht-HT": "Inivèsite (Opsyonèl)",
+  },
+  "vault.reusable_any_app": {
+    "en-US": "All Applications",
+    "fr-FR": "Toutes les candidatures",
+    "ht-HT": "Tout Aplikasyon yo",
+  },
+  "vault.expires_label": {
+    "en-US": "Expires (Opt.)",
+    "fr-FR": "Expire le (Opt.)",
+    "ht-HT": "Ekspire (Ops.)",
+  },
+  "vault.expires_on": {
+    "en-US": "Expires",
+    "fr-FR": "Expire le",
+    "ht-HT": "Ekspire",
+  },
+  "vault.uploading_scanning": {
+    "en-US": "Authorizing, encrypting & running malware scan...",
+    "fr-FR": "Autorisation, chiffrement et analyse antivirus en cours...",
+    "ht-HT": "Ap otorize, chifre epi fè analiz sekirite...",
+  },
+  "vault.prevent_duplicate_label": {
+    "en-US": "Prevent accidental duplicate file uploads",
+    "fr-FR": "Empêcher les téléversements accidentels en double",
+    "ht-HT": "Anpeche telechaje menm fichye a de fwa pa erè",
+  },
+  "vault.search_placeholder": {
+    "en-US": "Search documents by display name, filename, or category...",
+    "fr-FR": "Rechercher par nom d'affichage, nom de fichier ou catégorie...",
+    "ht-HT": "Chèche dokiman pa non, fichye oswa kategori...",
+  },
+  "vault.all_groups": {
+    "en-US": "All Category Groups",
+    "fr-FR": "Tous les groupes de catégories",
+    "ht-HT": "Tout Gwoup Kategori",
+  },
+  "vault.group_academic": {
+    "en-US": "Academic Documents",
+    "fr-FR": "Documents académiques",
+    "ht-HT": "Dokiman Akademik",
+  },
+  "vault.group_testing": {
+    "en-US": "Testing Documents",
+    "fr-FR": "Résultats de tests et examens",
+    "ht-HT": "Dokiman Egzamen ak Tès",
+  },
+  "vault.group_application": {
+    "en-US": "Application Documents",
+    "fr-FR": "Documents de candidature",
+    "ht-HT": "Dokiman Aplikasyon",
+  },
+  "vault.group_financial": {
+    "en-US": "Financial & Supporting",
+    "fr-FR": "Documents financiers et justificatifs",
+    "ht-HT": "Dokiman Finansye ak Sipò",
+  },
+  "vault.all_scan_states": {
+    "en-US": "All Scan States",
+    "fr-FR": "Tous les états d'analyse",
+    "ht-HT": "Tout Eta Analiz Sekirite",
+  },
+  "vault.scan_clean": {
+    "en-US": "Verified Clean",
+    "fr-FR": "Vérifié sain",
+    "ht-HT": "Verifye San Danje",
+  },
+  "vault.scan_pending": {
+    "en-US": "Pending Security Scan",
+    "fr-FR": "Analyse de sécurité en attente",
+    "ht-HT": "Analiz Sekirite An Atant",
+  },
+  "vault.scan_failed": {
+    "en-US": "Scan Failed — Retry Needed",
+    "fr-FR": "Échec de l'analyse — Réessayer",
+    "ht-HT": "Analiz Echwe — Eseye Ankò",
+  },
+  "vault.scan_quarantined": {
+    "en-US": "Quarantined / Rejected",
+    "fr-FR": "En quarantaine / Rejeté",
+    "ht-HT": "An Karantèn / Rejte",
+  },
+  "vault.sort_newest": {
+    "en-US": "Newest Uploaded",
+    "fr-FR": "Plus récents",
+    "ht-HT": "Pi Nouvo yo",
+  },
+  "vault.sort_oldest": {
+    "en-US": "Oldest Uploaded",
+    "fr-FR": "Plus anciens",
+    "ht-HT": "Pi Ansyen yo",
+  },
+  "vault.sort_name": {
+    "en-US": "Name (A–Z)",
+    "fr-FR": "Nom (A–Z)",
+    "ht-HT": "Non (A–Z)",
+  },
+  "vault.used_in_apps": {
+    "en-US": "Used in Applications",
+    "fr-FR": "Utilisé dans les candidatures",
+    "ht-HT": "Itilize nan Aplikasyon",
+  },
+  "vault.not_attached_yet": {
+    "en-US": "Not attached to an application yet",
+    "fr-FR": "Pas encore joint à une candidature",
+    "ht-HT": "Poko tache ak yon aplikasyon",
+  },
+  "vault.preview_btn": {
+    "en-US": "Preview",
+    "fr-FR": "Aperçu",
+    "ht-HT": "Gade",
+  },
+  "vault.download_btn": {
+    "en-US": "Download",
+    "fr-FR": "Télécharger",
+    "ht-HT": "Telechaje",
+  },
+  "vault.attach_short_btn": {
+    "en-US": "Attach",
+    "fr-FR": "Joindre",
+    "ht-HT": "Tache",
+  },
+  "vault.retry_scan_btn": {
+    "en-US": "Retry Scan",
+    "fr-FR": "Relancer l'analyse",
+    "ht-HT": "Refè Analiz",
+  },
+  "vault.rename_btn": {
+    "en-US": "Rename",
+    "fr-FR": "Renommer",
+    "ht-HT": "Chanje Non",
+  },
+  "vault.replace_btn": {
+    "en-US": "Replace",
+    "fr-FR": "Remplacer",
+    "ht-HT": "Ranplase",
+  },
+  "vault.upload_clean_success": {
+    "en-US": "Document uploaded, verified clean by security scan, and ready to reuse across your applications.",
+    "fr-FR": "Document téléversé, vérifié sain par l'analyse de sécurité et prêt à être réutilisé.",
+    "ht-HT": "Dokiman an telechaje, verifye san danje epi pare pou reyitilize nan aplikasyon ou yo.",
+  },
+  "vault.quarantined_notice": {
+    "en-US": "Security alert: this file failed malware inspection and was quarantined. It cannot be previewed, downloaded, or attached to applications.",
+    "fr-FR": "Alerte sécurité : ce fichier a échoué à l'inspection antivirus et a été placé en quarantaine.",
+    "ht-HT": "Alèt sekirite: fichye sa a echwe analiz malwè epi yo mete l an karantèn.",
+  },
+  "vault.replaced_notice": {
+    "en-US": "Uploaded version v{ver}. Previously submitted applications remain locked to their original approved version.",
+    "fr-FR": "Version v{ver} téléversée. Les candidatures déjà soumises conservent leur version initiale verrouillée.",
+    "ht-HT": "Vèsyon v{ver} telechaje. Aplikasyon ki te deja soumèt yo kenbe vèsyon orijinal yo.",
+  },
+  "vault.attached_success": {
+    "en-US": "Verified document attached to your selected university application.",
+    "fr-FR": "Document vérifié joint à la candidature universitaire sélectionnée.",
+    "ht-HT": "Dokiman verifye a tache ak aplikasyon inivèsite ou chwazi a.",
+  },
+  "vault.app_checklist_heading": {
+    "en-US": "Application Document Checklist & Vault Attachments",
+    "fr-FR": "Liste de contrôle des documents & pièces jointes du coffre-fort",
+    "ht-HT": "Lis Dokiman Aplikasyon & Fichye Kòf Tache yo",
+  },
+  "vault.confirm_attach_label": {
+    "en-US": "I confirm attaching this verified document version to this university application.",
+    "fr-FR": "Je confirme vouloir joindre cette version vérifiée du document à cette candidature universitaire.",
+    "ht-HT": "Mwen konfime mwen vle tache vèsyon dokiman verifye sa a nan aplikasyon inivèsite sa a.",
+  },
+  "vault.attach_btn": {
+    "en-US": "Attach to Application",
+    "fr-FR": "Joindre à la candidature",
+    "ht-HT": "Tache nan Aplikasyon an",
+  },
+  "vault.cat.high_school_transcript": {
+    "en-US": "High School Transcripts",
+    "fr-FR": "Relevés de notes du secondaire",
+    "ht-HT": "Relve Nòt Lekòl Segondè",
+  },
+  "vault.cat.college_transcript": {
+    "en-US": "College Transcripts",
+    "fr-FR": "Relevés de notes collégiaux",
+    "ht-HT": "Relve Nòt Kolèj",
+  },
+  "vault.cat.university_transcript": {
+    "en-US": "University Transcripts",
+    "fr-FR": "Relevés de notes universitaires",
+    "ht-HT": "Relve Nòt Inivèsite",
+  },
+  "vault.cat.diploma": {
+    "en-US": "Diplomas",
+    "fr-FR": "Diplômes",
+    "ht-HT": "Diplòm",
+  },
+  "vault.cat.certificate": {
+    "en-US": "Certificates & Awards",
+    "fr-FR": "Certificats et distinctions",
+    "ht-HT": "Sètifika ak Pri",
+  },
+  "vault.cat.course_description": {
+    "en-US": "Course Descriptions",
+    "fr-FR": "Descriptions de cours",
+    "ht-HT": "Deskripsyon Kou",
+  },
+  "vault.cat.course_syllabus": {
+    "en-US": "Course Syllabi",
+    "fr-FR": "Syllabus de cours",
+    "ht-HT": "Silabis Kou",
+  },
+  "vault.cat.academic_progress_report": {
+    "en-US": "Academic Progress Reports",
+    "fr-FR": "Bulletins de progression académique",
+    "ht-HT": "Rapò Pwogrè Akademik",
+  },
+  "vault.cat.sat_results": {
+    "en-US": "SAT Results",
+    "fr-FR": "Résultats SAT",
+    "ht-HT": "Rezilta SAT",
+  },
+  "vault.cat.act_results": {
+    "en-US": "ACT Results",
+    "fr-FR": "Résultats ACT",
+    "ht-HT": "Rezilta ACT",
+  },
+  "vault.cat.toefl_results": {
+    "en-US": "TOEFL Results",
+    "fr-FR": "Résultats TOEFL",
+    "ht-HT": "Rezilta TOEFL",
+  },
+  "vault.cat.ielts_results": {
+    "en-US": "IELTS Results",
+    "fr-FR": "Résultats IELTS",
+    "ht-HT": "Rezilta IELTS",
+  },
+  "vault.cat.duolingo_results": {
+    "en-US": "Duolingo English Test Results",
+    "fr-FR": "Résultats Duolingo English Test",
+    "ht-HT": "Rezilta Duolingo English Test",
+  },
+  "vault.cat.other_exam_results": {
+    "en-US": "Other Examination Results",
+    "fr-FR": "Autres résultats d'examens",
+    "ht-HT": "Lòt Rezilta Egzamen",
+  },
+  "vault.cat.resume": {
+    "en-US": "Resume",
+    "fr-FR": "CV court (Resume)",
+    "ht-HT": "Rezime (CV)",
+  },
+  "vault.cat.curriculum_vitae": {
+    "en-US": "Curriculum Vitae (CV)",
+    "fr-FR": "Curriculum Vitae (CV)",
+    "ht-HT": "Curriculum Vitae (CV)",
+  },
+  "vault.cat.personal_statement": {
+    "en-US": "Personal Statements",
+    "fr-FR": "Lettres de motivation personnelles",
+    "ht-HT": "Deklarasyon Pèsonèl",
+  },
+  "vault.cat.essay": {
+    "en-US": "Application Essays",
+    "fr-FR": "Essais de candidature",
+    "ht-HT": "Esè Aplikasyon",
+  },
+  "vault.cat.writing_sample": {
+    "en-US": "Writing Samples",
+    "fr-FR": "Échantillons d'écriture",
+    "ht-HT": "Echantiyon Redaksyon",
+  },
+  "vault.cat.portfolio": {
+    "en-US": "Portfolios",
+    "fr-FR": "Portfolios",
+    "ht-HT": "Pòtfolyo",
+  },
+  "vault.cat.financial_statement": {
+    "en-US": "Financial Statements",
+    "fr-FR": "Relevés financiers",
+    "ht-HT": "Relve Finansye",
+  },
+  "vault.cat.scholarship_supporting_document": {
+    "en-US": "Scholarship Supporting Documents",
+    "fr-FR": "Pièces justificatives de bourse",
+    "ht-HT": "Dokiman Sipò pou Bousdetid",
+  },
+  "vault.cat.proof_of_funding": {
+    "en-US": "Proof of Funding",
+    "fr-FR": "Preuve de financement",
+    "ht-HT": "Prèv Finansman",
+  },
+  "vault.cat.other_supporting_document": {
+    "en-US": "Other University-Requested Supporting Documents",
+    "fr-FR": "Autres pièces justificatives demandées par l'université",
+    "ht-HT": "Lòt Dokiman Sipò Inivèsite Mande",
+  },
+  "rec.nav_title": {
+    "en-US": "Recommendations",
+    "fr-FR": "Recommandations",
+    "ht-HT": "Rekòmandasyon",
+  },
+  "rec.title": {
+    "en-US": "Recommendation Management",
+    "fr-FR": "Gestion des recommandations",
+    "ht-HT": "Jesyon Lèt Rekòmandasyon",
+  },
+  "rec.open_full_dashboard": {
+    "en-US": "Open Recommendation Dashboard →",
+    "fr-FR": "Ouvrir le tableau de bord des recommandations →",
+    "ht-HT": "Louvri Tablo Rekòmandasyon yo →",
+  },
+  "rec.eyebrow_fy": {
+    "en-US": "First-Year Student OS — Counselor & Secondary Teacher Recommendations",
+    "fr-FR": "OS Première Année — Recommandations de conseillers et enseignants",
+    "ht-HT": "OS Premye Ane — Rekòmandasyon Konseye ak Pwofesè Lekòl Segondè",
+  },
+  "rec.eyebrow_tr": {
+    "en-US": "Transfer Student OS — Faculty, Advisor & Employer Recommendations",
+    "fr-FR": "OS Transfert — Recommandations de professeurs, conseillers et employeurs",
+    "ht-HT": "OS Transfè — Rekòmandasyon Pwofesè Inivèsite, Konseye ak Anplwayè",
+  },
+  "rec.subtitle": {
+    "en-US": "Invite teachers, professors, counselors, and mentors through scoped one-time portal links, track real-time submission status, and reuse confidential letters across eligible applications.",
+    "fr-FR": "Invitez vos enseignants, professeurs, conseillers et mentors via un portail dédié sécurisé, suivez l'état d'avancement et réutilisez les lettres confidentielles.",
+    "ht-HT": "Envite pwofesè, konseye ak mantò ou yo atravè yon lyen sekirize, swiv estati soumisyon an tan reyèl epi reyitilize lèt konfidansyèl yo.",
+  },
+  "rec.email_unconfigured_title": {
+    "en-US": "Transactional Email Delivery Not Configured",
+    "fr-FR": "Envoi d'e-mails transactionnels non configuré",
+    "ht-HT": "Sèvis Voye Imèl Pa Konfigire",
+  },
+  "rec.add_recommender_heading": {
+    "en-US": "Add Recommender to Your Directory",
+    "fr-FR": "Ajouter un recommandataire à votre répertoire",
+    "ht-HT": "Ajoute yon Moun ki bay Rekòmandasyon",
+  },
+  "rec.full_name_label": {
+    "en-US": "Recommender Full Name",
+    "fr-FR": "Nom complet du recommandataire",
+    "ht-HT": "Non Konplè Moun nan",
+  },
+  "rec.email_label": {
+    "en-US": "Official Email Address",
+    "fr-FR": "Adresse e-mail officielle",
+    "ht-HT": "Adrès Imèl Ofisyèl",
+  },
+  "rec.role_type_label": {
+    "en-US": "Recommender Role",
+    "fr-FR": "Rôle du recommandataire",
+    "ht-HT": "Wòl Moun nan",
+  },
+  "rec.organization_label": {
+    "en-US": "School / University / Organization",
+    "fr-FR": "École / Université / Organisation",
+    "ht-HT": "Lekòl / Inivèsite / Òganizasyon",
+  },
+  "rec.title_subject_label": {
+    "en-US": "Title / Department / Subject",
+    "fr-FR": "Titre / Département / Matière",
+    "ht-HT": "Tit / Depatman / Matyè",
+  },
+  "rec.relationship_label": {
+    "en-US": "Relationship to Applicant",
+    "fr-FR": "Lien avec le candidat",
+    "ht-HT": "Relasyon ak Etidyan an",
+  },
+  "rec.add_and_invite_btn": {
+    "en-US": "Save Recommender & Prepare Invitation",
+    "fr-FR": "Enregistrer et préparer l'invitation",
+    "ht-HT": "Anrejistre epi Prepare Envitasyon",
+  },
+  "rec.invite_btn": {
+    "en-US": "Invite",
+    "fr-FR": "Inviter",
+    "ht-HT": "Envite",
+  },
+  "rec.resend_btn": {
+    "en-US": "Resend",
+    "fr-FR": "Renvoyer",
+    "ht-HT": "Revoye",
+  },
+  "rec.assign_app_btn": {
+    "en-US": "Assign to Application",
+    "fr-FR": "Associer à une candidature",
+    "ht-HT": "Asiyen nan Aplikasyon",
+  },
+  "rec.status.not_requested": {
+    "en-US": "Not Requested",
+    "fr-FR": "Non demandée",
+    "ht-HT": "Poko Mande",
+  },
+  "rec.status.invitation_pending": {
+    "en-US": "Invitation Pending",
+    "fr-FR": "Invitation envoyée (en attente)",
+    "ht-HT": "Envitasyon An Atant",
+  },
+  "rec.status.invitation_accepted": {
+    "en-US": "Invitation Accepted",
+    "fr-FR": "Invitation acceptée",
+    "ht-HT": "Envitasyon Aksepte",
+  },
+  "rec.status.in_progress": {
+    "en-US": "In Progress",
+    "fr-FR": "En cours de rédaction",
+    "ht-HT": "An Kou",
+  },
+  "rec.status.submitted": {
+    "en-US": "Submitted",
+    "fr-FR": "Soumise",
+    "ht-HT": "Soumèt",
+  },
+  "rec.status.expired": {
+    "en-US": "Expired",
+    "fr-FR": "Expirée",
+    "ht-HT": "Ekspire",
+  },
+  "rec.status.cancelled": {
+    "en-US": "Cancelled",
+    "fr-FR": "Annulée",
+    "ht-HT": "Anile",
+  },
+  "rec.status.delivery_failed": {
+    "en-US": "Delivery Failed — Email Not Sent",
+    "fr-FR": "Échec d'envoi — E-mail non transmis",
+    "ht-HT": "Echèk Livrezon — Imèl Pa Ale",
+  },
+  "rec.type.counselor": {
+    "en-US": "High School Counselor Recommendation",
+    "fr-FR": "Recommandation du conseiller d'orientation",
+    "ht-HT": "Rekòmandasyon Konseye Lekòl Segondè",
+  },
+  "rec.type.professor": {
+    "en-US": "College / University Professor Recommendation",
+    "fr-FR": "Recommandation de professeur universitaire",
+    "ht-HT": "Rekòmandasyon Pwofesè Kolèj / Inivèsite",
+  },
+  "rec.type.mentor": {
+    "en-US": "Research / Community Mentor Recommendation",
+    "fr-FR": "Recommandation de directeur de recherche ou mentor",
+    "ht-HT": "Rekòmandasyon Mantò Rechèch oswa Kominotè",
+  },
+  "rec.type.personal": {
+    "en-US": "Personal or Character Recommendation",
+    "fr-FR": "Recommandation personnelle ou de moralité",
+    "ht-HT": "Rekòmandasyon Pèsonèl oswa Moralite",
+  },
+  "rec.type.school_counselor": {
+    "en-US": "School Counselor Recommendation",
+    "fr-FR": "Recommandation du conseiller d'orientation",
+    "ht-HT": "Rekòmandasyon Konseye Lekòl",
+  },
+  "rec.type.academic_teacher": {
+    "en-US": "Academic Teacher Recommendation",
+    "fr-FR": "Recommandation d'enseignant académique",
+    "ht-HT": "Rekòmandasyon Pwofesè Akademik",
+  },
+  "rec.type.college_professor": {
+    "en-US": "College / University Professor Recommendation",
+    "fr-FR": "Recommandation de professeur universitaire",
+    "ht-HT": "Rekòmandasyon Pwofesè Kolèj / Inivèsite",
+  },
+  "rec.type.academic_advisor": {
+    "en-US": "Academic Advisor Recommendation",
+    "fr-FR": "Recommandation de conseiller pédagogique",
+    "ht-HT": "Rekòmandasyon Konseye Akademik",
+  },
+  "rec.type.employer": {
+    "en-US": "Employer / Internship Supervisor Recommendation",
+    "fr-FR": "Recommandation d'employeur / superviseur de stage",
+    "ht-HT": "Rekòmandasyon Anplwayè / Sipèvizè Estaj",
+  },
+  "rec.type.research_mentor": {
+    "en-US": "Research Mentor Recommendation",
+    "fr-FR": "Recommandation de directeur de recherche",
+    "ht-HT": "Rekòmandasyon Mantò Rechèch",
+  },
+  "rec.type.personal_character": {
+    "en-US": "Personal / Community / Character Recommendation",
+    "fr-FR": "Recommandation personnelle ou communautaire",
+    "ht-HT": "Rekòmandasyon Pèsonèl oswa Kominotè",
+  },
+  "rec_portal.sealed_title": {
+    "en-US": "Recommendation Sealed & Submitted",
+    "fr-FR": "Recommandation scellée et soumise",
+    "ht-HT": "Rekòmandasyon Sele epi Soumèt",
+  },
+  "rec_portal.method_written": {
+    "en-US": "Written Form",
+    "fr-FR": "Formulaire écrit",
+    "ht-HT": "Fòmilè Ekri",
+  },
+  "rec_portal.method_upload": {
+    "en-US": "Upload Letter (PDF / DOCX)",
+    "fr-FR": "Téléverser une lettre (PDF / DOCX)",
+    "ht-HT": "Telechaje Lèt (PDF / DOCX)",
+  },
+  "rec_portal.save_draft_btn": {
+    "en-US": "Save Progress Draft",
+    "fr-FR": "Enregistrer le brouillon",
+    "ht-HT": "Sove Bwouyon an",
+  },
+  "rec_portal.submit_btn": {
+    "en-US": "Submit Sealed Confidential Recommendation",
+    "fr-FR": "Soumettre la recommandation confidentielle scellée",
+    "ht-HT": "Soumèt Rekòmandasyon Konfidansyèl Sele a",
+  },
 };

@@ -1245,12 +1245,42 @@ def freeze_application_snapshot_on_submit(
     user: Optional[User] = None,
 ) -> None:
     """
-    Ensures an application has an immutable, frozen `profile_snapshot` at the exact
-    moment of submission so future master-profile edits never rewrite submitted applications.
+    Ensures an application has an immutable, frozen `profile_snapshot` and locks any
+    attached `ApplicationVaultDocument` version pins at the exact moment of submission
+    so future master-profile or Document Vault edits never rewrite submitted applications.
     """
+    from app.models.document import ApplicationVaultDocument
+
     now = datetime.now(timezone.utc)
+    attached_rows = (
+        db.query(ApplicationVaultDocument)
+        .filter(ApplicationVaultDocument.application_id == application.id)
+        .all()
+    )
+    locked_doc_manifest = []
+    for att in attached_rows:
+        att.is_locked_on_submit = True
+        locked_doc_manifest.append(
+            {
+                "attachment_id": str(att.id),
+                "document_id": str(att.document_id),
+                "approved_version_id": str(att.approved_version_id) if att.approved_version_id else None,
+                "approved_version_number": att.approved_version_number,
+                "approved_filename": att.approved_filename,
+                "approved_display_name": att.approved_display_name,
+                "approved_file_sha256": att.approved_file_sha256,
+                "document_category": att.document_category,
+            }
+        )
+
     if not isinstance(application.profile_snapshot, dict) or not application.profile_snapshot:
-        application.profile_snapshot = build_master_profile_snapshot(db, profile, user=user)
+        snap = build_master_profile_snapshot(db, profile, user=user)
+        snap["attached_vault_documents"] = locked_doc_manifest
+        application.profile_snapshot = snap
         application.profile_snapshot_version = int(profile.profile_version or 1)
         application.profile_snapshot_approved_at = application.profile_snapshot_approved_at or now
+    elif "attached_vault_documents" not in application.profile_snapshot:
+        snap = dict(application.profile_snapshot)
+        snap["attached_vault_documents"] = locked_doc_manifest
+        application.profile_snapshot = snap
     application.profile_snapshot_locked = True

@@ -70,6 +70,68 @@ SCAN_STATES = {
     "quarantined",
 }
 
+DOCUMENT_CATEGORY_CATALOG: List[Dict[str, Any]] = [
+    # Academic documents
+    {"id": "high_school_transcript", "group": "academic", "label_key": "vault.cat.high_school_transcript", "default_label": "High School Transcript", "pathways": ["first_year", "transfer"], "priority_for": ["first_year"]},
+    {"id": "college_transcript", "group": "academic", "label_key": "vault.cat.college_transcript", "default_label": "College Transcript", "pathways": ["transfer"], "priority_for": ["transfer"]},
+    {"id": "university_transcript", "group": "academic", "label_key": "vault.cat.university_transcript", "default_label": "University Transcript", "pathways": ["transfer"], "priority_for": ["transfer"]},
+    {"id": "diploma", "group": "academic", "label_key": "vault.cat.diploma", "default_label": "Diploma", "pathways": ["first_year", "transfer"], "priority_for": ["first_year"]},
+    {"id": "certificate", "group": "academic", "label_key": "vault.cat.certificate", "default_label": "Academic / Award Certificate", "pathways": ["first_year", "transfer"], "priority_for": ["first_year"]},
+    {"id": "course_description", "group": "academic", "label_key": "vault.cat.course_description", "default_label": "Course Descriptions", "pathways": ["transfer"], "priority_for": ["transfer"]},
+    {"id": "course_syllabus", "group": "academic", "label_key": "vault.cat.course_syllabus", "default_label": "Course Syllabus", "pathways": ["transfer"], "priority_for": ["transfer"]},
+    {"id": "academic_progress_report", "group": "academic", "label_key": "vault.cat.academic_progress_report", "default_label": "Academic Progress Report", "pathways": ["first_year", "transfer"], "priority_for": ["first_year"]},
+    # Testing documents
+    {"id": "sat_results", "group": "testing", "label_key": "vault.cat.sat_results", "default_label": "SAT Results", "pathways": ["first_year", "transfer"], "priority_for": ["first_year"]},
+    {"id": "act_results", "group": "testing", "label_key": "vault.cat.act_results", "default_label": "ACT Results", "pathways": ["first_year", "transfer"], "priority_for": ["first_year"]},
+    {"id": "toefl_results", "group": "testing", "label_key": "vault.cat.toefl_results", "default_label": "TOEFL Results", "pathways": ["first_year", "transfer"], "priority_for": ["first_year", "transfer"]},
+    {"id": "ielts_results", "group": "testing", "label_key": "vault.cat.ielts_results", "default_label": "IELTS Results", "pathways": ["first_year", "transfer"], "priority_for": ["first_year", "transfer"]},
+    {"id": "duolingo_results", "group": "testing", "label_key": "vault.cat.duolingo_results", "default_label": "Duolingo English Test Results", "pathways": ["first_year", "transfer"], "priority_for": ["first_year", "transfer"]},
+    {"id": "other_exam_results", "group": "testing", "label_key": "vault.cat.other_exam_results", "default_label": "Other Examination Results", "pathways": ["first_year", "transfer"], "priority_for": ["first_year"]},
+    # Application documents
+    {"id": "resume", "group": "application", "label_key": "vault.cat.resume", "default_label": "Resume", "pathways": ["first_year", "transfer"], "priority_for": ["transfer"]},
+    {"id": "curriculum_vitae", "group": "application", "label_key": "vault.cat.curriculum_vitae", "default_label": "Curriculum Vitae (CV)", "pathways": ["first_year", "transfer"], "priority_for": ["transfer"]},
+    {"id": "personal_statement", "group": "application", "label_key": "vault.cat.personal_statement", "default_label": "Personal Statement", "pathways": ["first_year", "transfer"], "priority_for": ["first_year"]},
+    {"id": "essay", "group": "application", "label_key": "vault.cat.essay", "default_label": "Supplemental Essay", "pathways": ["first_year", "transfer"], "priority_for": []},
+    {"id": "writing_sample", "group": "application", "label_key": "vault.cat.writing_sample", "default_label": "Writing Sample", "pathways": ["first_year", "transfer"], "priority_for": []},
+    {"id": "portfolio", "group": "application", "label_key": "vault.cat.portfolio", "default_label": "Portfolio / Extracurricular Evidence", "pathways": ["first_year", "transfer"], "priority_for": ["first_year"]},
+    # Financial and supporting documents
+    {"id": "financial_statement", "group": "financial", "label_key": "vault.cat.financial_statement", "default_label": "Financial Statement", "pathways": ["first_year", "transfer"], "priority_for": []},
+    {"id": "scholarship_supporting_document", "group": "financial", "label_key": "vault.cat.scholarship_supporting_document", "default_label": "Scholarship Supporting Document", "pathways": ["first_year", "transfer"], "priority_for": []},
+    {"id": "proof_of_funding", "group": "financial", "label_key": "vault.cat.proof_of_funding", "default_label": "Proof of Funding", "pathways": ["first_year", "transfer"], "priority_for": []},
+    {"id": "other_supporting_document", "group": "financial", "label_key": "vault.cat.other_supporting_document", "default_label": "Other University-Requested Supporting Document", "pathways": ["first_year", "transfer"], "priority_for": ["transfer"]},
+]
+
+LEGACY_CATEGORY_GROUP_MAP: Dict[str, str] = {
+    "transcript": "academic",
+    "transcripts": "academic",
+    "diplomas": "academic",
+    "syllabus": "academic",
+    "test_score": "testing",
+    "test_scores": "testing",
+    "language_certificates": "testing",
+    "essays": "application",
+    "recommendation_letters": "application",
+    "financial_documents": "financial",
+    "identification": "financial",
+}
+
+
+def resolve_category_group(category: Optional[str]) -> str:
+    cat = (category or "other_supporting_document").strip().lower()
+    for item in DOCUMENT_CATEGORY_CATALOG:
+        if item["id"] == cat:
+            return item["group"]
+    return LEGACY_CATEGORY_GROUP_MAP.get(cat, "financial")
+
+
+def is_valid_document_category(category: Optional[str]) -> bool:
+    if not category:
+        return False
+    cat = category.strip().lower()
+    if any(item["id"] == cat for item in DOCUMENT_CATEGORY_CATALOG):
+        return True
+    return cat in LEGACY_CATEGORY_GROUP_MAP
+
 EICAR_TEST_SIGNATURE = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
 _EXECUTABLE_MAGICS = (
     b"MZ",                  # DOS/Windows PE
@@ -523,26 +585,64 @@ class S3CompatibleVaultStorageProvider(IVaultStorageProvider):
         )
 
 
-def is_production_document_vault_ready() -> tuple[bool, str]:
-    """Check whether encrypted private object storage + ClamAV are active for staging/production."""
+def inspect_vault_infrastructure_status() -> Dict[str, Any]:
+    """
+    Returns detailed fail-closed readiness diagnostics for private storage and malware scanning
+    without ever exposing secret values.
+    """
     env = (settings.ENVIRONMENT or "development").strip().lower()
-    if env not in ("production", "prod", "staging"):
-        return True, "ok"
-    if not settings.ENABLE_DOCUMENT_UPLOADS:
-        return False, "Document uploads are disabled until private storage and ClamAV scanning are enabled."
+    is_prod_like = env in ("production", "prod", "staging")
     backend = (settings.STORAGE_PROVIDER or "local").strip().lower()
-    if backend not in ("s3", "cloudflare_r2", "r2"):
-        return False, "Private object storage (S3 or Cloudflare R2) is required in staging/production."
-    if not (
-        settings.STORAGE_BUCKET_NAME
-        and settings.STORAGE_ACCESS_KEY_ID
-        and settings.STORAGE_SECRET_ACCESS_KEY
-    ):
-        return False, "Object storage bucket credentials are incomplete for staging/production."
-    scanner = (settings.SCANNER_BACKEND or "").strip().lower()
-    if scanner != "clamav":
-        return False, "ClamAV malware scanning is required in staging/production."
-    return True, "ok"
+    scanner = (settings.SCANNER_BACKEND or "heuristic").strip().lower()
+    missing: List[str] = []
+
+    if not settings.ENABLE_DOCUMENT_UPLOADS:
+        missing.append("ENABLE_DOCUMENT_UPLOADS=true")
+
+    if is_prod_like and backend not in ("s3", "cloudflare_r2", "r2"):
+        missing.append("STORAGE_PROVIDER (must be 's3' or 'cloudflare_r2' in staging/production)")
+
+    if backend in ("s3", "cloudflare_r2", "r2"):
+        if not settings.STORAGE_BUCKET_NAME:
+            missing.append("STORAGE_BUCKET_NAME")
+        if not settings.STORAGE_ACCESS_KEY_ID:
+            missing.append("STORAGE_ACCESS_KEY_ID")
+        if not settings.STORAGE_SECRET_ACCESS_KEY:
+            missing.append("STORAGE_SECRET_ACCESS_KEY")
+
+    if is_prod_like and scanner != "clamav":
+        missing.append("SCANNER_BACKEND=clamav")
+
+    if len(missing) == 0:
+        return {
+            "uploads_enabled": True,
+            "environment": env,
+            "storage_provider": backend,
+            "scanner_backend": scanner,
+            "max_upload_size_bytes": int(settings.VAULT_MAX_UPLOAD_SIZE_BYTES),
+            "missing_configuration": [],
+            "reason": "ok",
+        }
+
+    reason = (
+        "Document uploads are disabled (fail-closed) until required private storage and malware-scanning "
+        f"configuration is supplied: {', '.join(missing)}."
+    )
+    return {
+        "uploads_enabled": False,
+        "environment": env,
+        "storage_provider": backend,
+        "scanner_backend": scanner,
+        "max_upload_size_bytes": int(settings.VAULT_MAX_UPLOAD_SIZE_BYTES),
+        "missing_configuration": missing,
+        "reason": reason,
+    }
+
+
+def is_production_document_vault_ready() -> tuple[bool, str]:
+    """Check whether private object storage + malware scanning are active (fails closed when disabled or misconfigured)."""
+    diag = inspect_vault_infrastructure_status()
+    return bool(diag["uploads_enabled"]), str(diag["reason"])
 
 
 def get_vault_storage_provider() -> IVaultStorageProvider:

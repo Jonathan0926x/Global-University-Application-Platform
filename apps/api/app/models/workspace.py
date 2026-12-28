@@ -198,9 +198,173 @@ class StudentRecommender(Base):
     phone = Column(String(40), nullable=True)
     relationship_description = Column(String(300), nullable=True)
     years_known = Column(SmallInteger, nullable=True)
+    institution_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("institutions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    invitation_status = Column(String(40), default="not_requested", nullable=False)
+    last_invited_at = Column(DateTime(timezone=True), nullable=True)
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class RecommenderInvitation(Base):
+    """
+    Milestone 2 Scoped Recommender Invitation & 8-State Lifecycle Tracker.
+    Statuses:
+      not_requested | invitation_pending | invitation_accepted | in_progress |
+      submitted | expired | cancelled | delivery_failed
+    Never marks an invitation 'submitted' merely because it was opened, and never
+    marks email delivered unless confirmed by a configured transactional provider.
+    """
+    __tablename__ = "recommender_invitations"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    profile_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("student_profiles.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    owner_user_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    recommender_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("student_recommenders.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    application_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("applications.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    applicant_pathway = Column(String(30), default="first_year", nullable=False, index=True)
+    recommendation_type = Column(String(80), default="academic_teacher", nullable=False)
+    purpose_note = Column(Text, nullable=True)
+    allow_reuse = Column(Boolean, default=True, nullable=False)
+    is_confidential = Column(Boolean, default=True, nullable=False)
+    student_waived_right_of_access = Column(Boolean, default=True, nullable=False)
+    token_hash = Column(String(128), nullable=False, unique=True, index=True)
+    status = Column(String(40), default="not_requested", nullable=False, index=True)
+    email_provider = Column(String(40), nullable=True)
+    email_delivery_status = Column(String(40), default="not_attempted", nullable=False)
+    # not_attempted | sent | delivery_failed | unconfigured
+    email_delivery_error = Column(Text, nullable=True)
+    deadline_date = Column(Date, nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+    # Scoped in-progress draft fields editable ONLY via valid invitation token before submission
+    draft_relationship_confirmed = Column(Boolean, default=False, nullable=False)
+    draft_relationship_details = Column(String(400), nullable=True)
+    draft_letter_text = Column(Text, nullable=True)
+    draft_recommender_signature = Column(String(200), nullable=True)
+
+    sent_at = Column(DateTime(timezone=True), nullable=True)
+    last_resent_at = Column(DateTime(timezone=True), nullable=True)
+    accepted_at = Column(DateTime(timezone=True), nullable=True)
+    cancelled_at = Column(DateTime(timezone=True), nullable=True)
+    submitted_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    recommender = relationship("StudentRecommender")
+    application = relationship("Application")
+    submission = relationship(
+        "RecommendationSubmission",
+        back_populates="invitation",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+    status_history = relationship(
+        "RecommendationStatusHistory",
+        back_populates="invitation",
+        cascade="all, delete-orphan",
+        order_by="RecommendationStatusHistory.created_at.asc()",
+    )
+
+
+class RecommendationSubmission(Base):
+    """
+    Immutable Recommender Submission (Written Form and/or Malware-Scanned Uploaded Letter).
+    Sealed against student edits; contents and uploaded letter bytes are strictly hidden
+    from the student whenever `is_confidential` is True or institutional rules require it.
+    """
+    __tablename__ = "recommendation_submissions"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    invitation_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("recommender_invitations.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    recommender_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("student_recommenders.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    profile_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("student_profiles.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    submission_method = Column(String(40), nullable=False)
+    # written | uploaded | written_and_uploaded
+    confirmed_relationship = Column(String(400), nullable=False)
+    recommender_name = Column(String(200), nullable=False)
+    recommender_title = Column(String(200), nullable=True)
+    recommender_organization = Column(String(300), nullable=True)
+    recommender_signature = Column(String(200), nullable=False)
+    letter_text = Column(Text, nullable=True)
+
+    uploaded_original_filename = Column(String(255), nullable=True)
+    uploaded_mime_type = Column(String(100), nullable=True)
+    uploaded_size_bytes = Column(Integer, nullable=True)
+    uploaded_sha256 = Column(String(64), nullable=True)
+    uploaded_storage_backend = Column(String(32), nullable=True)
+    uploaded_storage_key = Column(String(500), nullable=True)
+    uploaded_storage_path = Column(String(500), nullable=True)
+    uploaded_is_encrypted = Column(Boolean, default=False, nullable=False)
+    uploaded_scan_status = Column(String(32), nullable=True)
+    uploaded_scan_engine = Column(String(64), nullable=True)
+
+    is_confidential = Column(Boolean, default=True, nullable=False)
+    confirmation_code = Column(String(64), nullable=False, unique=True)
+    submitted_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    invitation = relationship("RecommenderInvitation", back_populates="submission")
+    recommender = relationship("StudentRecommender")
+
+
+class RecommendationStatusHistory(Base):
+    """Immutable Audit Trail of Recommendation Invitation Status Transitions."""
+    __tablename__ = "recommendation_status_history"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    invitation_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("recommender_invitations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    from_status = Column(String(40), nullable=True)
+    to_status = Column(String(40), nullable=False)
+    actor_type = Column(String(30), nullable=False)  # student | recommender | system
+    note = Column(String(500), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    invitation = relationship("RecommenderInvitation", back_populates="status_history")
 
 
 class ApplicationRecommendation(Base):
@@ -246,11 +410,27 @@ class ApplicationRecommendation(Base):
     confidential_letter_text = Column(Text, nullable=True)
     recommender_signature = Column(String(200), nullable=True)
     submitted_via_uniglobe = Column(Boolean, default=False, nullable=False)
+    invitation_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("recommender_invitations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    submission_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("recommendation_submissions.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    deadline_date = Column(Date, nullable=True)
+    allow_reuse = Column(Boolean, default=True, nullable=False)
 
     updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
 
     recommender = relationship("StudentRecommender")
     application = relationship("Application")
+    invitation = relationship("RecommenderInvitation")
+    submission = relationship("RecommendationSubmission")
 
     __table_args__ = (
         UniqueConstraint("application_id", "recommender_id", name="uq_app_rec_application_recommender"),

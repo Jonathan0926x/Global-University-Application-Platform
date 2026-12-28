@@ -1712,3 +1712,115 @@ test("Milestone 1 UI Structure, Responsive Layouts, Review/Edit Flow, Snapshot P
     assert.ok(entry["ht-HT"]?.trim(), `Missing ht-HT translation for ${key}`);
   }
 });
+
+test("Milestone 2 Document Vault, Application Checklist, Recommendation Dashboard, Scoped Portal, and EN/FR/HT i18n (All 14 Frontend Areas)", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const srcRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+
+  // Read all Milestone 2 UI sources
+  const vaultPageSrc = fs.readFileSync(path.join(srcRoot, "app/documents/page.tsx"), "utf8");
+  const appChecklistSrc = fs.readFileSync(
+    path.join(srcRoot, "components/applications/ApplicationDocumentChecklistPanel.tsx"),
+    "utf8"
+  );
+  const recDashSrc = fs.readFileSync(path.join(srcRoot, "app/recommendations/page.tsx"), "utf8");
+  const recPortalSrc = fs.readFileSync(path.join(srcRoot, "app/recommend/[token]/page.tsx"), "utf8");
+  const fyDashSrc = fs.readFileSync(path.join(srcRoot, "app/first-year/page.tsx"), "utf8");
+  const trDashSrc = fs.readFileSync(path.join(srcRoot, "app/transfer/page.tsx"), "utf8");
+
+  // 1–6. Document Vault UI: upload UI, category filtering, search, scan status badges, rename, replace, delete, preview
+  assert.equal(vaultPageSrc.includes("vault-upload-form"), true);
+  assert.equal(vaultPageSrc.includes("vault-category-select"), true);
+  assert.equal(vaultPageSrc.includes("vault-group-filter"), true);
+  assert.equal(vaultPageSrc.includes("vault-scan-filter"), true);
+  assert.equal(vaultPageSrc.includes("vault-search-input"), true);
+  assert.equal(vaultPageSrc.includes("doc-scan-badge-"), true);
+  assert.equal(vaultPageSrc.includes("vault-rename-modal"), true);
+  assert.equal(vaultPageSrc.includes("vault-replace-modal"), true);
+  assert.equal(vaultPageSrc.includes("vault-delete-btn-"), true);
+  assert.equal(vaultPageSrc.includes("vault-inspect-modal"), true);
+  assert.equal(vaultPageSrc.includes("upload-guard-banner"), true);
+
+  // 7. Application Document Checklist & explicit student attachment confirmation
+  assert.equal(appChecklistSrc.includes("app-doc-checklist-panel-"), true);
+  assert.equal(appChecklistSrc.includes("confirm-attach-checkbox-"), true);
+  assert.equal(appChecklistSrc.includes("Immutable Submitted Version"), true);
+
+  // 8–10. Recommendation creation, invitation status display (including delivery_failed), and assignment UI
+  assert.equal(recDashSrc.includes("add-recommender-form"), true);
+  assert.equal(recDashSrc.includes("send-rec-invitation-modal"), true);
+  assert.equal(recDashSrc.includes("rec-email-unconfigured-banner"), true);
+  assert.equal(recDashSrc.includes("delivery_failed"), true);
+  assert.equal(recDashSrc.includes("assign-rec-modal"), true);
+  assert.equal(recDashSrc.includes("confidential-sealed-notice-"), true);
+
+  // 11–12. Recommender Portal: Step 1 accept identity, Step 2 written form + PDF/DOCX upload, draft save, error handling
+  assert.equal(recPortalSrc.includes("recommender-accept-step"), true);
+  assert.equal(recPortalSrc.includes("method-written-tab"), true);
+  assert.equal(recPortalSrc.includes("method-upload-tab"), true);
+  assert.equal(recPortalSrc.includes("recommender-save-draft-btn"), true);
+  assert.equal(recPortalSrc.includes("recommender-confirmation-code"), true);
+  assert.equal(recPortalSrc.includes("recommender-portal-error"), true);
+
+  // 14. Responsive layout breakpoints + accessible from both First-Year & Transfer Student OS dashboards
+  assert.equal(fyDashSrc.includes("fy-document-vault-link"), true);
+  assert.equal(fyDashSrc.includes("fy-recommendations-link"), true);
+  assert.equal(trDashSrc.includes("tr-document-vault-link"), true);
+  assert.equal(trDashSrc.includes("tr-recommendations-link"), true);
+  assert.equal(vaultPageSrc.includes("grid-cols-1 md:grid-cols-2 lg:grid-cols-3"), true);
+  assert.equal(recDashSrc.includes("grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"), true);
+
+  // Test pure upload pre-checks & honest HTTP 503 `email_delivery_unavailable` handling
+  const {
+    parseInvitationDispatchHttpOutcome,
+    validateClientVaultUploadPrecheck,
+  } = await import("./milestone2-vault-rec-client.ts");
+
+  assert.equal(
+    validateClientVaultUploadPrecheck({ filename: "transcript.pdf", sizeBytes: 120_000 }).valid,
+    true
+  );
+  assert.equal(
+    validateClientVaultUploadPrecheck({ filename: "malware.pdf.exe", sizeBytes: 120 }).errorCode,
+    "blocked_executable"
+  );
+  assert.equal(
+    validateClientVaultUploadPrecheck({
+      filename: "huge_portfolio.pdf",
+      sizeBytes: 25 * 1024 * 1024,
+      maxSizeBytes: 10 * 1024 * 1024,
+    }).errorCode,
+    "file_too_large"
+  );
+
+  const dispatchRes = parseInvitationDispatchHttpOutcome<{ status: string }>(503, {
+    detail: "Transactional email provider is unconfigured (EMAIL_PROVIDER='none').",
+    code: "email_delivery_unavailable",
+    email_dispatched: false,
+    invitation: { status: "delivery_failed" },
+  });
+  assert.equal(dispatchRes.dispatched, false);
+  assert.equal(dispatchRes.httpStatus, 503);
+  assert.equal(dispatchRes.invitation.status, "delivery_failed");
+  assert.ok(dispatchRes.errorDetail?.includes("EMAIL_PROVIDER"));
+
+  const sentRes = parseInvitationDispatchHttpOutcome<{ status: string }>(201, {
+    status: "invitation_pending",
+  });
+  assert.equal(sentRes.dispatched, true);
+  assert.equal(sentRes.invitation.status, "invitation_pending");
+
+  // 13. Verify all Milestone 2 translation keys exist and are non-empty across en-US, fr-FR, and ht-HT
+  const { MVP_TRANSLATIONS } = await import("./i18n/mvp-translations.ts");
+  const m2Keys = Object.keys(MVP_TRANSLATIONS).filter(
+    (k) => k.startsWith("vault.") || k.startsWith("rec.") || k.startsWith("rec_portal.")
+  );
+  assert.ok(m2Keys.length >= 85, `Expected >= 85 Milestone 2 i18n keys, found ${m2Keys.length}`);
+  for (const key of m2Keys) {
+    const entry = MVP_TRANSLATIONS[key];
+    assert.ok(entry["en-US"]?.trim(), `Missing en-US translation for ${key}`);
+    assert.ok(entry["fr-FR"]?.trim(), `Missing fr-FR translation for ${key}`);
+    assert.ok(entry["ht-HT"]?.trim(), `Missing ht-HT translation for ${key}`);
+  }
+});

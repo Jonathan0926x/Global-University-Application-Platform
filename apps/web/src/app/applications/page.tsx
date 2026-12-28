@@ -77,6 +77,7 @@ import {
   uploadSubmissionEvidence,
 } from "@/lib/api-client";
 import { ApplicationDestinationAction } from "@/components/applications/ApplicationDestinationAction";
+import { ApplicationDocumentChecklistPanel } from "@/components/applications/ApplicationDocumentChecklistPanel";
 import { ApplicationProfileSnapshotPanel } from "@/components/applications/ApplicationProfileSnapshotPanel";
 import { CountryUniversityFilterBar } from "@/components/universities/CountryUniversityFilterBar";
 import { detectCountryUniversityConflict, normalizeCountryTokenClient, splitCsvUnique } from "@/lib/filter-state";
@@ -1194,6 +1195,9 @@ function ApplicationsWorkspaceContent() {
                     {/* Controlled Reusable Master Profile Snapshot Sync / Lock */}
                     <ApplicationProfileSnapshotPanel applicationId={app.id} />
 
+                    {/* Reusable Document Vault Attachments & Per-Application Document Checklist */}
+                    <ApplicationDocumentChecklistPanel applicationId={app.id} compact={true} />
+
                     {/* Deadlines Summary */}
                     <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5">
                       <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-2 flex items-center justify-between">
@@ -1995,6 +1999,28 @@ function ApplicationsWorkspaceContent() {
         {/* =================================================================== */}
         {activeTab === "recommendations" && (
           <div className="mt-6 space-y-6">
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div>
+                <p className="font-extrabold text-indigo-950">
+                  {t("rec.title", "UniGlobe Recommendation Management")}
+                </p>
+                <p className="text-indigo-900 mt-0.5">
+                  {t(
+                    "rec.subtitle",
+                    "Send scoped recommender portal invitations, track 8-stage submission status, and reuse confidential letters across eligible applications."
+                  )}
+                </p>
+              </div>
+              <Link
+                href="/recommendations"
+                data-testid="open-recommendations-dashboard-link"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700"
+              >
+                <Users className="h-3.5 w-3.5" />
+                <span>{t("rec.open_full_dashboard", "Open Recommendation Dashboard →")}</span>
+              </Link>
+            </div>
+
             {/* Mandatory Honest Email Disclosure */}
             <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-950 flex items-start gap-3">
               <ShieldAlert className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />

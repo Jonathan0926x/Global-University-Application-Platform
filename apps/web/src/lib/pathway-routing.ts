@@ -230,7 +230,7 @@ export const FIRST_YEAR_HEADER_NAV: PathwayNavItem[] = [
   },
   {
     id: "fy_recommendations",
-    href: "/applications?tab=recommendations",
+    href: "/recommendations",
     labelKey: "nav.fy_recommendations",
     fallbackLabel: "Recommendations",
     pathwayScope: "first_year",
@@ -246,7 +246,7 @@ export const FIRST_YEAR_HEADER_NAV: PathwayNavItem[] = [
     id: "fy_documents",
     href: "/documents",
     labelKey: "nav.fy_documents",
-    fallbackLabel: "Document Preparation",
+    fallbackLabel: "Document Vault",
     pathwayScope: "first_year",
   },
   {
@@ -305,7 +305,14 @@ export const TRANSFER_HEADER_NAV: PathwayNavItem[] = [
     id: "tr_transcripts",
     href: "/documents",
     labelKey: "nav.tr_transcripts",
-    fallbackLabel: "Transcripts & Syllabi",
+    fallbackLabel: "Document Vault & Syllabi",
+    pathwayScope: "transfer",
+  },
+  {
+    id: "tr_recommendations",
+    href: "/recommendations",
+    labelKey: "nav.tr_recommendations",
+    fallbackLabel: "Recommendations",
     pathwayScope: "transfer",
   },
   {
@@ -380,7 +387,7 @@ export const FIRST_YEAR_OS_TOOLS: StudentOsToolDescriptor[] = [
   { number: 4, id: "fy_tool_workspaces", labelKey: "fy.tool_workspaces", fallbackLabel: "First-Year Application Workspaces", href: "/first-year#workspaces" },
   { number: 5, id: "fy_tool_requirements", labelKey: "fy.tool_requirements", fallbackLabel: "Admissions Requirements", href: "/applications?tab=questions" },
   { number: 6, id: "fy_tool_essays", labelKey: "fy.tool_essays", fallbackLabel: "Essays and Personal Statements", href: "/applications?tab=essays" },
-  { number: 7, id: "fy_tool_recommendations", labelKey: "fy.tool_recommendations", fallbackLabel: "Recommendation Management", href: "/applications?tab=recommendations" },
+  { number: 7, id: "fy_tool_recommendations", labelKey: "fy.tool_recommendations", fallbackLabel: "Recommendation Management", href: "/recommendations" },
   { number: 8, id: "fy_tool_testing", labelKey: "fy.tool_testing", fallbackLabel: "Standardized Testing", href: "/profile?tab=academic" },
   { number: 9, id: "fy_tool_scholarships", labelKey: "fy.tool_scholarships", fallbackLabel: "Scholarships and Financial Aid", href: "/financial" },
   { number: 10, id: "fy_tool_npc", labelKey: "fy.tool_npc", fallbackLabel: "Net Price Calculator", href: "/financial#calculator" },

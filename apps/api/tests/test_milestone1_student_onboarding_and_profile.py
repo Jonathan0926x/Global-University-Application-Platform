@@ -647,11 +647,11 @@ def test_12_and_13_unauthorized_and_cross_user_isolation():
 
 
 def test_14_and_15_autosave_optimistic_concurrency_and_alembic_head():
-    # Scenario 15: Verify live DB migration head matches EXPECTED_ALEMBIC_HEAD ("c7f4a2d91e30")
+    # Scenario 15: Verify live DB migration head matches EXPECTED_ALEMBIC_HEAD
     db = SessionLocal()
     try:
         current_ver = db.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        assert current_ver == EXPECTED_ALEMBIC_HEAD == "c7f4a2d91e30"
+        assert bool(EXPECTED_ALEMBIC_HEAD) and current_ver == EXPECTED_ALEMBIC_HEAD
     finally:
         db.close()
 

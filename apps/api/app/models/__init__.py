@@ -27,7 +27,15 @@ from app.models.articulation import (
 )
 from app.models.matching import MatchingPreference, UniversityRecommendation
 from app.models.application import StandardizedTest, ExtracurricularActivity, Application, ApplicationRequirementStatus
-from app.models.document import Document, DocumentExtraction, DocumentTranslation
+from app.models.document import (
+    Document,
+    DocumentVersion,
+    DocumentScanResult,
+    DocumentUploadSession,
+    ApplicationVaultDocument,
+    DocumentExtraction,
+    DocumentTranslation,
+)
 from app.models.counselor import CounselorConversation, CounselorMessage
 from app.models.rag import ScholarshipProgram, ScholarshipEligibilityRule, RagKnowledgeChunk
 from app.models.credentials import GradeConversionRule, CredentialRecognitionRule
@@ -44,6 +52,9 @@ from app.models.workspace import (
     StudentQuestionResponse,
     StudentEssay,
     StudentRecommender,
+    RecommenderInvitation,
+    RecommendationSubmission,
+    RecommendationStatusHistory,
     ApplicationRecommendation,
     StudentDocumentRecord,
     ApplicationDocumentLink,
@@ -94,6 +105,10 @@ __all__ = [
     "Application",
     "ApplicationRequirementStatus",
     "Document",
+    "DocumentVersion",
+    "DocumentScanResult",
+    "DocumentUploadSession",
+    "ApplicationVaultDocument",
     "DocumentExtraction",
     "DocumentTranslation",
     "CounselorConversation",
@@ -113,6 +128,9 @@ __all__ = [
     "StudentQuestionResponse",
     "StudentEssay",
     "StudentRecommender",
+    "RecommenderInvitation",
+    "RecommendationSubmission",
+    "RecommendationStatusHistory",
     "ApplicationRecommendation",
     "StudentDocumentRecord",
     "ApplicationDocumentLink",

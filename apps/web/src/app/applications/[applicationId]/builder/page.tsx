@@ -55,6 +55,7 @@ import {
   withdrawApplication,
 } from "@/lib/api-client";
 import { ApplicationDestinationAction } from "@/components/applications/ApplicationDestinationAction";
+import { ApplicationDocumentChecklistPanel } from "@/components/applications/ApplicationDocumentChecklistPanel";
 import { ApplicationProfileSnapshotPanel } from "@/components/applications/ApplicationProfileSnapshotPanel";
 import { auth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/context";
@@ -2065,9 +2066,18 @@ export default function NativeApplicationBuilderPage() {
                   Section 7 — Transcripts, Test Results, Identification &amp; Supporting Documents
                 </h2>
                 <p className="text-xs text-zinc-500 mt-0.5">
-                  Organize and link required credential records across applications.
+                  Attach verified files from your Document Vault or organize credential planning records across applications.
                 </p>
               </div>
+
+              <ApplicationDocumentChecklistPanel
+                applicationId={applicationId}
+                compact={false}
+                onChanged={async () => {
+                  const refreshed = await fetchApplicationBuilderState(applicationId);
+                  hydrateFromBuilderState(refreshed);
+                }}
+              />
 
               {!state.sections.documents.uploads_enabled && (
                 <div

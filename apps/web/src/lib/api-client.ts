@@ -798,31 +798,86 @@ export interface CounselorConversation {
   messages: CounselorMessage[];
 }
 
+export interface DocumentVersionItem {
+  id: string;
+  document_id: string;
+  version_number: number;
+  original_filename: string;
+  file_type: string;
+  mime_type: string;
+  file_size_bytes: number;
+  file_sha256: string;
+  storage_backend: string;
+  is_encrypted: boolean;
+  scan_status: string;
+  scan_engine?: string | null;
+  scan_details?: string | null;
+  scanned_at?: string | null;
+  change_notes?: string | null;
+  created_at: string;
+}
+
+export interface DocumentScanResultItem {
+  id: string;
+  document_id: string;
+  version_number: number;
+  scan_status: string;
+  scan_engine?: string | null;
+  scan_details?: string | null;
+  file_sha256: string;
+  scanned_at: string;
+}
+
+export interface AttachedApplicationUsageItem {
+  attachment_id: string;
+  application_id: string;
+  institution_id?: string | null;
+  institution_name: string;
+  applicant_type: string;
+  approved_version_number: number;
+  approved_filename: string;
+  is_locked_on_submit: boolean;
+  has_newer_master_version: boolean;
+  status: string;
+  student_confirmed_at: string;
+}
+
 export interface DocumentSummary {
   id: string;
   profile_id: string;
+  owner_user_id?: string | null;
   original_filename: string;
+  display_name?: string | null;
   file_type: string;
+  mime_type?: string;
   file_size_bytes: number;
   file_sha256: string;
+  storage_backend?: string;
+  is_encrypted?: boolean;
+  scan_status?: string;
+  scan_engine?: string | null;
+  scan_details?: string | null;
+  scanned_at?: string | null;
+  quarantined_at?: string | null;
   detected_language: string;
   document_category: string;
+  category_group?: string;
+  verification_status?: string;
+  expires_at?: string | null;
+  institution_id?: string | null;
+  institution_name?: string | null;
+  current_version_number?: number;
   uploaded_at: string;
+  updated_at?: string | null;
   has_extraction: boolean;
   has_translation: boolean;
+  is_usable_in_applications?: boolean;
+  attached_applications?: AttachedApplicationUsageItem[];
 }
 
-export interface DocumentDetail {
-  id: string;
-  profile_id: string;
-  original_filename: string;
-  file_type: string;
-  file_size_bytes: number;
-  file_sha256: string;
+export interface DocumentDetail extends DocumentSummary {
   storage_path: string;
-  detected_language: string;
-  document_category: string;
-  uploaded_at: string;
+  storage_key?: string | null;
   extraction?: {
     id: string;
     extracted_text: string;
@@ -846,6 +901,8 @@ export interface DocumentDetail {
     human_reviewer_notes?: string;
     translated_at: string;
   }>;
+  versions?: DocumentVersionItem[];
+  scan_results?: DocumentScanResultItem[];
 }
 
 export async function askCounselor(
@@ -4587,4 +4644,869 @@ export async function approveApplicationProfileSnapshot(
     res,
     "Could not approve profile snapshot for this application."
   );
+}
+
+// ============================================================================
+// Milestone 2 — Secure Document Vault, Application Checklists & Recommendations
+// ============================================================================
+
+export interface VaultCategoryDescriptor {
+  id: string;
+  group: "academic" | "testing" | "application" | "financial" | string;
+  label_key: string;
+  default_label: string;
+  pathways: string[];
+  is_pathway_priority: boolean;
+}
+
+export interface VaultStatusResponse {
+  uploads_enabled: boolean;
+  environment: string;
+  storage_provider: string;
+  scanner_backend: string;
+  max_upload_size_bytes: number;
+  allowed_extensions: string[];
+  missing_configuration: string[];
+  reason: string;
+  applicant_pathway: string;
+  categories: VaultCategoryDescriptor[];
+}
+
+export interface PaginatedVaultDocumentsResponse {
+  items: DocumentSummary[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface UploadAuthorizationPayload {
+  upload_session_id: string;
+  upload_token: string;
+  complete_url: string;
+  expires_at: string;
+  max_size_bytes: number;
+  safe_filename: string;
+  document_category: string;
+}
+
+export interface DocumentScanStatusPayload {
+  document_id: string;
+  current_version_number: number;
+  scan_status: string;
+  scan_engine?: string | null;
+  scan_details?: string | null;
+  scanned_at?: string | null;
+  quarantined_at?: string | null;
+  is_usable_in_applications: boolean;
+  can_retry_scan: boolean;
+}
+
+export interface DocumentPresignedUrlPayload {
+  document_id: string;
+  version_number: number;
+  download_url: string;
+  expires_at: string;
+  expires_in_seconds: number;
+  sha256: string;
+  scan_status: string;
+}
+
+export interface ApplicationVaultAttachmentItem {
+  id: string;
+  application_id: string;
+  document_id: string;
+  approved_version_id?: string | null;
+  approved_version_number: number;
+  current_master_version_number: number;
+  has_newer_master_version: boolean;
+  approved_filename: string;
+  approved_display_name?: string | null;
+  approved_file_sha256: string;
+  document_category: string;
+  requirement_status_id?: string | null;
+  requirement_label?: string | null;
+  is_required: boolean;
+  status: string;
+  master_scan_status: string;
+  is_locked_on_submit: boolean;
+  student_confirmed_at: string;
+}
+
+export interface ApplicationDocumentChecklistItem {
+  requirement_id?: string | null;
+  requirement_status_id?: string | null;
+  title: string;
+  category: string;
+  importance: string;
+  is_required: boolean;
+  verification_status: string;
+  source_url?: string | null;
+  checklist_state: "attached" | "missing" | "awaiting_scan" | "rejected" | "needs_replacement" | string;
+  satisfied_by_attachment_id?: string | null;
+  satisfied_by_document_id?: string | null;
+  satisfied_by_display_name?: string | null;
+  approved_version_number?: number | null;
+}
+
+export interface ApplicationDocumentChecklistPayload {
+  application_id: string;
+  institution_id: string;
+  institution_name: string;
+  applicant_type: string;
+  is_submitted_locked: boolean;
+  uploads_enabled: boolean;
+  upload_guard_notice?: string | null;
+  has_verified_institution_requirements: boolean;
+  coverage_notice?: string | null;
+  readiness_pct: number;
+  required_items: ApplicationDocumentChecklistItem[];
+  optional_items: ApplicationDocumentChecklistItem[];
+  attached_documents: ApplicationVaultAttachmentItem[];
+  missing_count: number;
+  awaiting_scan_count: number;
+  rejected_count: number;
+  needs_replacement_count: number;
+}
+
+export class VaultApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "VaultApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function parseVaultResponse<T>(res: Response, fallbackMsg: string): Promise<T> {
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const detail =
+      body && typeof body === "object" && typeof (body as Record<string, unknown>).detail === "string"
+        ? String((body as Record<string, unknown>).detail)
+        : fallbackMsg;
+    const code =
+      body && typeof body === "object" && typeof (body as Record<string, unknown>).code === "string"
+        ? String((body as Record<string, unknown>).code)
+        : undefined;
+    throw new VaultApiError(detail, res.status, code);
+  }
+  return body as T;
+}
+
+export async function fetchVaultStatus(): Promise<VaultStatusResponse> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/documents/vault-status`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseVaultResponse<VaultStatusResponse>(res, "Could not load Document Vault status.");
+}
+
+export async function fetchPaginatedVaultDocuments(params?: {
+  q?: string;
+  category?: string;
+  category_group?: string;
+  scan_status?: string;
+  sort?: "newest" | "oldest" | "name" | string;
+  page?: number;
+  page_size?: number;
+}): Promise<PaginatedVaultDocumentsResponse> {
+  const base = resolveApiBaseUrl();
+  const qs = new URLSearchParams();
+  if (params?.q) qs.set("q", params.q);
+  if (params?.category && params.category !== "all") qs.set("category", params.category);
+  if (params?.category_group && params.category_group !== "all") qs.set("category_group", params.category_group);
+  if (params?.scan_status && params.scan_status !== "all") qs.set("scan_status", params.scan_status);
+  if (params?.sort) qs.set("sort", params.sort);
+  qs.set("page", String(params?.page || 1));
+  qs.set("page_size", String(params?.page_size || 12));
+
+  const res = await fetch(`${base}/documents/library?${qs.toString()}`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseVaultResponse<PaginatedVaultDocumentsResponse>(
+    res,
+    "Could not load your Document Vault library."
+  );
+}
+
+export async function authorizeVaultUpload(payload: {
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  document_category: string;
+  display_name?: string;
+  institution_id?: string | null;
+}): Promise<UploadAuthorizationPayload> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/documents/upload-authorization`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseVaultResponse<UploadAuthorizationPayload>(
+    res,
+    "Document upload authorization denied."
+  );
+}
+
+export async function uploadVaultDocumentAuthorized(params: {
+  file: File;
+  document_category: string;
+  display_name?: string;
+  institution_id?: string | null;
+  expires_at?: string | null;
+  prevent_duplicate?: boolean;
+  onProgress?: (percent: number) => void;
+}): Promise<DocumentDetail> {
+  params.onProgress?.(10);
+  const authSession = await authorizeVaultUpload({
+    filename: params.file.name,
+    content_type: params.file.type || "application/octet-stream",
+    size_bytes: params.file.size,
+    document_category: params.document_category,
+    display_name: params.display_name || undefined,
+    institution_id: params.institution_id || undefined,
+  });
+  params.onProgress?.(35);
+
+  const formData = new FormData();
+  formData.append("file", params.file);
+  formData.append("upload_token", authSession.upload_token);
+  formData.append("prevent_duplicate", params.prevent_duplicate === false ? "false" : "true");
+  if (params.expires_at) {
+    formData.append("expires_at", params.expires_at);
+  }
+
+  const base = resolveApiBaseUrl();
+  if (typeof XMLHttpRequest !== "undefined" && params.onProgress) {
+    return new Promise<DocumentDetail>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${base}/documents/upload-complete/${authSession.upload_session_id}`);
+      const headers = auth.getAuthHeader();
+      Object.entries(headers).forEach(([k, v]) => {
+        if (v) xhr.setRequestHeader(k, v);
+      });
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && ev.total > 0) {
+          const pct = 35 + Math.round((ev.loaded / ev.total) * 55);
+          params.onProgress?.(Math.min(95, pct));
+        }
+      };
+      xhr.onload = () => {
+        let parsed: Record<string, unknown> | null = null;
+        try {
+          parsed = JSON.parse(xhr.responseText);
+        } catch {
+          parsed = null;
+        }
+        if (xhr.status >= 200 && xhr.status < 300 && parsed) {
+          params.onProgress?.(100);
+          resolve(parsed as unknown as DocumentDetail);
+        } else {
+          const detail =
+            parsed && typeof parsed.detail === "string"
+              ? parsed.detail
+              : `Upload failed (HTTP ${xhr.status}).`;
+          reject(new VaultApiError(detail, xhr.status));
+        }
+      };
+      xhr.onerror = () => reject(new VaultApiError("Network error while uploading document.", 0));
+      xhr.send(formData);
+    });
+  }
+
+  const res = await fetch(`${base}/documents/upload-complete/${authSession.upload_session_id}`, {
+    method: "POST",
+    headers: { ...auth.getAuthHeader() },
+    body: formData,
+  });
+  params.onProgress?.(100);
+  return parseVaultResponse<DocumentDetail>(res, "Could not complete document upload.");
+}
+
+export async function fetchDocumentScanStatus(documentId: string): Promise<DocumentScanStatusPayload> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/documents/${documentId}/scan-status`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseVaultResponse<DocumentScanStatusPayload>(res, "Could not check scan status.");
+}
+
+export async function updateVaultDocumentMetadata(
+  documentId: string,
+  payload: {
+    display_name?: string;
+    document_category?: string;
+    expires_at?: string | null;
+    institution_id?: string | null;
+  }
+): Promise<DocumentDetail> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/documents/${documentId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseVaultResponse<DocumentDetail>(res, "Could not update document metadata.");
+}
+
+export async function replaceVaultDocumentVersion(
+  documentId: string,
+  file: File,
+  changeNotes?: string
+): Promise<DocumentDetail> {
+  const base = resolveApiBaseUrl();
+  const formData = new FormData();
+  formData.append("file", file);
+  if (changeNotes && changeNotes.trim()) {
+    formData.append("change_notes", changeNotes.trim());
+  }
+  const res = await fetch(`${base}/documents/${documentId}/replace`, {
+    method: "POST",
+    headers: { ...auth.getAuthHeader() },
+    body: formData,
+  });
+  return parseVaultResponse<DocumentDetail>(res, "Could not upload replacement version.");
+}
+
+export async function rescanVaultDocument(documentId: string): Promise<DocumentDetail> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/documents/${documentId}/rescan`, {
+    method: "POST",
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseVaultResponse<DocumentDetail>(res, "Could not retry security scan.");
+}
+
+export async function deleteVaultDocument(documentId: string): Promise<{
+  id: string;
+  action: "deleted" | "archived_preserving_submitted_snapshot" | string;
+  preserved_submitted_snapshots: boolean;
+  message: string;
+}> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/documents/${documentId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseVaultResponse(res, "Could not delete document.");
+}
+
+export async function fetchVaultPresignedUrl(
+  documentId: string,
+  options?: { version_number?: number; disposition?: "attachment" | "inline" }
+): Promise<DocumentPresignedUrlPayload> {
+  const base = resolveApiBaseUrl();
+  const qs = new URLSearchParams();
+  if (options?.version_number) qs.set("version_number", String(options.version_number));
+  if (options?.disposition) qs.set("disposition", options.disposition);
+  const res = await fetch(
+    `${base}/documents/${documentId}/presigned-url${qs.toString() ? `?${qs.toString()}` : ""}`,
+    { headers: { ...auth.getAuthHeader() } }
+  );
+  return parseVaultResponse<DocumentPresignedUrlPayload>(
+    res,
+    "Could not generate private pre-signed download link."
+  );
+}
+
+export async function fetchVaultDocumentBlob(
+  documentId: string,
+  options?: { version_number?: number; disposition?: "attachment" | "inline" }
+): Promise<{ blob: Blob; contentType: string; sha256: string | null }> {
+  const presigned = await fetchVaultPresignedUrl(documentId, options);
+  const base = resolveApiBaseUrl();
+  // Resolve relative `/api/v1/...` signed local URLs against API host; S3/R2 signed HTTPS URLs pass straight through
+  let targetUrl = presigned.download_url;
+  if (targetUrl.startsWith("/api/v1/")) {
+    targetUrl = `${base}${targetUrl.slice("/api/v1".length)}`;
+  } else if (targetUrl.startsWith("/")) {
+    const apiOrigin = base.replace(/\/api\/v1\/?$/, "");
+    targetUrl = `${apiOrigin}${targetUrl}`;
+  }
+  const isApiBound = targetUrl.startsWith(base) || presigned.download_url.startsWith("/");
+  const res = await fetch(targetUrl, {
+    headers: isApiBound ? { ...auth.getAuthHeader() } : undefined,
+  });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => null);
+    const detail =
+      errBody && typeof errBody.detail === "string"
+        ? errBody.detail
+        : `Private document download failed (HTTP ${res.status}).`;
+    throw new VaultApiError(detail, res.status);
+  }
+  const blob = await res.blob();
+  return {
+    blob,
+    contentType: res.headers.get("content-type") || blob.type || "application/octet-stream",
+    sha256: res.headers.get("x-document-sha256"),
+  };
+}
+
+export async function fetchApplicationDocumentChecklist(
+  applicationId: string
+): Promise<ApplicationDocumentChecklistPayload> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/applications/${applicationId}/documents/checklist`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseVaultResponse<ApplicationDocumentChecklistPayload>(
+    res,
+    "Could not load application document checklist."
+  );
+}
+
+export async function attachVaultDocumentToApplication(
+  applicationId: string,
+  payload: {
+    document_id: string;
+    requirement_status_id?: string | null;
+    requirement_label?: string | null;
+    is_required?: boolean;
+    confirm_attachment: boolean;
+    version_number?: number | null;
+  }
+): Promise<ApplicationVaultAttachmentItem> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/applications/${applicationId}/documents/attach`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseVaultResponse<ApplicationVaultAttachmentItem>(
+    res,
+    "Could not attach document to application."
+  );
+}
+
+export async function detachVaultDocumentFromApplication(
+  applicationId: string,
+  attachmentId: string
+): Promise<void> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/applications/${applicationId}/documents/${attachmentId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) {
+    await parseVaultResponse(res, "Could not detach document from application.");
+  }
+}
+
+// --- Recommendation Management & Scoped Recommender Portal Client APIs ---
+
+export interface EmailProviderStatusInfo {
+  configured: boolean;
+  provider: string;
+  missing_configuration: string[];
+  reason: string;
+}
+
+export interface RecommenderTypeDescriptor {
+  id: string;
+  label_key: string;
+  default_label: string;
+  is_pathway_priority: boolean;
+}
+
+export interface RecommenderDirectoryEntry {
+  id: string;
+  recommender_type: string;
+  full_name: string;
+  email?: string | null;
+  institution_or_organization?: string | null;
+  title_or_subject?: string | null;
+  relationship_description?: string | null;
+  institution_id?: string | null;
+  institution_name?: string | null;
+  invitation_status: string;
+  created_at: string;
+  last_invited_at?: string | null;
+}
+
+export interface RecommendationStatusHistoryEntry {
+  id: string;
+  from_status?: string | null;
+  to_status: string;
+  actor_type: string;
+  note?: string | null;
+  created_at: string;
+}
+
+export interface RecommendationAssignmentSummary {
+  assignment_id: string;
+  application_id: string;
+  institution_id: string;
+  institution_name: string;
+  applicant_type: string;
+  requirement_role: string;
+  status: string;
+  deadline_date?: string | null;
+  days_until_deadline?: number | null;
+  is_confidential: boolean;
+  allow_reuse: boolean;
+  submitted_at?: string | null;
+}
+
+export interface RecommendationInvitationRecord {
+  id: string;
+  recommender_id: string;
+  recommender_name: string;
+  recommender_email?: string | null;
+  recommender_organization?: string | null;
+  recommender_title?: string | null;
+  recommender_relationship?: string | null;
+  application_id?: string | null;
+  institution_name?: string | null;
+  applicant_pathway: string;
+  recommendation_type: string;
+  purpose_note?: string | null;
+  allow_reuse: boolean;
+  is_confidential: boolean;
+  student_waived_right_of_access: boolean;
+  status:
+    | "not_requested"
+    | "invitation_pending"
+    | "invitation_accepted"
+    | "in_progress"
+    | "submitted"
+    | "expired"
+    | "cancelled"
+    | "delivery_failed"
+    | string;
+  email_provider?: string | null;
+  email_delivery_status: string;
+  email_delivery_error?: string | null;
+  email_dispatched: boolean;
+  deadline_date?: string | null;
+  days_until_deadline?: number | null;
+  expires_at: string;
+  sent_at?: string | null;
+  last_resent_at?: string | null;
+  accepted_at?: string | null;
+  cancelled_at?: string | null;
+  submitted_at?: string | null;
+  created_at: string;
+  has_submission: boolean;
+  submission_method?: string | null;
+  confirmation_code?: string | null;
+  can_student_view_content: boolean;
+  assigned_applications: RecommendationAssignmentSummary[];
+  status_history: RecommendationStatusHistoryEntry[];
+}
+
+export interface RecommendationDashboardOverview {
+  applicant_pathway: string;
+  email_status: EmailProviderStatusInfo;
+  recommendation_types: RecommenderTypeDescriptor[];
+  recommenders: RecommenderDirectoryEntry[];
+  invitations: RecommendationInvitationRecord[];
+  assignments: RecommendationAssignmentSummary[];
+  approaching_deadlines_count: number;
+}
+
+export interface InvitationDispatchResult {
+  dispatched: boolean;
+  httpStatus: number;
+  errorDetail?: string;
+  invitation: RecommendationInvitationRecord;
+}
+
+export interface ScopedRecommenderPortalView {
+  invitation_id: string;
+  student_display_name: string;
+  applicant_pathway: string;
+  target_institution_name?: string | null;
+  recommendation_type: string;
+  purpose_note?: string | null;
+  recommender_name: string;
+  recommender_title?: string | null;
+  recommender_organization?: string | null;
+  expected_relationship?: string | null;
+  is_confidential: boolean;
+  student_waived_right_of_access: boolean;
+  allow_reuse: boolean;
+  status: string;
+  deadline_date?: string | null;
+  expires_at: string;
+  uploads_enabled: boolean;
+  upload_guard_notice?: string | null;
+  already_submitted: boolean;
+  submitted_at?: string | null;
+  confirmation_code?: string | null;
+  draft_relationship_confirmed: boolean;
+  draft_relationship_details?: string | null;
+  draft_letter_text?: string | null;
+  draft_recommender_signature?: string | null;
+}
+
+export async function fetchRecommendationsOverview(): Promise<RecommendationDashboardOverview> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/recommendations/overview`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseVaultResponse<RecommendationDashboardOverview>(
+    res,
+    "Could not load Recommendation Management dashboard."
+  );
+}
+
+export async function createRecommenderDirectoryEntry(payload: {
+  full_name: string;
+  email: string;
+  institution_or_organization?: string;
+  title_or_subject?: string;
+  recommender_type: string;
+  relationship_description?: string;
+  institution_id?: string | null;
+}): Promise<RecommenderDirectoryEntry> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/recommendations/recommenders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseVaultResponse<RecommenderDirectoryEntry>(res, "Could not add recommender.");
+}
+
+export async function sendRecommendationInvitation(payload: {
+  recommender_id: string;
+  application_id?: string | null;
+  recommendation_type: string;
+  purpose_note?: string;
+  allow_reuse?: boolean;
+  is_confidential?: boolean;
+  student_waived_right_of_access?: boolean;
+  deadline_date?: string | null;
+  expires_in_days?: number;
+}): Promise<InvitationDispatchResult> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/recommendations/invitations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  const body = await res.json().catch(() => null);
+  if (res.status === 201 && body) {
+    return {
+      dispatched: true,
+      httpStatus: 201,
+      invitation: body as RecommendationInvitationRecord,
+    };
+  }
+  if (
+    res.status === 503 &&
+    body &&
+    typeof body === "object" &&
+    (body as Record<string, unknown>).code === "email_delivery_unavailable" &&
+    (body as Record<string, unknown>).invitation
+  ) {
+    return {
+      dispatched: false,
+      httpStatus: 503,
+      errorDetail: String(
+        (body as Record<string, unknown>).detail ||
+          "Email delivery is unavailable; invitation email was not sent."
+      ),
+      invitation: (body as Record<string, unknown>).invitation as RecommendationInvitationRecord,
+    };
+  }
+  const detail =
+    body && typeof body === "object" && typeof (body as Record<string, unknown>).detail === "string"
+      ? String((body as Record<string, unknown>).detail)
+      : "Could not create recommendation invitation.";
+  throw new VaultApiError(detail, res.status);
+}
+
+export async function resendRecommendationInvitation(
+  invitationId: string
+): Promise<InvitationDispatchResult> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/recommendations/invitations/${invitationId}/resend`, {
+    method: "POST",
+    headers: { ...auth.getAuthHeader() },
+  });
+  const body = await res.json().catch(() => null);
+  if (res.ok && body) {
+    return {
+      dispatched: true,
+      httpStatus: res.status,
+      invitation: body as RecommendationInvitationRecord,
+    };
+  }
+  if (
+    res.status === 503 &&
+    body &&
+    typeof body === "object" &&
+    (body as Record<string, unknown>).code === "email_delivery_unavailable" &&
+    (body as Record<string, unknown>).invitation
+  ) {
+    return {
+      dispatched: false,
+      httpStatus: 503,
+      errorDetail: String(
+        (body as Record<string, unknown>).detail ||
+          "Email delivery is unavailable; resend email was not sent."
+      ),
+      invitation: (body as Record<string, unknown>).invitation as RecommendationInvitationRecord,
+    };
+  }
+  const detail =
+    body && typeof body === "object" && typeof (body as Record<string, unknown>).detail === "string"
+      ? String((body as Record<string, unknown>).detail)
+      : "Could not resend recommendation invitation.";
+  throw new VaultApiError(detail, res.status);
+}
+
+export async function cancelRecommendationInvitation(
+  invitationId: string
+): Promise<RecommendationInvitationRecord> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/recommendations/invitations/${invitationId}/cancel`, {
+    method: "POST",
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseVaultResponse<RecommendationInvitationRecord>(res, "Could not cancel invitation.");
+}
+
+export async function deleteRecommendationInvitation(invitationId: string): Promise<void> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/recommendations/invitations/${invitationId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) {
+    await parseVaultResponse(res, "Could not remove unused invitation.");
+  }
+}
+
+export async function assignRecommendationToApplication(payload: {
+  invitation_id: string;
+  application_id: string;
+  requirement_role?: string;
+  deadline_date?: string | null;
+  require_confidential?: boolean;
+}): Promise<RecommendationAssignmentSummary> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/recommendations/assignments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseVaultResponse<RecommendationAssignmentSummary>(
+    res,
+    "Could not assign recommendation to application."
+  );
+}
+
+export async function fetchScopedRecommenderPortal(
+  token: string
+): Promise<ScopedRecommenderPortalView> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/recommendations/portal/${encodeURIComponent(token)}`);
+  return parseVaultResponse<ScopedRecommenderPortalView>(
+    res,
+    "This recommendation invitation link is invalid, revoked, or expired."
+  );
+}
+
+export async function acceptScopedRecommenderPortal(
+  token: string,
+  payload: { confirm_identity: boolean; confirmed_relationship: string }
+): Promise<{ invitation_id: string; status: string; accepted_at: string; confirmed_relationship: string }> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/recommendations/portal/${encodeURIComponent(token)}/accept`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseVaultResponse(res, "Could not confirm recommender identity.");
+}
+
+export async function saveScopedRecommenderDraft(
+  token: string,
+  payload: {
+    confirmed_relationship?: string;
+    letter_text?: string;
+    recommender_signature?: string;
+  }
+): Promise<ScopedRecommenderPortalView> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/recommendations/portal/${encodeURIComponent(token)}/draft`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseVaultResponse(res, "Could not save recommendation draft.");
+}
+
+export async function submitScopedWrittenRecommendation(
+  token: string,
+  payload: {
+    confirmed_relationship: string;
+    letter_text: string;
+    recommender_title?: string;
+    recommender_organization?: string;
+    recommender_signature: string;
+    confirm_original_authorship: boolean;
+  }
+): Promise<{
+  invitation_id: string;
+  submission_id: string;
+  status: string;
+  submission_method: string;
+  confirmation_code: string;
+  submitted_at: string;
+  is_confidential: boolean;
+}> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/recommendations/portal/${encodeURIComponent(token)}/submit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseVaultResponse(res, "Could not submit written recommendation.");
+}
+
+export async function submitScopedUploadedRecommendation(
+  token: string,
+  params: {
+    file: File;
+    confirmed_relationship: string;
+    recommender_signature: string;
+    confirm_original_authorship: boolean;
+    letter_text?: string;
+    recommender_title?: string;
+    recommender_organization?: string;
+  }
+): Promise<{
+  invitation_id: string;
+  submission_id: string;
+  status: string;
+  submission_method: string;
+  confirmation_code: string;
+  submitted_at: string;
+  uploaded_filename: string;
+  scan_status: string;
+}> {
+  const base = resolveApiBaseUrl();
+  const formData = new FormData();
+  formData.append("file", params.file);
+  formData.append("confirmed_relationship", params.confirmed_relationship);
+  formData.append("recommender_signature", params.recommender_signature);
+  formData.append("confirm_original_authorship", params.confirm_original_authorship ? "true" : "false");
+  if (params.letter_text) formData.append("letter_text", params.letter_text);
+  if (params.recommender_title) formData.append("recommender_title", params.recommender_title);
+  if (params.recommender_organization) formData.append("recommender_organization", params.recommender_organization);
+
+  const res = await fetch(`${base}/recommendations/portal/${encodeURIComponent(token)}/submit-upload`, {
+    method: "POST",
+    body: formData,
+  });
+  return parseVaultResponse(res, "Could not upload and submit recommendation letter.");
 }

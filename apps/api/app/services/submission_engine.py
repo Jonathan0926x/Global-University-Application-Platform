@@ -38,6 +38,7 @@ from app.ingestion.question_prompts_seed import seed_application_question_prompt
 from app.ingestion.routing_seed import validate_routing_url
 from app.services.routing_health import _resolve_and_validate_public_ips
 from app.models.application import Application
+from app.models.document import ApplicationVaultDocument
 from app.models.institution import Institution
 from app.models.profile import FirstYearProfile, StudentProfile, TransferProfile
 from app.models.submission import (
@@ -523,21 +524,30 @@ def validate_application_builder_state(
         .filter(ApplicationDocumentLink.application_id == application.id)
         .all()
     )
+    vault_attachments = (
+        db.query(ApplicationVaultDocument)
+        .filter(ApplicationVaultDocument.application_id == application.id)
+        .all()
+    )
     doc_records = (
         db.query(StudentDocumentRecord)
         .filter(StudentDocumentRecord.profile_id == profile.id)
         .all()
     )
-    if len(doc_links) == 0 and len(doc_records) == 0:
+    if len(doc_links) == 0 and len(vault_attachments) == 0 and len(doc_records) == 0:
         warnings.append(
             BuilderValidationIssue(
                 section="documents",
                 field="transcripts",
                 severity="warning",
-                message="Add your transcript checklist record in Documents so submission handoff tracks all required credentials.",
+                message="Attach your required documents from the Document Vault or add a transcript checklist record.",
             )
         )
-    section_status["documents"] = "completed" if (len(doc_links) > 0 or len(doc_records) > 0) else "attention"
+    section_status["documents"] = (
+        "completed"
+        if (len(doc_links) > 0 or len(vault_attachments) > 0 or len(doc_records) > 0)
+        else "attention"
+    )
 
     # Section 8: Dynamic University-Specific & Shared Questions (Conditional-Aware)
     questions = build_dynamic_questions_for_application(db, profile, application)
