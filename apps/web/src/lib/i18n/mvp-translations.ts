@@ -2324,4 +2324,1726 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
     "fr-FR": "Vérification de vos identifiants (jusqu'à 15 s si le serveur démarre)...",
     "ht-HT": "Ap verifye enfòmasyon ou yo (jiska 15s si sèvè a ap leve)...",
   },
+
+  // Milestone 1: Student Onboarding, Pathway Separation, Completion Engine, & Controlled Snapshots
+  "onb.pathway.fy_title": {
+    "en-US": "First-Year Applicant",
+    "fr-FR": "Candidat en Première Année",
+    "ht-HT": "Kandida Premye Ane",
+  },
+  "onb.pathway.fy_desc": {
+    "en-US": "For students applying to university for the first time, including students currently completing secondary school or who have already graduated.",
+    "fr-FR": "Pour les étudiants postulant à l'université pour la première fois, y compris ceux qui terminent actuellement le secondaire ou qui sont déjà diplômés.",
+    "ht-HT": "Pou etidyan k ap aplike nan inivèsite pou premye fwa, tankou elèv k ap fini lekòl segondè kounye a oswa ki deja gradye.",
+  },
+  "onb.pathway.fy_cta": {
+    "en-US": "Continue as First-Year Applicant",
+    "fr-FR": "Continuer comme candidat Première Année",
+    "ht-HT": "Kontinye kòm Kandida Premye Ane",
+  },
+  "onb.pathway.tr_title": {
+    "en-US": "Transfer Applicant",
+    "fr-FR": "Candidat en Transfert",
+    "ht-HT": "Kandida Transfè",
+  },
+  "onb.pathway.tr_desc": {
+    "en-US": "For students who have attended or are currently attending a university or college and want to transfer to another institution.",
+    "fr-FR": "Pour les étudiants ayant fréquenté ou fréquentant actuellement une université ou un collège et souhaitant être transférés dans un autre établissement.",
+    "ht-HT": "Pou etidyan ki te frekante oswa k ap frekante yon inivèsite oswa kolèj kounye a epi ki vle transfere nan yon lòt enstitisyon.",
+  },
+  "onb.pathway.tr_cta": {
+    "en-US": "Continue as Transfer Applicant",
+    "fr-FR": "Continuer comme candidat Transfert",
+    "ht-HT": "Kontinye kòm Kandida Transfè",
+  },
+  "onb.badge.fy_os": {
+    "en-US": "First-Year Student OS",
+    "fr-FR": "Espace Étudiant Première Année",
+    "ht-HT": "Espas Etidyan Premye Ane",
+  },
+  "onb.badge.transfer_os": {
+    "en-US": "Transfer Student OS",
+    "fr-FR": "Espace Étudiant Transfert",
+    "ht-HT": "Espas Etidyan Transfè",
+  },
+  "onb.fy_wizard_btn": {
+    "en-US": "First-Year Profile Wizard",
+    "fr-FR": "Assistant Profil Première Année",
+    "ht-HT": "Asistan Pwofil Premye Ane",
+  },
+  "onb.tr_wizard_btn": {
+    "en-US": "Transfer Profile Wizard",
+    "fr-FR": "Assistant Profil Transfert",
+    "ht-HT": "Asistan Pwofil Transfè",
+  },
+  "onb.fy_wizard_badge": {
+    "en-US": "First-Year Student Onboarding",
+    "fr-FR": "Intégration Étudiant Première Année",
+    "ht-HT": "Konfigirasyon Etidyan Premye Ane",
+  },
+  "onb.transfer_wizard_badge": {
+    "en-US": "Transfer Student Onboarding",
+    "fr-FR": "Intégration Étudiant Transfert",
+    "ht-HT": "Konfigirasyon Etidyan Transfè",
+  },
+  "onb.open_portal": {
+    "en-US": "Open Dashboard",
+    "fr-FR": "Ouvrir le tableau de bord",
+    "ht-HT": "Louvri Tablo Bò a",
+  },
+  "onb.view_profile": {
+    "en-US": "Profile Overview",
+    "fr-FR": "Aperçu du profil",
+    "ht-HT": "Apèsi Pwofil la",
+  },
+  "onb.step_counter": {
+    "en-US": "Step",
+    "fr-FR": "Étape",
+    "ht-HT": "Etap",
+  },
+  "onb.of": {
+    "en-US": "of",
+    "fr-FR": "sur",
+    "ht-HT": "sou",
+  },
+  "onb.profile_completion": {
+    "en-US": "Profile Completion",
+    "fr-FR": "Complétion du profil",
+    "ht-HT": "Konplesyon Pwofil la",
+  },
+  "onb.steps_nav_aria": {
+    "en-US": "Onboarding Steps",
+    "fr-FR": "Étapes d'intégration",
+    "ht-HT": "Etap Konfigirasyon Pwofil",
+  },
+  "onb.optional_badge": {
+    "en-US": "Optional",
+    "fr-FR": "Optionnel",
+    "ht-HT": "Opsyonèl",
+  },
+  "onb.autosave.saving": {
+    "en-US": "Saving...",
+    "fr-FR": "Enregistrement...",
+    "ht-HT": "Ap anrejistre...",
+  },
+  "onb.autosave.saved": {
+    "en-US": "Saved",
+    "fr-FR": "Enregistré",
+    "ht-HT": "Anrejistre",
+  },
+  "onb.autosave.failed": {
+    "en-US": "Save failed",
+    "fr-FR": "Échec de l'enregistrement",
+    "ht-HT": "Anrejistreman echwe",
+  },
+  "onb.autosave.retry": {
+    "en-US": "Retry",
+    "fr-FR": "Réessayer",
+    "ht-HT": "Eseye ankò",
+  },
+  "onb.autosave.conflict": {
+    "en-US": "Updated in another tab",
+    "fr-FR": "Mis à jour dans un autre onglet",
+    "ht-HT": "Modifye nan yon lòt onglè",
+  },
+  "onb.autosave.reload": {
+    "en-US": "Load Latest",
+    "fr-FR": "Charger la dernière version",
+    "ht-HT": "Chaje dènye vèsyon an",
+  },
+  "onb.autosave.unsaved_changes": {
+    "en-US": "Draft edits pending autosave...",
+    "fr-FR": "Modifications en attente d'enregistrement automatique...",
+    "ht-HT": "Chanjman an atant anrejistreman otomatik...",
+  },
+  "onb.autosave.ready": {
+    "en-US": "Autosave active",
+    "fr-FR": "Sauvegarde automatique active",
+    "ht-HT": "Anrejistreman otomatik aktif",
+  },
+  "onb.nav.back": {
+    "en-US": "Back",
+    "fr-FR": "Retour",
+    "ht-HT": "Retounen",
+  },
+  "onb.nav.save_progress": {
+    "en-US": "Save Progress",
+    "fr-FR": "Enregistrer la progression",
+    "ht-HT": "Anrejistre Pwogrè a",
+  },
+  "onb.nav.skip_optional": {
+    "en-US": "Skip Optional Step",
+    "fr-FR": "Ignorer l'étape optionnelle",
+    "ht-HT": "Sote Etap Opsyonèl la",
+  },
+  "onb.nav.continue": {
+    "en-US": "Save & Continue",
+    "fr-FR": "Enregistrer et continuer",
+    "ht-HT": "Anrejistre epi Kontinye",
+  },
+  "onb.status.completed": {
+    "en-US": "Completed",
+    "fr-FR": "Complété",
+    "ht-HT": "Konplete",
+  },
+  "onb.status.in_progress": {
+    "en-US": "In Progress",
+    "fr-FR": "En cours",
+    "ht-HT": "An kou",
+  },
+  "onb.last_saved": {
+    "en-US": "Last saved",
+    "fr-FR": "Dernier enregistrement",
+    "ht-HT": "Dènye anrejistreman",
+  },
+  "onb.edit_in_wizard": {
+    "en-US": "Edit Profile in Guided Wizard",
+    "fr-FR": "Modifier le profil avec l'assistant guidé",
+    "ht-HT": "Modifye Pwofil nan Asistan Gide a",
+  },
+  "onb.resume_onboarding": {
+    "en-US": "Continue Guided Onboarding",
+    "fr-FR": "Continuer la configuration guidée",
+    "ht-HT": "Kontinye Konfigirasyon Gide a",
+  },
+  "onb.table.section": {
+    "en-US": "Section",
+    "fr-FR": "Section",
+    "ht-HT": "Seksyon",
+  },
+  "onb.table.status": {
+    "en-US": "Status",
+    "fr-FR": "Statut",
+    "ht-HT": "Estati",
+  },
+  "onb.table.action": {
+    "en-US": "Action",
+    "fr-FR": "Action",
+    "ht-HT": "Aksyon",
+  },
+  "onb.sec_status.complete": {
+    "en-US": "Complete",
+    "fr-FR": "Complet",
+    "ht-HT": "Konplè",
+  },
+  "onb.sec_status.optional": {
+    "en-US": "Optional",
+    "fr-FR": "Optionnel",
+    "ht-HT": "Opsyonèl",
+  },
+  "onb.sec_status.incomplete": {
+    "en-US": "Incomplete",
+    "fr-FR": "Incomplet",
+    "ht-HT": "Enkonplè",
+  },
+  "onb.sec.personal_info": {
+    "en-US": "Personal Information",
+    "fr-FR": "Informations personnelles",
+    "ht-HT": "Enfòmasyon Pèsonèl",
+  },
+  "onb.sub.personal_info": {
+    "en-US": "Legal identity, date of birth, citizenship, residence, and preferred language.",
+    "fr-FR": "Identité légale, date de naissance, nationalité, résidence et langue préférée.",
+    "ht-HT": "Idantite legal, dat nesans, nasyonalite, rezidans ak lang prefere.",
+  },
+  "onb.sec.fy_education": {
+    "en-US": "Educational Background",
+    "fr-FR": "Parcours scolaire secondaire",
+    "ht-HT": "Fòmasyon Lekòl Segondè",
+  },
+  "onb.sub.fy_education": {
+    "en-US": "Secondary school, international curriculum, and original grading scale.",
+    "fr-FR": "Établissement secondaire, programme international et barème de notation d'origine.",
+    "ht-HT": "Lekòl segondè, pwogram entènasyonal ak echèl nòt orijinal.",
+  },
+  "onb.sec.academic_interests": {
+    "en-US": "Academic Interests",
+    "fr-FR": "Intérêts académiques",
+    "ht-HT": "Enterè Akademik",
+  },
+  "onb.sub.academic_interests": {
+    "en-US": "Intended major (or undecided), degree, entry term, and destination countries.",
+    "fr-FR": "Spécialité envisagée (ou indécis), diplôme, session d'entrée et pays cibles.",
+    "ht-HT": "Domèn etid (oswa poko deside), diplòm, sesyon antre ak peyi destinasyon.",
+  },
+  "onb.sec.testing": {
+    "en-US": "Standardized Testing",
+    "fr-FR": "Tests standardisés",
+    "ht-HT": "Egzamen Estandadize",
+  },
+  "onb.sub.testing": {
+    "en-US": "Optional SAT, ACT, TOEFL, IELTS, Duolingo, DELF/DALF, or planned test dates.",
+    "fr-FR": "Scores optionnels SAT, ACT, TOEFL, IELTS, Duolingo, DELF/DALF ou dates prévues.",
+    "ht-HT": "Nòt opsyonèl SAT, ACT, TOEFL, IELTS, Duolingo, DELF/DALF oswa dat egzamen planifye.",
+  },
+  "onb.sec.activities": {
+    "en-US": "Extracurricular Activities",
+    "fr-FR": "Activités extrascolaires",
+    "ht-HT": "Aktivite Ekstraskolè",
+  },
+  "onb.sub.activities": {
+    "en-US": "Clubs, volunteering, work, research, sports, entrepreneurship, and projects.",
+    "fr-FR": "Clubs, bénévolat, emploi, recherche, sports, entrepreneuriat et projets.",
+    "ht-HT": "Klèb, volontarya, travay, rechèch, espò, antreprenarya ak pwojè.",
+  },
+  "onb.sec.awards": {
+    "en-US": "Awards & Achievements",
+    "fr-FR": "Prix et distinctions",
+    "ht-HT": "Pri ak Akonplisman",
+  },
+  "onb.sub.awards": {
+    "en-US": "Optional academic honors, competitions, scholarships, and recognitions.",
+    "fr-FR": "Distinctions académiques, concours, bourses et reconnaissances optionnels.",
+    "ht-HT": "Onè akademik, konpetisyon, bous ak rekonesans opsyonèl.",
+  },
+  "onb.sec.additional_info": {
+    "en-US": "Additional Information",
+    "fr-FR": "Informations complémentaires",
+    "ht-HT": "Enfòmasyon Siplemantè",
+  },
+  "onb.sub.additional_info": {
+    "en-US": "Optional academic context or educational circumstances you wish to share.",
+    "fr-FR": "Contexte académique ou circonstances scolaires optionnels que vous souhaitez partager.",
+    "ht-HT": "Kontèks akademik oswa sikonstans lekòl opsyonèl ou vle pataje.",
+  },
+  "onb.sec.review": {
+    "en-US": "Review & Complete",
+    "fr-FR": "Vérifier et terminer",
+    "ht-HT": "Revize epi Konplete",
+  },
+  "onb.sub.fy_review": {
+    "en-US": "Verify your First-Year Student Profile and complete onboarding.",
+    "fr-FR": "Vérifiez votre profil Première Année et finalisez votre intégration.",
+    "ht-HT": "Verifye Pwofil Premye Ane ou epi fini konfigirasyon an.",
+  },
+  "onb.sub.tr_review": {
+    "en-US": "Verify your Transfer Student Profile and complete onboarding.",
+    "fr-FR": "Vérifiez votre profil Transfert et finalisez votre intégration.",
+    "ht-HT": "Verifye Pwofil Transfè ou epi fini konfigirasyon an.",
+  },
+  "onb.sec.tr_institutions": {
+    "en-US": "Current & Previous Institutions",
+    "fr-FR": "Établissements actuels et antérieurs",
+    "ht-HT": "Enstitisyon Aktyèl ak Ansyen",
+  },
+  "onb.sub.tr_institutions": {
+    "en-US": "Colleges and universities attended, attendance dates, and enrollment status.",
+    "fr-FR": "Collèges et universités fréquentés, périodes d'études et statut d'inscription.",
+    "ht-HT": "Kolèj ak inivèsite ou frekante, dat etid ak estati enskripsyon.",
+  },
+  "onb.sec.tr_performance": {
+    "en-US": "Academic Performance",
+    "fr-FR": "Performance académique",
+    "ht-HT": "Pèfòmans Akademik",
+  },
+  "onb.sub.tr_performance": {
+    "en-US": "Original college GPA & grading scale, credits completed/in-progress, and standing.",
+    "fr-FR": "Moyenne universitaire sur le barème d'origine, crédits validés/en cours et statut.",
+    "ht-HT": "GPA inivèsite sou echèl orijinal la, kredi fini/an kou ak estati akademik.",
+  },
+  "onb.sec.tr_coursework": {
+    "en-US": "Coursework & Credit History",
+    "fr-FR": "Historique des cours et crédits",
+    "ht-HT": "Istorik Kou ak Kredi",
+  },
+  "onb.sub.tr_coursework": {
+    "en-US": "Completed and in-progress college courses, credit system, and syllabus readiness.",
+    "fr-FR": "Cours universitaires validés ou en cours, système de crédits et disponibilité des syllabus.",
+    "ht-HT": "Kou inivèsite ki fini oswa an kou, sistèm kredi ak disponibilite silabis.",
+  },
+  "onb.sec.tr_intended": {
+    "en-US": "Intended Transfer",
+    "fr-FR": "Projet de transfert",
+    "ht-HT": "Pwojè Transfè",
+  },
+  "onb.sub.tr_intended": {
+    "en-US": "Target transfer major, entry term, destination countries, and desired credits.",
+    "fr-FR": "Spécialité visée, session d'entrée, pays cibles et crédits transférables souhaités.",
+    "ht-HT": "Domèn transfè vize, sesyon antre, peyi destinasyon ak kredi ou vle transfere.",
+  },
+  "onb.sec.tr_activities": {
+    "en-US": "Activities & Experience",
+    "fr-FR": "Activités et expérience",
+    "ht-HT": "Aktivite ak Eksperyans",
+  },
+  "onb.sub.tr_activities": {
+    "en-US": "Employment, internships, research, leadership, community service, and clubs.",
+    "fr-FR": "Emploi, stages, recherche, leadership, service communautaire et associations.",
+    "ht-HT": "Travay, estaj, rechèch, lidèchip, sèvis kominotè ak klèb.",
+  },
+  "onb.scale.4": {
+    "en-US": "4.0 GPA Scale",
+    "fr-FR": "Échelle GPA sur 4.0",
+    "ht-HT": "Echèl GPA sou 4.0",
+  },
+  "onb.scale.5": {
+    "en-US": "5.0 GPA Scale",
+    "fr-FR": "Échelle GPA sur 5.0",
+    "ht-HT": "Echèl GPA sou 5.0",
+  },
+  "onb.scale.10": {
+    "en-US": "10-Point Scale (0–10)",
+    "fr-FR": "Barème sur 10 points (0–10)",
+    "ht-HT": "Echèl sou 10 Pwen (0–10)",
+  },
+  "onb.scale.20": {
+    "en-US": "20-Point Scale (0–20 / Baccalauréat)",
+    "fr-FR": "Barème sur 20 points (0–20 / Baccalauréat)",
+    "ht-HT": "Echèl sou 20 Pwen (0–20 / Bakaloreya)",
+  },
+  "onb.scale.pct": {
+    "en-US": "Percentage (0–100%)",
+    "fr-FR": "Pourcentage (0–100 %)",
+    "ht-HT": "Pousantaj (0–100%)",
+  },
+  "onb.scale.letter": {
+    "en-US": "Letter Grades (A–F / A*–E)",
+    "fr-FR": "Notes par lettres (A–F / A*–E)",
+    "ht-HT": "Nòt an Lèt (A–F / A*–E)",
+  },
+  "onb.scale.other": {
+    "en-US": "Other Institution-Defined Scale",
+    "fr-FR": "Autre barème défini par l'établissement",
+    "ht-HT": "Lòt Echèl Enstitisyon an Defini",
+  },
+  "onb.err.first_name_req": {
+    "en-US": "Legal first name is required.",
+    "fr-FR": "Le prénom légal est obligatoire.",
+    "ht-HT": "Non legal la obligatwa.",
+  },
+  "onb.err.last_name_req": {
+    "en-US": "Legal last name is required.",
+    "fr-FR": "Le nom de famille légal est obligatoire.",
+    "ht-HT": "Siyati legal la obligatwa.",
+  },
+  "onb.err.email_req": {
+    "en-US": "Valid email address is required.",
+    "fr-FR": "Une adresse e-mail valide est obligatoire.",
+    "ht-HT": "Yon adrès imèl ki valab obligatwa.",
+  },
+  "onb.err.dob_req": {
+    "en-US": "Date of birth is required.",
+    "fr-FR": "La date de naissance est obligatoire.",
+    "ht-HT": "Dat nesans la obligatwa.",
+  },
+  "onb.err.dob_invalid": {
+    "en-US": "Enter a valid date of birth (applicant must be at least 11 years old).",
+    "fr-FR": "Veuillez saisir une date de naissance valide (au moins 11 ans).",
+    "ht-HT": "Antre yon dat nesans ki valab (aplikan an dwe gen omwen 11 an).",
+  },
+  "onb.err.citizenship_req": {
+    "en-US": "Country of citizenship is required.",
+    "fr-FR": "Le pays de nationalité est obligatoire.",
+    "ht-HT": "Peyi nasyonalite a obligatwa.",
+  },
+  "onb.err.residence_req": {
+    "en-US": "Country of residence is required.",
+    "fr-FR": "Le pays de résidence est obligatoire.",
+    "ht-HT": "Peyi rezidans lan obligatwa.",
+  },
+  "onb.err.city_req": {
+    "en-US": "City or region of residence is required.",
+    "fr-FR": "La ville ou région de résidence est obligatoire.",
+    "ht-HT": "Vil oswa rejyon rezidans lan obligatwa.",
+  },
+  "onb.err.school_name_req": {
+    "en-US": "Current or most recent secondary school name is required.",
+    "fr-FR": "Le nom de l'établissement secondaire actuel ou le plus récent est obligatoire.",
+    "ht-HT": "Non lekòl segondè aktyèl oswa pi resan an obligatwa.",
+  },
+  "onb.err.school_country_req": {
+    "en-US": "Secondary school country is required.",
+    "fr-FR": "Le pays de l'établissement secondaire est obligatoire.",
+    "ht-HT": "Peyi lekòl segondè a obligatwa.",
+  },
+  "onb.err.grad_status_req": {
+    "en-US": "Secondary graduation status is required.",
+    "fr-FR": "Le statut de fin d'études secondaires est obligatoire.",
+    "ht-HT": "Estati gradyasyon segondè a obligatwa.",
+  },
+  "onb.err.grad_date_req": {
+    "en-US": "Expected or actual secondary graduation date is required.",
+    "fr-FR": "La date prévue ou effective d'obtention du diplôme secondaire est obligatoire.",
+    "ht-HT": "Dat gradyasyon segondè prevwa oswa reyèl la obligatwa.",
+  },
+  "onb.err.curriculum_req": {
+    "en-US": "Curriculum or national diploma program is required.",
+    "fr-FR": "Le programme scolaire ou diplôme national est obligatoire.",
+    "ht-HT": "Pwogram lekòl oswa diplòm nasyonal la obligatwa.",
+  },
+  "onb.err.scale_req": {
+    "en-US": "Please select your school's original grading scale.",
+    "fr-FR": "Veuillez sélectionner le barème de notation d'origine de votre établissement.",
+    "ht-HT": "Tanpri chwazi echèl nòt orijinal lekòl ou a.",
+  },
+  "onb.err.grade_req": {
+    "en-US": "Please enter your GPA or grade average in its original grading scale.",
+    "fr-FR": "Veuillez saisir votre moyenne dans son barème de notation d'origine.",
+    "ht-HT": "Tanpri antre mwayèn ou sou echèl nòt orijinal la.",
+  },
+  "onb.err.grade_range": {
+    "en-US": "Reported grade must fall within the selected original scale range.",
+    "fr-FR": "La moyenne saisie doit correspondre à l'intervalle du barème sélectionné.",
+    "ht-HT": "Nòt ou antre a dwe respekte limit echèl ou chwazi a.",
+  },
+  "onb.err.major_req": {
+    "en-US": "Enter an intended major or check 'Undecided / Exploratory'.",
+    "fr-FR": "Saisissez une spécialité envisagée ou cochez « Indécis / Exploratoire ».",
+    "ht-HT": "Antre yon domèn etid oswa koche 'Poko deside / Eksploratwa'.",
+  },
+  "onb.err.degree_req": {
+    "en-US": "Intended degree level is required.",
+    "fr-FR": "Le niveau de diplôme visé est obligatoire.",
+    "ht-HT": "Nivo diplòm ou vize a obligatwa.",
+  },
+  "onb.err.entry_year_req": {
+    "en-US": "Intended entry year is required.",
+    "fr-FR": "L'année d'entrée prévue est obligatoire.",
+    "ht-HT": "Ane antre prevwa a obligatwa.",
+  },
+  "onb.err.entry_term_req": {
+    "en-US": "Intended entry term is required.",
+    "fr-FR": "La session d'entrée prévue est obligatoire.",
+    "ht-HT": "Sesyon antre prevwa a obligatwa.",
+  },
+  "onb.err.pref_countries_req": {
+    "en-US": "Select at least one preferred study destination country.",
+    "fr-FR": "Sélectionnez au moins un pays d'études souhaité.",
+    "ht-HT": "Chwazi omwen yon peyi destinasyon pou etid ou.",
+  },
+  "onb.err.tr_inst_req": {
+    "en-US": "Add at least one current or previous college or university.",
+    "fr-FR": "Ajoutez au moins un collège ou une université actuel(le) ou antérieur(e).",
+    "ht-HT": "Ajoute omwen yon kolèj oswa inivèsite aktyèl oswa ansyen.",
+  },
+  "onb.err.tr_credits_req": {
+    "en-US": "Total completed college credits are required (enter 0 if currently in first term).",
+    "fr-FR": "Le total des crédits universitaires validés est obligatoire (saisissez 0 au premier semestre).",
+    "ht-HT": "Total kredi inivèsite ki fini obligatwa (antre 0 si ou nan premye semès).",
+  },
+  "onb.err.tr_credit_sys_req": {
+    "en-US": "Select your institution's credit system.",
+    "fr-FR": "Sélectionnez le système de crédits de votre établissement.",
+    "ht-HT": "Chwazi sistèm kredi enstitisyon ou an.",
+  },
+  "onb.err.tr_standing_req": {
+    "en-US": "Academic standing is required.",
+    "fr-FR": "Le statut académique est obligatoire.",
+    "ht-HT": "Estati akademik la obligatwa.",
+  },
+  "onb.err.tr_coursework_req": {
+    "en-US": "Add at least one college course or select 'I will enter or import my full course list later'.",
+    "fr-FR": "Ajoutez au moins un cours universitaire ou cochez « Je saisirai mes cours restants plus tard ».",
+    "ht-HT": "Ajoute omwen yon kou inivèsite oswa koche 'Mwen pral antre rès kou mwen yo pita'.",
+  },
+  "onb.next.complete_mandatory": {
+    "en-US": "Continue guided onboarding to finish your mandatory profile sections.",
+    "fr-FR": "Poursuivez l'assistant guidé pour compléter les sections obligatoires de votre profil.",
+    "ht-HT": "Kontinye asistan gide a pou fini seksyon obligatwa pwofil ou yo.",
+  },
+  "onb.next.review_and_finish": {
+    "en-US": "All mandatory details are verified — review and mark your Student Profile complete.",
+    "fr-FR": "Toutes les informations obligatoires sont validées — vérifiez et finalisez votre profil.",
+    "ht-HT": "Tout enfòmasyon obligatwa yo verifye — revize epi konplete Pwofil Etidyan ou.",
+  },
+  "onb.next.fy_discover_and_apply": {
+    "en-US": "Your First-Year Profile is complete! Discover matching universities or start an application workspace.",
+    "fr-FR": "Votre profil Première Année est complet ! Explorez les universités compatibles ou lancez une candidature.",
+    "ht-HT": "Pwofil Premye Ane ou konplè! Chèche inivèsite ki koresponn oswa kòmanse yon aplikasyon.",
+  },
+  "onb.next.tr_evaluate_and_apply": {
+    "en-US": "Your Transfer Profile is complete! Run a 3-tier credit evaluation or create a transfer workspace.",
+    "fr-FR": "Votre profil Transfert est complet ! Lancez une évaluation de crédits ou créez un espace de transfert.",
+    "ht-HT": "Pwofil Transfè ou konplè! Fè evalyasyon kredi transfè oswa kreye yon espas aplikasyon transfè.",
+  },
+  "onb.next.fy_add_activities": {
+    "en-US": "Your next step: Add your extracurricular activities to strengthen your application profile.",
+    "fr-FR": "Votre prochaine étape : Ajoutez vos activités extrascolaires pour renforcer votre profil.",
+    "ht-HT": "Pwochen etap ou: Ajoute aktivite ekstraskolè ou yo pou ranfòse pwofil aplikasyon ou.",
+  },
+  "onb.next.fy_review_complete": {
+    "en-US": "Your next step: Review and complete your First-Year Student Profile.",
+    "fr-FR": "Votre prochaine étape : Vérifiez et finalisez votre profil Première Année.",
+    "ht-HT": "Pwochen etap ou: Revize epi konplete Pwofil Etidyan Premye Ane ou.",
+  },
+  "onb.next.fy_explore_universities": {
+    "en-US": "Your First-Year Student Profile is complete and ready to reuse across university applications.",
+    "fr-FR": "Votre profil Première Année est complet et prêt à être réutilisé dans vos candidatures.",
+    "ht-HT": "Pwofil Premye Ane ou konplè epi pare pou reyitilize nan aplikasyon inivèsite ou yo.",
+  },
+  "onb.next.tr_add_coursework": {
+    "en-US": "Your next step: Add your completed coursework to prepare for credit evaluation.",
+    "fr-FR": "Votre prochaine étape : Ajoutez vos cours validés pour préparer l'évaluation des crédits.",
+    "ht-HT": "Pwochen etap ou: Ajoute kou ou deja fini yo pou prepare evalyasyon kredi transfè.",
+  },
+  "onb.next.tr_add_activities": {
+    "en-US": "Your next step: Add employment, research, or leadership experience to strengthen your transfer application.",
+    "fr-FR": "Votre prochaine étape : Ajoutez vos expériences professionnelles, de recherche ou de leadership.",
+    "ht-HT": "Pwochen etap ou: Ajoute eksperyans travay, rechèch oswa lidèchip pou ranfòse dosye transfè ou.",
+  },
+  "onb.next.tr_review_complete": {
+    "en-US": "Your next step: Review and complete your Transfer Student Profile.",
+    "fr-FR": "Votre prochaine étape : Vérifiez et finalisez votre profil Transfert.",
+    "ht-HT": "Pwochen etap ou: Revize epi konplete Pwofil Etidyan Transfè ou.",
+  },
+  "onb.next.tr_explore_universities": {
+    "en-US": "Your Transfer Student Profile is complete and ready for credit evaluation and university applications.",
+    "fr-FR": "Votre profil Transfert est complet et prêt pour l'évaluation des crédits et vos candidatures.",
+    "ht-HT": "Pwofil Transfè ou konplè epi pare pou evalyasyon kredi ak aplikasyon inivèsite.",
+  },
+  "onb.next.complete_personal_info": {
+    "en-US": "Your next step: Complete required fields in Personal Information.",
+    "fr-FR": "Votre prochaine étape : Complétez les champs obligatoires dans Informations personnelles.",
+    "ht-HT": "Pwochen etap ou: Ranpli enfòmasyon obligatwa yo nan Enfòmasyon Pèsonèl.",
+  },
+  "onb.next.complete_education": {
+    "en-US": "Your next step: Complete required fields in Educational Background.",
+    "fr-FR": "Votre prochaine étape : Complétez votre parcours scolaire secondaire.",
+    "ht-HT": "Pwochen etap ou: Ranpli enfòmasyon obligatwa yo nan Fòmasyon Lekòl Segondè.",
+  },
+  "onb.next.complete_academic_interests": {
+    "en-US": "Your next step: Complete required fields in Academic Interests.",
+    "fr-FR": "Votre prochaine étape : Complétez vos intérêts académiques.",
+    "ht-HT": "Pwochen etap ou: Ranpli enfòmasyon obligatwa yo nan Enterè Akademik.",
+  },
+  "onb.next.complete_institutions": {
+    "en-US": "Your next step: Add your current or previous college/university.",
+    "fr-FR": "Votre prochaine étape : Ajoutez votre collège ou université actuel(le) ou antérieur(e).",
+    "ht-HT": "Pwochen etap ou: Ajoute kolèj oswa inivèsite aktyèl oswa ansyen ou.",
+  },
+  "onb.next.complete_academic_performance": {
+    "en-US": "Your next step: Complete your college GPA, credits, and academic standing.",
+    "fr-FR": "Votre prochaine étape : Complétez votre moyenne universitaire, vos crédits et votre statut.",
+    "ht-HT": "Pwochen etap ou: Ranpli GPA inivèsite ou, kredi ou yo ak estati akademik ou.",
+  },
+  "onb.next.complete_coursework": {
+    "en-US": "Your next step: Add college coursework or defer full course entry.",
+    "fr-FR": "Votre prochaine étape : Ajoutez vos cours universitaires ou différez la saisie complète.",
+    "ht-HT": "Pwochen etap ou: Ajoute kou inivèsite ou yo oswa chwazi antre rès yo pita.",
+  },
+  "onb.next.complete_intended_transfer": {
+    "en-US": "Your next step: Complete your intended transfer major, term, and destination countries.",
+    "fr-FR": "Votre prochaine étape : Complétez votre spécialité de transfert, session et pays cibles.",
+    "ht-HT": "Pwochen etap ou: Ranpli domèn transfè ou, sesyon ak peyi destinasyon yo.",
+  },
+  "onb.cta.complete_fy": {
+    "en-US": "Complete My Student Profile",
+    "fr-FR": "Finaliser mon profil étudiant",
+    "ht-HT": "Konplete Pwofil Etidyan Mwen",
+  },
+  "onb.cta.complete_transfer": {
+    "en-US": "Complete My Transfer Profile",
+    "fr-FR": "Finaliser mon profil de transfert",
+    "ht-HT": "Konplete Pwofil Transfè Mwen",
+  },
+  "onb.review.ready_badge": {
+    "en-US": "All Mandatory Requirements Satisfied",
+    "fr-FR": "Toutes les sections obligatoires sont complètes",
+    "ht-HT": "Tout Kondisyon Obligatwa yo Ranpli",
+  },
+  "onb.review.missing_count": {
+    "en-US": "mandatory item(s) missing",
+    "fr-FR": "élément(s) obligatoire(s) manquant(s)",
+    "ht-HT": "enfòmasyon obligatwa ki manke",
+  },
+  "onb.review.missing_heading": {
+    "en-US": "Complete these mandatory items before finishing:",
+    "fr-FR": "Complétez ces éléments obligatoires avant de terminer :",
+    "ht-HT": "Ranpli enfòmasyon obligatwa sa yo anvan ou fini:",
+  },
+  "onb.review.institutions_recorded": {
+    "en-US": "institution(s) recorded",
+    "fr-FR": "établissement(s) enregistré(s)",
+    "ht-HT": "enstitisyon anrejistre",
+  },
+  "onb.review.courses_recorded": {
+    "en-US": "course(s) entered",
+    "fr-FR": "cours enregistré(s)",
+    "ht-HT": "kou anrejistre",
+  },
+  "onb.review.activities_recorded": {
+    "en-US": "activity/experience record(s)",
+    "fr-FR": "activité(s) ou expérience(s)",
+    "ht-HT": "aktivite/eksperyans anrejistre",
+  },
+  "onb.review.awards_recorded": {
+    "en-US": "award(s)",
+    "fr-FR": "prix ou distinction(s)",
+    "ht-HT": "pri/onè",
+  },
+  "onb.dash.academic_pending": {
+    "en-US": "Complete academic background in guided onboarding",
+    "fr-FR": "Complétez votre parcours académique dans l'assistant guidé",
+    "ht-HT": "Konplete istorik akademik ou nan asistan gide a",
+  },
+  "onb.loading_profile": {
+    "en-US": "Loading your First-Year Student Profile...",
+    "fr-FR": "Chargement de votre profil Première Année...",
+    "ht-HT": "Ap chaje Pwofil Premye Ane ou a...",
+  },
+  "onb.loading_tr_profile": {
+    "en-US": "Loading your Transfer Student Profile...",
+    "fr-FR": "Chargement de votre profil Transfert...",
+    "ht-HT": "Ap chaje Pwofil Transfè ou a...",
+  },
+  "onb.inst.verified_catalog": {
+    "en-US": "Verified Catalog Institution",
+    "fr-FR": "Établissement vérifié du catalogue",
+    "ht-HT": "Enstitisyon Verifye nan Katalòg la",
+  },
+  "onb.inst.manual_unverified": {
+    "en-US": "Manual Entry — Unverified Institution",
+    "fr-FR": "Saisie manuelle — Établissement non vérifié",
+    "ht-HT": "Antre Manyèl — Enstitisyon Pa Verifye",
+  },
+  "onb.inst.not_listed_manual": {
+    "en-US": "My institution is not listed — enter manually",
+    "fr-FR": "Mon établissement n'est pas listé — saisir manuellement",
+    "ht-HT": "Enstitisyon mwen an pa nan lis la — antre l manyèlman",
+  },
+  "onb.inst.switch_to_catalog": {
+    "en-US": "Search UniGlobe 7,400+ institution catalog instead",
+    "fr-FR": "Rechercher dans le catalogue UniGlobe (7 400+ établissements)",
+    "ht-HT": "Chèche nan katalòg 7,400+ enstitisyon UniGlobe la pito",
+  },
+  "onb.cw.import_later_label": {
+    "en-US": "I will enter or import my full course list later",
+    "fr-FR": "Je saisirai ou importerai ma liste complète de cours plus tard",
+    "ht-HT": "Mwen pral antre oswa enpòte tout lis kou mwen yo pita",
+  },
+  "onb.cw.import_later_badge": {
+    "en-US": "Importing remaining later",
+    "fr-FR": "Saisie différée activée",
+    "ht-HT": "Ap antre rès yo pita",
+  },
+  "snap.locked_title": {
+    "en-US": "Protected Submitted Profile Snapshot",
+    "fr-FR": "Instantané de profil soumis protégé",
+    "ht-HT": "Foto Pwofil Soumèt Pwoteje",
+  },
+  "snap.locked_desc": {
+    "en-US": "Editing your master Student Profile will never overwrite this submitted application.",
+    "fr-FR": "La modification de votre profil principal ne réécrira jamais cette candidature déjà soumise.",
+    "ht-HT": "Modifye Pwofil Etidyan prensipal ou pap janm chanje aplikasyon sa a ki deja soumèt.",
+  },
+  "snap.reusable_title": {
+    "en-US": "Reusable Master Profile Sync",
+    "fr-FR": "Synchronisation du profil principal réutilisable",
+    "ht-HT": "Senkwonizasyon Pwofil Prensipal Reyitilizab",
+  },
+  "snap.unapproved_changes": {
+    "en-US": "Your master Student Profile has newer details ready to review and apply to this application.",
+    "fr-FR": "Votre profil principal comporte de nouvelles informations prêtes à être examinées et appliquées.",
+    "ht-HT": "Pwofil Etidyan prensipal ou gen nouvo detay ki pare pou revize epi aplike nan dosye sa a.",
+  },
+  "snap.up_to_date": {
+    "en-US": "Synced with your approved master Student Profile snapshot.",
+    "fr-FR": "Synchronisé avec l'instantané approuvé de votre profil principal.",
+    "ht-HT": "Senkwonize ak vèsyon apwouve Pwofil Etidyan prensipal ou a.",
+  },
+  "snap.review_btn": {
+    "en-US": "Review Profile Data",
+    "fr-FR": "Examiner les données du profil",
+    "ht-HT": "Revize Done Pwofil yo",
+  },
+  "snap.approve_btn": {
+    "en-US": "Approve & Apply to Application",
+    "fr-FR": "Approuver et appliquer à la candidature",
+    "ht-HT": "Apwouve epi Aplike nan Dosye a",
+  },
+  "snap.confirm_copy_btn": {
+    "en-US": "Confirm & Copy Master Profile Snapshot",
+    "fr-FR": "Confirmer et copier l'instantané du profil",
+    "ht-HT": "Konfime epi Kopye Pwofil Prensipal la",
+  },
+  "snap.approved_notice": {
+    "en-US": "Approved! Your master profile details have been copied into this application's snapshot.",
+    "fr-FR": "Approuvé ! Les données de votre profil principal ont été copiées dans cette candidature.",
+    "ht-HT": "Apwouve! Enfòmasyon pwofil prensipal ou yo kopye nan aplikasyon sa a.",
+  },
+  "snap.preview_heading": {
+    "en-US": "Master Profile Preview (v",
+    "fr-FR": "Aperçu du profil principal (v",
+    "ht-HT": "Apèsi Pwofil Prensipal la (v",
+  },
+  "onb.field.first_name": {
+    "en-US": "Legal First Name",
+    "fr-FR": "Prénom légal",
+    "ht-HT": "Non Legal",
+  },
+  "onb.field.middle_name": {
+    "en-US": "Middle Name (Optional)",
+    "fr-FR": "Deuxième prénom (Optionnel)",
+    "ht-HT": "Dezyèm Non (Opsyonèl)",
+  },
+  "onb.field.last_name": {
+    "en-US": "Legal Last Name",
+    "fr-FR": "Nom de famille légal",
+    "ht-HT": "Siyati Legal",
+  },
+  "onb.field.preferred_name": {
+    "en-US": "Preferred Name (Optional)",
+    "fr-FR": "Prénom usuel (Optionnel)",
+    "ht-HT": "Non Prefere (Opsyonèl)",
+  },
+  "onb.field.dob": {
+    "en-US": "Date of Birth",
+    "fr-FR": "Date de naissance",
+    "ht-HT": "Dat Nesans",
+  },
+  "onb.field.phone": {
+    "en-US": "Phone Number",
+    "fr-FR": "Numéro de téléphone",
+    "ht-HT": "Nimewo Telefòn",
+  },
+  "onb.field.pref_comm_lang": {
+    "en-US": "Preferred Communication Language",
+    "fr-FR": "Langue de communication préférée",
+    "ht-HT": "Lang Kominikasyon Prefere",
+  },
+  "onb.field.citizenship": {
+    "en-US": "Country of Citizenship",
+    "fr-FR": "Pays de nationalité",
+    "ht-HT": "Peyi Nasyonalite",
+  },
+  "onb.field.residence_country": {
+    "en-US": "Country of Residence / Current Country",
+    "fr-FR": "Pays de résidence actuel",
+    "ht-HT": "Peyi Rezidans Aktyèl",
+  },
+  "onb.field.current_city": {
+    "en-US": "Current City",
+    "fr-FR": "Ville actuelle",
+    "ht-HT": "Vil Aktyèl",
+  },
+  "onb.placeholder.city": {
+    "en-US": "e.g., Port-au-Prince, Montréal, Paris",
+    "fr-FR": "ex. : Port-au-Prince, Montréal, Paris",
+    "ht-HT": "egz., Pòtoprens, Monreyal, Pari",
+  },
+  "onb.fy.original_scale_notice": {
+    "en-US": "Enter your grades on your school's original grading scale (e.g., 0–20 Baccalauréat, 4.0 GPA, Percentage, or Letter Grades). UniGlobe preserves your exact reported scale without silent conversions.",
+    "fr-FR": "Saisissez vos résultats sur le barème d'origine de votre établissement (ex. : 0–20 Baccalauréat, GPA 4.0, Pourcentage ou Lettres). UniGlobe conserve votre barème exact sans conversion silencieuse.",
+    "ht-HT": "Antre nòt ou sou echèl orijinal lekòl ou a (egz., 0–20 Bakaloreya, GPA 4.0, Pousantaj oswa Lèt). UniGlobe konsève echèl egzak ou a san konvèsyon an kachèt.",
+  },
+  "onb.field.school_name": {
+    "en-US": "Current or Most Recent High School Name",
+    "fr-FR": "Nom du lycée actuel ou le plus récent",
+    "ht-HT": "Non Lekòl Segondè Aktyèl oswa Pi Resan",
+  },
+  "onb.field.school_country": {
+    "en-US": "School Country",
+    "fr-FR": "Pays de l'établissement",
+    "ht-HT": "Peyi Lekòl la",
+  },
+  "onb.field.school_city": {
+    "en-US": "School City",
+    "fr-FR": "Ville de l'établissement",
+    "ht-HT": "Vil Lekòl la",
+  },
+  "onb.field.grad_status": {
+    "en-US": "Graduation Status",
+    "fr-FR": "Statut d'obtention du diplôme",
+    "ht-HT": "Estati Gradyasyon",
+  },
+  "onb.grad.currently_enrolled": {
+    "en-US": "Currently completing secondary school",
+    "fr-FR": "Actuellement en cours d'études secondaires",
+    "ht-HT": "Ap fini lekòl segondè kounye a",
+  },
+  "onb.grad.graduated": {
+    "en-US": "Already graduated from secondary school",
+    "fr-FR": "Déjà diplômé(e) de l'enseignement secondaire",
+    "ht-HT": "Deja gradye nan lekòl segondè",
+  },
+  "onb.grad.gap_year": {
+    "en-US": "Graduated (on gap year)",
+    "fr-FR": "Diplômé(e) (année de césure)",
+    "ht-HT": "Gradye (ane poz)",
+  },
+  "onb.field.actual_grad_date": {
+    "en-US": "Actual Graduation Date",
+    "fr-FR": "Date effective d'obtention du diplôme",
+    "ht-HT": "Dat Gradyasyon Reyèl",
+  },
+  "onb.field.exp_grad_date": {
+    "en-US": "Expected Graduation Date",
+    "fr-FR": "Date prévue d'obtention du diplôme",
+    "ht-HT": "Dat Gradyasyon Prevwa",
+  },
+  "onb.field.edu_system": {
+    "en-US": "Education / Examination System",
+    "fr-FR": "Système éducatif / d'examen",
+    "ht-HT": "Sistèm Edikasyon / Egzamen",
+  },
+  "onb.field.curriculum": {
+    "en-US": "Curriculum / Diploma",
+    "fr-FR": "Programme scolaire / Diplôme",
+    "ht-HT": "Pwogram Lekòl / Diplòm",
+  },
+  "onb.field.grading_scale": {
+    "en-US": "Original Grading Scale",
+    "fr-FR": "Barème de notation d'origine",
+    "ht-HT": "Echèl Nòt Orijinal",
+  },
+  "onb.field.reported_grade": {
+    "en-US": "GPA or Academic Average (Original Scale)",
+    "fr-FR": "Moyenne académique (Barème d'origine)",
+    "ht-HT": "GPA oswa Mwayèn Akademik (Echèl Orijinal)",
+  },
+  "onb.field.scale_description": {
+    "en-US": "Institution-Defined Scale Description",
+    "fr-FR": "Description du barème de l'établissement",
+    "ht-HT": "Deskripsyon Echèl Enstitisyon an",
+  },
+  "onb.field.custom_scale_label": {
+    "en-US": "Describe Your Institution's Grading Scale",
+    "fr-FR": "Décrivez le barème de votre établissement",
+    "ht-HT": "Dekri Echèl Nòt Enstitisyon Ou a",
+  },
+  "onb.field.class_rank": {
+    "en-US": "Class Rank (Optional)",
+    "fr-FR": "Classement dans la promotion (Optionnel)",
+    "ht-HT": "Ran nan Klas la (Opsyonèl)",
+  },
+  "onb.field.class_size": {
+    "en-US": "Class Size",
+    "fr-FR": "Taille de la promotion",
+    "ht-HT": "Kantite Elèv nan Klas la",
+  },
+  "onb.placeholder.rank": {
+    "en-US": "Rank (e.g., 3)",
+    "fr-FR": "Rang (ex. : 3)",
+    "ht-HT": "Ran (egz., 3)",
+  },
+  "onb.placeholder.class_size": {
+    "en-US": "Size (e.g., 120)",
+    "fr-FR": "Effectif (ex. : 120)",
+    "ht-HT": "Gwosè (egz., 120)",
+  },
+  "onb.field.transcript_avail": {
+    "en-US": "Academic Transcript Availability",
+    "fr-FR": "Disponibilité des relevés de notes",
+    "ht-HT": "Disponibilite Relve Nòt",
+  },
+  "onb.tr_avail.official": {
+    "en-US": "Official transcript ready",
+    "fr-FR": "Relevé officiel prêt",
+    "ht-HT": "Relve ofisyèl pare",
+  },
+  "onb.tr_avail.unofficial": {
+    "en-US": "Unofficial copy ready",
+    "fr-FR": "Copie non officielle prête",
+    "ht-HT": "Kopi pa ofisyèl pare",
+  },
+  "onb.tr_avail.requested": {
+    "en-US": "Requested from school",
+    "fr-FR": "Demandé à l'établissement",
+    "ht-HT": "Mande nan lekòl la",
+  },
+  "onb.tr_avail.not_yet": {
+    "en-US": "Not yet issued",
+    "fr-FR": "Pas encore délivré",
+    "ht-HT": "Poko disponib",
+  },
+  "onb.field.intended_major": {
+    "en-US": "Intended Major / Field of Study",
+    "fr-FR": "Spécialité / Domaine d'études envisagé",
+    "ht-HT": "Domèn Etid Prevwa",
+  },
+  "onb.field.tr_intended_major": {
+    "en-US": "Intended Transfer Major",
+    "fr-FR": "Spécialité de transfert envisagée",
+    "ht-HT": "Domèn Etid pou Transfè",
+  },
+  "onb.field.undecided_major": {
+    "en-US": "I am currently undecided / exploratory",
+    "fr-FR": "Je suis actuellement indécis(e) / en exploration",
+    "ht-HT": "Mwen poko deside / an eksplorasyon",
+  },
+  "onb.placeholder.major": {
+    "en-US": "e.g., Computer Science, Civil Engineering, Economics",
+    "fr-FR": "ex. : Informatique, Génie civil, Économie",
+    "ht-HT": "egz., Syans Enfòmatik, Jeni Sivil, Ekonomi",
+  },
+  "onb.field.secondary_interest": {
+    "en-US": "Secondary Academic Interest (Optional)",
+    "fr-FR": "Intérêt académique secondaire (Optionnel)",
+    "ht-HT": "Dezyèm Enterè Akademik (Opsyonèl)",
+  },
+  "onb.field.intended_degree": {
+    "en-US": "Intended Degree",
+    "fr-FR": "Diplôme visé",
+    "ht-HT": "Diplòm Vize",
+  },
+  "onb.degree.bachelors": {
+    "en-US": "Bachelor's Degree / Licence",
+    "fr-FR": "Baccalauréat universitaire / Licence",
+    "ht-HT": "Lisans / Bachelor",
+  },
+  "onb.degree.associate": {
+    "en-US": "Associate Degree / DEC / BTS",
+    "fr-FR": "Diplôme d'associé / DEC / BTS",
+    "ht-HT": "Diplòm Asosye / DEC / BTS",
+  },
+  "onb.degree.engineering": {
+    "en-US": "Engineering Degree / Diplôme d'Ingénieur",
+    "fr-FR": "Diplôme d'Ingénieur",
+    "ht-HT": "Diplòm Jeni / Enjenyè",
+  },
+  "onb.field.entry_year": {
+    "en-US": "Intended Entry Year",
+    "fr-FR": "Année d'entrée prévue",
+    "ht-HT": "Ane Antre Prevwa",
+  },
+  "onb.field.tr_entry_year": {
+    "en-US": "Desired Transfer Entry Year",
+    "fr-FR": "Année de transfert souhaitée",
+    "ht-HT": "Ane Antre Transfè Souwete",
+  },
+  "onb.field.entry_term": {
+    "en-US": "Intended Entry Term",
+    "fr-FR": "Session d'entrée prévue",
+    "ht-HT": "Sesyon Antre Prevwa",
+  },
+  "onb.field.tr_entry_term": {
+    "en-US": "Desired Entry Term",
+    "fr-FR": "Session d'entrée souhaitée",
+    "ht-HT": "Sesyon Antre Souwete",
+  },
+  "onb.field.instruction_lang": {
+    "en-US": "Preferred Language of Instruction",
+    "fr-FR": "Langue d'enseignement préférée",
+    "ht-HT": "Lang Ansèyman Prefere",
+  },
+  "onb.lang.english": {
+    "en-US": "English",
+    "fr-FR": "Anglais",
+    "ht-HT": "Angle",
+  },
+  "onb.lang.french": {
+    "en-US": "French",
+    "fr-FR": "Français",
+    "ht-HT": "Franse",
+  },
+  "onb.lang.bilingual": {
+    "en-US": "English or French",
+    "fr-FR": "Anglais ou Français",
+    "ht-HT": "Angle oswa Franse",
+  },
+  "onb.lang.any": {
+    "en-US": "Open to any language",
+    "fr-FR": "Ouvert à toute langue",
+    "ht-HT": "Ouvè pou nenpòt lang",
+  },
+  "onb.field.desired_transfer_credits": {
+    "en-US": "Desired Number of Transferable Credits",
+    "fr-FR": "Nombre souhaité de crédits transférables",
+    "ht-HT": "Kantite Kredi Transfè Souwete",
+  },
+  "onb.tr.desired_credits": {
+    "en-US": "Desired Transferable Credits to Apply Toward Target Degree (Optional)",
+    "fr-FR": "Crédits transférables souhaités vers le diplôme visé (Optionnel)",
+    "ht-HT": "Kredi ou vle transfere nan diplòm ou vize a (Opsyonèl)",
+  },
+  "onb.field.preferred_countries": {
+    "en-US": "Preferred Destination Countries",
+    "fr-FR": "Pays de destination préférés",
+    "ht-HT": "Peyi Destinasyon Prefere",
+  },
+  "onb.field.preferred_universities": {
+    "en-US": "Preferred Universities (Optional)",
+    "fr-FR": "Universités préférées (Optionnel)",
+    "ht-HT": "Inivèsite Prefere (Opsyonèl)",
+  },
+  "onb.placeholder.pref_univ": {
+    "en-US": "Search and add universities you are interested in...",
+    "fr-FR": "Recherchez et ajoutez les universités qui vous intéressent...",
+    "ht-HT": "Chèche epi ajoute inivèsite ki enterese ou...",
+  },
+  "onb.test.optional_notice": {
+    "en-US": "Standardized tests are completely optional and never block completing your profile. Many universities worldwide are test-optional or evaluate national diplomas directly.",
+    "fr-FR": "Les tests standardisés sont entièrement optionnels et ne bloquent jamais la complétion de votre profil. De nombreuses universités évaluent directement les diplômes nationaux.",
+    "ht-HT": "Egzamen estandadize yo konplètman opsyonèl epi yo pap janm bloke konplesyon pwofil ou. Anpil inivèsite evalye diplòm nasyonal dirèkteman.",
+  },
+  "onb.test.status_has_scores": {
+    "en-US": "I have test scores to report",
+    "fr-FR": "J'ai des résultats de tests à déclarer",
+    "ht-HT": "Mwen gen nòt egzamen pou m rapòte",
+  },
+  "onb.test.status_planned": {
+    "en-US": "I plan to take an exam",
+    "fr-FR": "Je prévois de passer un examen",
+    "ht-HT": "Mwen planifye pou m pase yon egzamen",
+  },
+  "onb.test.status_not_taken": {
+    "en-US": "Not taken / Not applicable",
+    "fr-FR": "Non passé / Non applicable",
+    "ht-HT": "Pa pase / Pa aplikab",
+  },
+  "onb.test.exam_type": {
+    "en-US": "Examination",
+    "fr-FR": "Examen",
+    "ht-HT": "Egzamen",
+  },
+  "onb.test.custom_name": {
+    "en-US": "Recognized Exam Name",
+    "fr-FR": "Nom de l'examen reconnu",
+    "ht-HT": "Non Egzamen Rekonèt la",
+  },
+  "onb.test.is_planned": {
+    "en-US": "Planned future exam (not yet taken)",
+    "fr-FR": "Examen futur prévu (pas encore passé)",
+    "ht-HT": "Egzamen planifye pou lavni (poko pase)",
+  },
+  "onb.test.score": {
+    "en-US": "Score / Band",
+    "fr-FR": "Score / Niveau",
+    "ht-HT": "Nòt / Nivo",
+  },
+  "onb.test.date_taken": {
+    "en-US": "Test Date",
+    "fr-FR": "Date du test",
+    "ht-HT": "Dat Egzamen an",
+  },
+  "onb.test.planned_date": {
+    "en-US": "Planned Test Date",
+    "fr-FR": "Date prévue de l'examen",
+    "ht-HT": "Dat Egzamen Planifye",
+  },
+  "onb.test.add_btn": {
+    "en-US": "Add Examination",
+    "fr-FR": "Ajouter l'examen",
+    "ht-HT": "Ajoute Egzamen an",
+  },
+  "onb.test.planned_badge": {
+    "en-US": "Planned",
+    "fr-FR": "Prévu",
+    "ht-HT": "Planifye",
+  },
+  "onb.test.err_score": {
+    "en-US": "Enter your score or mark this exam as planned.",
+    "fr-FR": "Saisissez votre score ou marquez cet examen comme prévu.",
+    "ht-HT": "Antre nòt ou oswa make egzamen sa a kòm planifye.",
+  },
+  "onb.act.clubs": {
+    "en-US": "Clubs & Student Organizations",
+    "fr-FR": "Clubs et associations étudiantes",
+    "ht-HT": "Klèb ak Òganizasyon Etidyan",
+  },
+  "onb.act.volunteering": {
+    "en-US": "Volunteering",
+    "fr-FR": "Bénévolat",
+    "ht-HT": "Volontarya",
+  },
+  "onb.act.employment": {
+    "en-US": "Employment & Internships",
+    "fr-FR": "Emploi et stages",
+    "ht-HT": "Travay ak Estaj",
+  },
+  "onb.act.research": {
+    "en-US": "Academic Research",
+    "fr-FR": "Recherche académique",
+    "ht-HT": "Rechèch Akademik",
+  },
+  "onb.act.sports": {
+    "en-US": "Athletics & Sports",
+    "fr-FR": "Athlétisme et sports",
+    "ht-HT": "Espò ak Atletis",
+  },
+  "onb.act.entrepreneurship": {
+    "en-US": "Entrepreneurship",
+    "fr-FR": "Entrepreneuriat",
+    "ht-HT": "Antreprenarya",
+  },
+  "onb.act.community": {
+    "en-US": "Community Service",
+    "fr-FR": "Service communautaire",
+    "ht-HT": "Sèvis Kominotè",
+  },
+  "onb.act.projects": {
+    "en-US": "Independent Projects",
+    "fr-FR": "Projets indépendants",
+    "ht-HT": "Pwojè Endepandan",
+  },
+  "onb.act.leadership": {
+    "en-US": "Student Leadership",
+    "fr-FR": "Leadership étudiant",
+    "ht-HT": "Lidèchip Etidyan",
+  },
+  "onb.act.category": {
+    "en-US": "Activity Category",
+    "fr-FR": "Catégorie d'activité",
+    "ht-HT": "Kategori Aktivite",
+  },
+  "onb.act.organization": {
+    "en-US": "Organization / Project Name",
+    "fr-FR": "Organisation / Nom du projet",
+    "ht-HT": "Non Òganizasyon / Pwojè a",
+  },
+  "onb.act.role": {
+    "en-US": "Position or Role",
+    "fr-FR": "Poste ou rôle",
+    "ht-HT": "Pozisyon oswa Wòl",
+  },
+  "onb.act.hours_week": {
+    "en-US": "Hours / Week",
+    "fr-FR": "Heures / Semaine",
+    "ht-HT": "Èdtan / Semèn",
+  },
+  "onb.act.weeks_year": {
+    "en-US": "Weeks / Year",
+    "fr-FR": "Semaines / An",
+    "ht-HT": "Semèn / Ane",
+  },
+  "onb.act.start_date": {
+    "en-US": "Start Date",
+    "fr-FR": "Date de début",
+    "ht-HT": "Dat Kòmansman",
+  },
+  "onb.act.end_date": {
+    "en-US": "End Date",
+    "fr-FR": "Date de fin",
+    "ht-HT": "Dat Fen",
+  },
+  "onb.act.current": {
+    "en-US": "Ongoing",
+    "fr-FR": "En cours",
+    "ht-HT": "An kou",
+  },
+  "onb.act.description": {
+    "en-US": "Description",
+    "fr-FR": "Description",
+    "ht-HT": "Deskripsyon",
+  },
+  "onb.act.achievements": {
+    "en-US": "Key Achievements (Optional)",
+    "fr-FR": "Réalisations clés (Optionnel)",
+    "ht-HT": "Reyalizasyon Prensipal (Opsyonèl)",
+  },
+  "onb.act.leadership_resp": {
+    "en-US": "Leadership Responsibilities (Optional)",
+    "fr-FR": "Responsabilités de leadership (Optionnel)",
+    "ht-HT": "Responsabilite Lidèchip (Opsyonèl)",
+  },
+  "onb.act.add_btn": {
+    "en-US": "Add Activity",
+    "fr-FR": "Ajouter l'activité",
+    "ht-HT": "Ajoute Aktivite",
+  },
+  "onb.act.update_btn": {
+    "en-US": "Update Activity",
+    "fr-FR": "Mettre à jour l'activité",
+    "ht-HT": "Modifye Aktivite",
+  },
+  "onb.act.move_up": {
+    "en-US": "Move activity up",
+    "fr-FR": "Monter l'activité",
+    "ht-HT": "Monte aktivite a",
+  },
+  "onb.act.move_down": {
+    "en-US": "Move activity down",
+    "fr-FR": "Descendre l'activité",
+    "ht-HT": "Desann aktivite a",
+  },
+  "onb.act.err_org_role": {
+    "en-US": "Organization and position/role are required.",
+    "fr-FR": "L'organisation et le rôle sont obligatoires.",
+    "ht-HT": "Òganizasyon ak wòl la obligatwa.",
+  },
+  "onb.award.name": {
+    "en-US": "Award or Honor Name",
+    "fr-FR": "Nom du prix ou de la distinction",
+    "ht-HT": "Non Pri oswa Onè a",
+  },
+  "onb.award.org": {
+    "en-US": "Issuing Organization",
+    "fr-FR": "Organisme émetteur",
+    "ht-HT": "Òganizasyon ki Bay li a",
+  },
+  "onb.award.level": {
+    "en-US": "Recognition Level",
+    "fr-FR": "Niveau de reconnaissance",
+    "ht-HT": "Nivo Rekonesans",
+  },
+  "onb.award.level_school": {
+    "en-US": "School / Institutional",
+    "fr-FR": "Établissement / Institutionnel",
+    "ht-HT": "Lekòl / Enstitisyonèl",
+  },
+  "onb.award.level_regional": {
+    "en-US": "Regional / State",
+    "fr-FR": "Régional / Départemental",
+    "ht-HT": "Rejyonal",
+  },
+  "onb.award.level_national": {
+    "en-US": "National",
+    "fr-FR": "National",
+    "ht-HT": "Nasyonal",
+  },
+  "onb.award.level_intl": {
+    "en-US": "International",
+    "fr-FR": "International",
+    "ht-HT": "Entènasyonal",
+  },
+  "onb.award.date": {
+    "en-US": "Date Received",
+    "fr-FR": "Date d'obtention",
+    "ht-HT": "Dat ou Resevwa l",
+  },
+  "onb.award.description": {
+    "en-US": "Description (Optional)",
+    "fr-FR": "Description (Optionnel)",
+    "ht-HT": "Deskripsyon (Opsyonèl)",
+  },
+  "onb.award.doc_ref": {
+    "en-US": "Supporting Certificate / Document Reference (Optional)",
+    "fr-FR": "Référence du certificat / justificatif (Optionnel)",
+    "ht-HT": "Referans Sètifika / Dokiman (Opsyonèl)",
+  },
+  "onb.award.add_btn": {
+    "en-US": "Add Award",
+    "fr-FR": "Ajouter le prix",
+    "ht-HT": "Ajoute Pri",
+  },
+  "onb.award.update_btn": {
+    "en-US": "Update Award",
+    "fr-FR": "Mettre à jour le prix",
+    "ht-HT": "Modifye Pri",
+  },
+  "onb.award.err_name": {
+    "en-US": "Award name is required.",
+    "fr-FR": "Le nom du prix est obligatoire.",
+    "ht-HT": "Non pri a obligatwa.",
+  },
+  "onb.add_info.privacy_notice": {
+    "en-US": "All fields below are optional. Only include academic context or background details that you voluntarily wish to reuse in university applications.",
+    "fr-FR": "Tous les champs ci-dessous sont optionnels. N'incluez que les éléments de contexte académique que vous souhaitez réutiliser volontairement.",
+    "ht-HT": "Tout chan anba yo opsyonèl. Mete sèlman kontèks akademik ou vle pataje volontèman nan aplikasyon ou yo.",
+  },
+  "onb.add_info.academic_context": {
+    "en-US": "Additional Academic Context (Optional)",
+    "fr-FR": "Contexte académique supplémentaire (Optionnel)",
+    "ht-HT": "Kontèks Akademik Siplemantè (Opsyonèl)",
+  },
+  "onb.add_info.interruptions": {
+    "en-US": "Educational Interruptions or School Changes (Optional)",
+    "fr-FR": "Interruptions d'études ou changements d'établissement (Optionnel)",
+    "ht-HT": "Entèripsyon Etid oswa Chanjman Lekòl (Opsyonèl)",
+  },
+  "onb.add_info.circumstances": {
+    "en-US": "Personal Circumstances (Optional)",
+    "fr-FR": "Circonstances personnelles (Optionnel)",
+    "ht-HT": "Sikonstans Pèsonèl (Opsyonèl)",
+  },
+  "onb.add_info.notes": {
+    "en-US": "Additional Information for University Applications (Optional)",
+    "fr-FR": "Informations complémentaires pour les candidatures (Optionnel)",
+    "ht-HT": "Enfòmasyon Siplemantè pou Aplikasyon Inivèsite (Opsyonèl)",
+  },
+  "onb.inst.type_cc": {
+    "en-US": "Community College / Junior College",
+    "fr-FR": "Collège communautaire / CÉGEP / IUT",
+    "ht-HT": "Community College / Kolèj Kominotè",
+  },
+  "onb.inst.type_uni": {
+    "en-US": "University / Four-Year College",
+    "fr-FR": "Université / Établissement universitaire",
+    "ht-HT": "Inivèsite (4 Ane)",
+  },
+  "onb.inst.type_tech": {
+    "en-US": "Technical / Polytechnic Institute",
+    "fr-FR": "Institut technique / Polytechnique",
+    "ht-HT": "Enstiti Teknik / Politeknik",
+  },
+  "onb.inst.type_public_uni": {
+    "en-US": "National / State University",
+    "fr-FR": "Université nationale / publique",
+    "ht-HT": "Inivèsite Nasyonal / Leta",
+  },
+  "onb.inst.err_name_req": {
+    "en-US": "Please select an institution from the catalog or enter its official name.",
+    "fr-FR": "Veuillez sélectionner un établissement du catalogue ou saisir son nom officiel.",
+    "ht-HT": "Tanpri chwazi yon enstitisyon nan katalòg la oswa antre non ofisyèl li.",
+  },
+  "onb.inst.err_country_req": {
+    "en-US": "Please select the institution country.",
+    "fr-FR": "Veuillez sélectionner le pays de l'établissement.",
+    "ht-HT": "Tanpri chwazi peyi enstitisyon an.",
+  },
+  "onb.inst.recorded_heading": {
+    "en-US": "Your College & University History",
+    "fr-FR": "Votre parcours universitaire",
+    "ht-HT": "Istorik Kolèj ak Inivèsite Ou",
+  },
+  "onb.inst.current_badge": {
+    "en-US": "Current",
+    "fr-FR": "Actuel",
+    "ht-HT": "Aktyèl",
+  },
+  "onb.inst.present": {
+    "en-US": "Present",
+    "fr-FR": "Aujourd'hui",
+    "ht-HT": "Kounye a",
+  },
+  "onb.inst.edit_title": {
+    "en-US": "Edit College / University Record",
+    "fr-FR": "Modifier l'établissement universitaire",
+    "ht-HT": "Modifye Enstitisyon an",
+  },
+  "onb.inst.add_title": {
+    "en-US": "Add Current or Previous College / University",
+    "fr-FR": "Ajouter un collège ou une université actuel(le) ou antérieur(e)",
+    "ht-HT": "Ajoute Kolèj oswa Inivèsite Aktyèl oswa Ansyen",
+  },
+  "onb.inst.search_catalog_label": {
+    "en-US": "Search Official College / University Catalog",
+    "fr-FR": "Rechercher dans le catalogue officiel des établissements",
+    "ht-HT": "Chèche nan Katalòg Ofisyèl Kolèj / Inivèsite",
+  },
+  "onb.inst.search_placeholder": {
+    "en-US": "Search e.g. Miami Dade College, Université d'État d'Haïti, McGill...",
+    "fr-FR": "Rechercher ex. : Miami Dade College, Université d'État d'Haïti, McGill...",
+    "ht-HT": "Chèche egz. Miami Dade College, Université d'État d'Haïti, McGill...",
+  },
+  "onb.inst.matched_label": {
+    "en-US": "Matched to catalog",
+    "fr-FR": "Associé au catalogue",
+    "ht-HT": "Koresponn ak katalòg la",
+  },
+  "onb.inst.manual_name_label": {
+    "en-US": "Official Institution Name (Manual Entry)",
+    "fr-FR": "Nom officiel de l'établissement (Saisie manuelle)",
+    "ht-HT": "Non Ofisyèl Enstitisyon an (Antre Manyèl)",
+  },
+  "onb.inst.manual_notice": {
+    "en-US": "Manually entered institutions are saved with an explicit Unverified indicator so admissions records stay transparent.",
+    "fr-FR": "Les établissements saisis manuellement portent un indicateur « Non vérifié » afin de garantir la transparence du dossier.",
+    "ht-HT": "Enstitisyon ou antre manyèlman anrejistre ak yon endikatè 'Pa Verifye' pou kenbe dosye a klè.",
+  },
+  "onb.inst.country_label": {
+    "en-US": "Country",
+    "fr-FR": "Pays",
+    "ht-HT": "Peyi",
+  },
+  "onb.inst.city_label": {
+    "en-US": "City",
+    "fr-FR": "Ville",
+    "ht-HT": "Vil",
+  },
+  "onb.inst.type_label": {
+    "en-US": "Institution Type",
+    "fr-FR": "Type d'établissement",
+    "ht-HT": "Tip Enstitisyon",
+  },
+  "onb.inst.degree_pursued": {
+    "en-US": "Degree / Diploma Pursued",
+    "fr-FR": "Diplôme préparé",
+    "ht-HT": "Diplòm W ap Prepare",
+  },
+  "onb.inst.field_of_study": {
+    "en-US": "Major / Field of Study",
+    "fr-FR": "Spécialité / Filière",
+    "ht-HT": "Domèn Etid",
+  },
+  "onb.inst.status_label": {
+    "en-US": "Enrollment Status",
+    "fr-FR": "Statut d'inscription",
+    "ht-HT": "Estati Enskripsyon",
+  },
+  "onb.inst.status_current": {
+    "en-US": "Currently Enrolled",
+    "fr-FR": "Actuellement inscrit(e)",
+    "ht-HT": "Enskri Kounye a",
+  },
+  "onb.inst.status_previous": {
+    "en-US": "Previously Attended",
+    "fr-FR": "Fréquenté antérieurement",
+    "ht-HT": "Te Frekante Anvan",
+  },
+  "onb.inst.status_completed": {
+    "en-US": "Associate / Diploma Completed",
+    "fr-FR": "Diplôme obtenu",
+    "ht-HT": "Diplòm Fini",
+  },
+  "onb.inst.start_date": {
+    "en-US": "Start Date",
+    "fr-FR": "Date de début",
+    "ht-HT": "Dat Kòmansman",
+  },
+  "onb.inst.end_date": {
+    "en-US": "End Date",
+    "fr-FR": "Date de fin",
+    "ht-HT": "Dat Fen",
+  },
+  "onb.inst.currently_attending": {
+    "en-US": "Currently Attending",
+    "fr-FR": "En cours de fréquentation",
+    "ht-HT": "Ap Frekante Kounye a",
+  },
+  "onb.inst.update_btn": {
+    "en-US": "Update Institution",
+    "fr-FR": "Mettre à jour l'établissement",
+    "ht-HT": "Modifye Enstitisyon an",
+  },
+  "onb.inst.add_btn": {
+    "en-US": "Save Institution to Profile",
+    "fr-FR": "Enregistrer l'établissement",
+    "ht-HT": "Anrejistre Enstitisyon nan Pwofil",
+  },
+  "onb.perf.cs_semester": {
+    "en-US": "U.S. / Canadian Semester Credit Hours",
+    "fr-FR": "Crédits semestriels (États-Unis / Canada)",
+    "ht-HT": "Kredi Semès (Etazini / Kanada)",
+  },
+  "onb.perf.cs_quarter": {
+    "en-US": "Quarter Credit Hours",
+    "fr-FR": "Crédits trimestriels (Quarter Hours)",
+    "ht-HT": "Kredi Trimès (Quarter Hours)",
+  },
+  "onb.perf.cs_ects": {
+    "en-US": "ECTS Credits (European Higher Education Area)",
+    "fr-FR": "Crédits ECTS (Espace européen de l'enseignement supérieur)",
+    "ht-HT": "Kredi ECTS (Sistèm Ewopeyen)",
+  },
+  "onb.perf.cs_uk": {
+    "en-US": "UK CATS Credits",
+    "fr-FR": "Crédits CATS (Royaume-Uni)",
+    "ht-HT": "Kredi CATS (Wayòm Ini)",
+  },
+  "onb.perf.cs_local": {
+    "en-US": "National / Institutional Credit Units",
+    "fr-FR": "Unités de crédit nationales / institutionnelles",
+    "ht-HT": "Inite Kredi Nasyonal / Enstitisyonèl",
+  },
+  "onb.perf.integrity_notice": {
+    "en-US": "UniGlobe stores your college GPA and credits in your institution's original grading scale and credit system. We never silently convert ECTS, semester hours, or 20-point grades without a documented institutional methodology.",
+    "fr-FR": "UniGlobe conserve votre moyenne et vos crédits dans le barème et le système d'origine de votre établissement, sans conversion automatique arbitraire entre ECTS, crédits semestriels ou notes sur 20.",
+    "ht-HT": "UniGlobe konsève GPA ak kredi inivèsite ou nan echèl ak sistèm orijinal enstitisyon ou an, san konvèsyon otomatik ant ECTS, kredi semès oswa nòt sou 20.",
+  },
+  "onb.perf.scale_label": {
+    "en-US": "Original College Grading Scale",
+    "fr-FR": "Barème universitaire d'origine",
+    "ht-HT": "Echèl Nòt Inivèsite Orijinal",
+  },
+  "onb.perf.gpa_label": {
+    "en-US": "Cumulative College GPA / Average (Original Scale)",
+    "fr-FR": "Moyenne générale universitaire (Barème d'origine)",
+    "ht-HT": "GPA / Mwayèn Inivèsite Kimilatif (Echèl Orijinal)",
+  },
+  "onb.perf.credits_completed": {
+    "en-US": "Total Credits Completed",
+    "fr-FR": "Total des crédits validés",
+    "ht-HT": "Total Kredi Fini",
+  },
+  "onb.perf.credits_in_progress": {
+    "en-US": "Credits In Progress",
+    "fr-FR": "Crédits en cours",
+    "ht-HT": "Kredi An Kou",
+  },
+  "onb.perf.credits_attempted": {
+    "en-US": "Total Credits Attempted",
+    "fr-FR": "Total des crédits tentés",
+    "ht-HT": "Total Kredi Eseye",
+  },
+  "onb.perf.credit_system": {
+    "en-US": "Credit System",
+    "fr-FR": "Système de crédits",
+    "ht-HT": "Sistèm Kredi",
+  },
+  "onb.perf.academic_standing": {
+    "en-US": "Current Academic Standing",
+    "fr-FR": "Statut académique actuel",
+    "ht-HT": "Estati Akademik Aktyèl",
+  },
+  "onb.perf.standing_good": {
+    "en-US": "Good Academic Standing",
+    "fr-FR": "En règle académique (Good Standing)",
+    "ht-HT": "Bon Estati Akademik",
+  },
+  "onb.perf.standing_honors": {
+    "en-US": "Good Standing — Dean's List / Honors",
+    "fr-FR": "En règle — Tableau d'honneur / Mentions",
+    "ht-HT": "Bon Estati — Lis Onè",
+  },
+  "onb.perf.standing_warning": {
+    "en-US": "Academic Warning / Probation",
+    "fr-FR": "Avertissement / Probation académique",
+    "ht-HT": "Avètisman / Pwobasyon Akademik",
+  },
+  "onb.perf.standing_reinstated": {
+    "en-US": "Returned to Good Standing",
+    "fr-FR": "Rétabli(e) en règle académique",
+    "ht-HT": "Retounen nan Bon Estati Akademik",
+  },
+  "onb.perf.most_recent_term": {
+    "en-US": "Most Recent Completed Term",
+    "fr-FR": "Dernier semestre validé",
+    "ht-HT": "Dènye Semès ki Fini",
+  },
+  "onb.perf.expected_grad": {
+    "en-US": "Expected Current Program Completion (Optional)",
+    "fr-FR": "Fin prévue du programme actuel (Optionnel)",
+    "ht-HT": "Dat Prevwa pou Fini Pwogram Aktyèl la (Opsyonèl)",
+  },
+  "onb.perf.honors": {
+    "en-US": "Academic Honors (Optional)",
+    "fr-FR": "Distinctions académiques (Optionnel)",
+    "ht-HT": "Onè Akademik (Opsyonèl)",
+  },
+  "onb.perf.probation_toggle": {
+    "en-US": "Optional Academic Standing Context",
+    "fr-FR": "Contexte optionnel sur le statut académique",
+    "ht-HT": "Kontèks Opsyonèl sou Estati Akademik",
+  },
+  "onb.perf.probation_helper": {
+    "en-US": "Check only if you voluntarily wish to explain a prior academic probation, withdrawal, or term interruption.",
+    "fr-FR": "Cochez uniquement si vous souhaitez expliquer volontairement une probation, un retrait ou une interruption.",
+    "ht-HT": "Koche sèlman si ou vle eksplike volontèman yon pwobasyon, retrè oswa entèripsyon semès.",
+  },
+  "onb.perf.probation_placeholder": {
+    "en-US": "Briefly share factual context and how your academic performance recovered...",
+    "fr-FR": "Expliquez brièvement le contexte factuel et le rétablissement de vos résultats...",
+    "ht-HT": "Pataje kontèks la briyèvman ak fason rezilta akademik ou remonte...",
+  },
+  "onb.cw.import_later_desc": {
+    "en-US": "You can add your key courses now for immediate transfer credit evaluation, or check this option if you do not have your transcript handy right now.",
+    "fr-FR": "Ajoutez vos cours principaux dès maintenant pour l'évaluation des crédits, ou cochez cette option si vous n'avez pas encore votre relevé sous la main.",
+    "ht-HT": "Ou ka ajoute kou prensipal ou yo kounye a pou evalyasyon kredi transfè, oswa koche opsyon sa a si ou poko gen relve nòt ou devan ou.",
+  },
+  "onb.cw.err_inst_req": {
+    "en-US": "Please add an institution in Step 2 before recording coursework.",
+    "fr-FR": "Veuillez ajouter un établissement à l'étape 2 avant d'enregistrer des cours.",
+    "ht-HT": "Tanpri ajoute yon enstitisyon nan Etap 2 anvan ou anrejistre kou.",
+  },
+  "onb.cw.err_title_req": {
+    "en-US": "Course title is required.",
+    "fr-FR": "L'intitulé du cours est obligatoire.",
+    "ht-HT": "Tit kou a obligatwa.",
+  },
+  "onb.cw.err_credits_req": {
+    "en-US": "Please enter valid course credits.",
+    "fr-FR": "Veuillez saisir un nombre de crédits valide.",
+    "ht-HT": "Tanpri antre yon kantite kredi ki valab.",
+  },
+  "onb.cw.recorded_heading": {
+    "en-US": "Recorded College Coursework",
+    "fr-FR": "Cours universitaires enregistrés",
+    "ht-HT": "Kou Inivèsite Anrejistre",
+  },
+  "onb.cw.status_completed": {
+    "en-US": "Completed",
+    "fr-FR": "Validé",
+    "ht-HT": "Fini",
+  },
+  "onb.cw.status_in_progress": {
+    "en-US": "In Progress",
+    "fr-FR": "En cours",
+    "ht-HT": "An kou",
+  },
+  "onb.cw.status_planned": {
+    "en-US": "Planned",
+    "fr-FR": "Prévu",
+    "ht-HT": "Planifye",
+  },
+  "onb.cw.grade_short": {
+    "en-US": "Grade",
+    "fr-FR": "Note",
+    "ht-HT": "Nòt",
+  },
+  "onb.cw.syllabus": {
+    "en-US": "Syllabus",
+    "fr-FR": "Syllabus",
+    "ht-HT": "Silabis",
+  },
+  "onb.cw.syl_ready": {
+    "en-US": "Available for equivalency review",
+    "fr-FR": "Disponible pour l'étude d'équivalence",
+    "ht-HT": "Disponib pou verifikasyon ekivalans",
+  },
+  "onb.cw.syl_request": {
+    "en-US": "Can request from department",
+    "fr-FR": "Peut être demandé au département",
+    "ht-HT": "Ka mande nan depatman an",
+  },
+  "onb.cw.syl_none": {
+    "en-US": "Not currently available",
+    "fr-FR": "Non disponible actuellement",
+    "ht-HT": "Pa disponib kounye a",
+  },
+  "onb.cw.no_institutions_hint": {
+    "en-US": "Add at least one college or university in Step 2 first so your courses can be linked to the institution where you took them.",
+    "fr-FR": "Ajoutez d'abord au moins un établissement à l'étape 2 afin d'y rattacher vos cours.",
+    "ht-HT": "Ajoute omwen yon kolèj oswa inivèsite nan Etap 2 anvan pou kou ou yo ka lye ak enstitisyon an.",
+  },
+  "onb.cw.edit_course_title": {
+    "en-US": "Edit Course Record",
+    "fr-FR": "Modifier le cours",
+    "ht-HT": "Modifye Kou a",
+  },
+  "onb.cw.add_course_title": {
+    "en-US": "Add Completed or In-Progress Course",
+    "fr-FR": "Ajouter un cours validé ou en cours",
+    "ht-HT": "Ajoute Kou ki Fini oswa An Kou",
+  },
+  "onb.cw.institution_label": {
+    "en-US": "Institution",
+    "fr-FR": "Établissement",
+    "ht-HT": "Enstitisyon",
+  },
+  "onb.cw.term_label": {
+    "en-US": "Semester / Academic Term",
+    "fr-FR": "Semestre / Session académique",
+    "ht-HT": "Semès / Sesyon Akademik",
+  },
+  "onb.cw.code_label": {
+    "en-US": "Course Code",
+    "fr-FR": "Code du cours",
+    "ht-HT": "Kòd Kou a",
+  },
+  "onb.cw.title_label": {
+    "en-US": "Course Title",
+    "fr-FR": "Intitulé du cours",
+    "ht-HT": "Tit Kou a",
+  },
+  "onb.cw.subject_label": {
+    "en-US": "Subject / Dept",
+    "fr-FR": "Matière / Département",
+    "ht-HT": "Matyè / Depatman",
+  },
+  "onb.cw.credits_label": {
+    "en-US": "Credits",
+    "fr-FR": "Crédits",
+    "ht-HT": "Kredi",
+  },
+  "onb.cw.status_label": {
+    "en-US": "Status",
+    "fr-FR": "Statut",
+    "ht-HT": "Estati",
+  },
+  "onb.cw.grade_label": {
+    "en-US": "Grade (If Completed)",
+    "fr-FR": "Note (si validé)",
+    "ht-HT": "Nòt (si fini)",
+  },
+  "onb.cw.syllabus_avail_label": {
+    "en-US": "Course Syllabus Availability",
+    "fr-FR": "Disponibilité du syllabus",
+    "ht-HT": "Disponibilite Silabis Kou a",
+  },
+  "onb.cw.desc_label": {
+    "en-US": "Catalog Description / Topics (Optional)",
+    "fr-FR": "Description / Thèmes abordés (Optionnel)",
+    "ht-HT": "Deskripsyon /Sijè Kou a (Opsyonèl)",
+  },
+  "onb.cw.update_btn": {
+    "en-US": "Update Course",
+    "fr-FR": "Mettre à jour le cours",
+    "ht-HT": "Modifye Kou a",
+  },
+  "onb.cw.add_btn": {
+    "en-US": "Add Course to Credit History",
+    "fr-FR": "Ajouter le cours à l'historique",
+    "ht-HT": "Ajoute Kou nan Istorik Kredi",
+  },
 };

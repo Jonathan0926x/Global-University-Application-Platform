@@ -41,6 +41,7 @@ from app.schemas.profile import (
 )
 from app.services.articulation_engine import evaluate_student_transfer_profile
 from app.services.matching_engine import run_matching_discovery
+from app.services.profile_completion_engine import sync_profile_completion_pct
 from app.services.routing_engine import compute_deadline_countdowns, normalize_legacy_status
 
 router = APIRouter()
@@ -135,28 +136,22 @@ def get_first_year_dashboard(
     profile = _get_or_create_student_profile(db, current_user, "first_year")
     fy = db.query(FirstYearProfile).filter(FirstYearProfile.profile_id == profile.id).first()
 
+    completion_report = sync_profile_completion_pct(db, profile, user=current_user)
+    db.commit()
+    fy_completion_pct = completion_report.overall_percentage
+
     # Compute First-Year-specific profile completion breakdown
     has_identity = bool(profile.first_name and profile.last_name and profile.country_code)
     has_secondary_school = bool(fy and fy.secondary_school_name) or any(
         e.enrollment_type == "secondary" for e in (profile.enrollments or [])
     )
     has_curriculum_or_exams = bool(
-        (fy and (fy.high_school_curriculum or fy.examination_system or fy.secondary_gpa is not None))
+        (fy and (fy.high_school_curriculum or fy.examination_system or fy.secondary_gpa is not None or fy.reported_grade_value))
         or any(e.cumulative_gpa is not None for e in (profile.enrollments or []))
     )
     has_tests = len(profile.standardized_tests or []) > 0
     has_activities = len(profile.extracurriculars or []) > 0
     has_financial = bool(profile.annual_budget_amount is not None or profile.financial_aid_interest)
-
-    fy_completion_pct = min(
-        100,
-        (25 if has_identity else 0)
-        + (25 if has_secondary_school else 0)
-        + (20 if has_curriculum_or_exams else 0)
-        + (10 if has_tests else 0)
-        + (10 if has_activities else 0)
-        + (10 if has_financial else 0),
-    )
 
     saved_rows = (
         db.query(SavedInstitution)
@@ -275,6 +270,11 @@ def get_first_year_dashboard(
         "pathway": "first_year",
         "student_name": profile.preferred_first_name or profile.first_name or current_user.email.split("@")[0],
         "profile_completion_pct": fy_completion_pct,
+        "onboarding_status": completion_report.onboarding_status,
+        "onboarding_current_step": completion_report.onboarding_current_step,
+        "recommended_next_action_key": completion_report.recommended_next_action_key,
+        "recommended_next_action_default": completion_report.recommended_next_action_default,
+        "completion_report": completion_report.model_dump(mode="json"),
         "completion_steps": {
             "identity": has_identity,
             "secondary_school": has_secondary_school,
@@ -419,25 +419,19 @@ def get_transfer_dashboard(
         or sum(float(c.credit_hours or 0) for c in all_courses if c.status == "completed")
     )
 
+    completion_report = sync_profile_completion_pct(db, profile, user=current_user)
+    db.commit()
+    tr_completion_pct = completion_report.overall_percentage
+
     has_identity = bool(profile.first_name and profile.last_name and profile.country_code)
     has_college = bool((tp and tp.current_institution_name) or len(college_enrollments) > 0)
     has_gpa_credits = bool(
-        (tp and tp.cumulative_college_gpa is not None)
+        (tp and (tp.cumulative_college_gpa is not None or tp.reported_gpa_value))
         or any(e.cumulative_gpa is not None for e in college_enrollments)
     )
     has_courses = len(all_courses) > 0
-    has_major = bool((tp and tp.intended_transfer_major) or profile.intended_major)
+    has_major = bool((tp and tp.intended_transfer_major) or profile.intended_major or profile.is_major_undecided)
     has_transcripts_ready = bool(tp and tp.transcript_status in ("unofficial_ready", "official_ready"))
-
-    tr_completion_pct = min(
-        100,
-        (20 if has_identity else 0)
-        + (25 if has_college else 0)
-        + (20 if has_gpa_credits else 0)
-        + (15 if has_courses else 0)
-        + (10 if has_major else 0)
-        + (10 if has_transcripts_ready else 0),
-    )
 
     saved_rows = (
         db.query(SavedInstitution)
@@ -584,6 +578,11 @@ def get_transfer_dashboard(
         "pathway": "transfer",
         "student_name": profile.preferred_first_name or profile.first_name or current_user.email.split("@")[0],
         "profile_completion_pct": tr_completion_pct,
+        "onboarding_status": completion_report.onboarding_status,
+        "onboarding_current_step": completion_report.onboarding_current_step,
+        "recommended_next_action_key": completion_report.recommended_next_action_key,
+        "recommended_next_action_default": completion_report.recommended_next_action_default,
+        "completion_report": completion_report.model_dump(mode="json"),
         "completion_steps": {
             "identity": has_identity,
             "college_enrollment": has_college,

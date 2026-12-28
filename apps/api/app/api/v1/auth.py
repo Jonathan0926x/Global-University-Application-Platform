@@ -188,22 +188,11 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
         address_line_1=(payload.address_line_1 or "").strip() or None,
         city=(payload.city or "").strip() or None,
         applicant_type=raw_pathway,
+        onboarding_status="in_progress",
+        onboarding_current_step=1,
+        profile_version=1,
         profile_completion_pct=0,
     )
-    completed_fields = sum(
-        1
-        for v in (
-            profile.first_name,
-            profile.last_name,
-            profile.country_code,
-            profile.country_of_residence,
-            profile.date_of_birth,
-            profile.phone_number,
-            raw_pathway,
-        )
-        if v
-    )
-    profile.profile_completion_pct = min(100, int(round((completed_fields / 8) * 100)))
     db.add(profile)
     db.flush()
 
@@ -218,6 +207,11 @@ def register_student(payload: RegisterRequest, db: Session = Depends(get_db)):
         )
 
     ensure_pathway_subprofile(db, profile, raw_pathway)
+    db.flush()
+
+    from app.services.profile_completion_engine import sync_profile_completion_pct
+
+    sync_profile_completion_pct(db, profile)
 
     db.commit()
     db.refresh(user)

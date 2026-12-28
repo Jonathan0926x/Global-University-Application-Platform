@@ -264,8 +264,21 @@ def validate_application_builder_state(
     profile: StudentProfile,
     application: Application,
 ) -> BuilderValidationReport:
+    from app.services.profile_completion_engine import is_application_snapshot_locked
+
     pathway = (application.applicant_type or "first_year").strip().lower()
     bdata = application.builder_data if isinstance(application.builder_data, dict) else {}
+    snap_locked = is_application_snapshot_locked(application)
+    frozen_snap = (
+        application.profile_snapshot
+        if (snap_locked and isinstance(application.profile_snapshot, dict) and application.profile_snapshot)
+        else None
+    )
+    snap_personal = (frozen_snap.get("personal_info") or {}) if frozen_snap else {}
+    snap_fy = (frozen_snap.get("first_year_education") or {}) if frozen_snap else {}
+    snap_tr = (frozen_snap.get("transfer_education") or {}) if frozen_snap else {}
+    snap_ac = (frozen_snap.get("academic_interests") or {}) if frozen_snap else {}
+
     personal_override = bdata.get("personal_info") or {}
     academic_override = bdata.get("academic_interests") or {}
 
@@ -274,12 +287,40 @@ def validate_application_builder_state(
     section_status: Dict[str, str] = {}
 
     # Section 1: Personal Information
-    first_name = (personal_override.get("first_name") or profile.first_name or "").strip()
-    last_name = (personal_override.get("last_name") or profile.last_name or "").strip()
-    citizenship = (personal_override.get("country_code") or profile.country_code or "").strip()
-    residence = (personal_override.get("country_of_residence") or profile.country_of_residence or "").strip()
-    dob = personal_override.get("date_of_birth") or (profile.date_of_birth.isoformat() if profile.date_of_birth else "")
-    city = (personal_override.get("city") or profile.city or "").strip()
+    first_name = (
+        personal_override.get("first_name")
+        or (snap_personal.get("first_name") if frozen_snap else profile.first_name)
+        or ""
+    ).strip()
+    last_name = (
+        personal_override.get("last_name")
+        or (snap_personal.get("last_name") if frozen_snap else profile.last_name)
+        or ""
+    ).strip()
+    citizenship = (
+        personal_override.get("country_code")
+        or (snap_personal.get("country_code") if frozen_snap else profile.country_code)
+        or ""
+    ).strip()
+    residence = (
+        personal_override.get("country_of_residence")
+        or (snap_personal.get("country_of_residence") if frozen_snap else profile.country_of_residence)
+        or ""
+    ).strip()
+    dob = (
+        personal_override.get("date_of_birth")
+        or (
+            snap_personal.get("date_of_birth")
+            if frozen_snap
+            else (profile.date_of_birth.isoformat() if profile.date_of_birth else "")
+        )
+        or ""
+    )
+    city = (
+        personal_override.get("city")
+        or (snap_personal.get("city") if frozen_snap else profile.city)
+        or ""
+    ).strip()
 
     s1_issues = 0
     if not first_name or not last_name:
@@ -302,14 +343,22 @@ def validate_application_builder_state(
         fy_override = bdata.get("first_year_education") or {}
         school_name = (
             fy_override.get("secondary_school_name")
-            or (fy.secondary_school_name if fy else None)
-            or (sec_enrs[0].institution_name_manual if sec_enrs else "")
+            or (
+                snap_fy.get("secondary_school_name")
+                if frozen_snap
+                else (fy.secondary_school_name if fy else None)
+            )
+            or (sec_enrs[0].institution_name_manual if (not frozen_snap and sec_enrs) else "")
             or ""
         ).strip()
         curriculum = (
             fy_override.get("high_school_curriculum")
-            or (fy.high_school_curriculum if fy else None)
-            or (sec_enrs[0].degree_type if sec_enrs else "")
+            or (
+                snap_fy.get("high_school_curriculum")
+                if frozen_snap
+                else (fy.high_school_curriculum if fy else None)
+            )
+            or (sec_enrs[0].degree_type if (not frozen_snap and sec_enrs) else "")
             or ""
         ).strip()
         if not school_name:
@@ -332,18 +381,27 @@ def validate_application_builder_state(
             )
     else:
         tp = db.query(TransferProfile).filter(TransferProfile.profile_id == profile.id).first()
-        col_enrs = [e for e in (profile.enrollments or []) if e.enrollment_type in ("community_college", "undergraduate")]
+        col_enrs = [e for e in (profile.enrollments or []) if e.enrollment_type in ("community_college", "undergraduate", "technical_college", "university")]
         tr_override = bdata.get("transfer_education") or {}
+        snap_tr_insts = (snap_tr.get("institutions") or []) if frozen_snap else []
         college_name = (
             tr_override.get("current_institution_name")
-            or (tp.current_institution_name if tp else None)
-            or (col_enrs[0].institution_name_manual if col_enrs else "")
+            or (
+                (snap_tr.get("current_institution_name") or (snap_tr_insts[0].get("institution_name") if snap_tr_insts else None))
+                if frozen_snap
+                else (tp.current_institution_name if tp else None)
+            )
+            or (col_enrs[0].institution_name_manual if (not frozen_snap and col_enrs) else "")
             or ""
         ).strip()
         credits_val = (
             tr_override.get("earned_credits")
             if tr_override.get("earned_credits") is not None
-            else (float(tp.earned_credits) if (tp and tp.earned_credits is not None) else None)
+            else (
+                snap_tr.get("earned_credits")
+                if frozen_snap
+                else (float(tp.earned_credits) if (tp and tp.earned_credits is not None) else None)
+            )
         )
         if not college_name:
             blocking.append(
@@ -366,8 +424,18 @@ def validate_application_builder_state(
     section_status["educational_history"] = "completed" if s2_issues == 0 else "incomplete"
 
     # Section 3: Academic Interests
-    major = (academic_override.get("intended_major") or application.intended_major or profile.intended_major or "").strip()
-    term = (academic_override.get("intended_term") or application.intended_term or profile.intended_enrollment_term or "").strip()
+    major = (
+        academic_override.get("intended_major")
+        or application.intended_major
+        or (snap_ac.get("intended_major") if frozen_snap else profile.intended_major)
+        or ""
+    ).strip()
+    term = (
+        academic_override.get("intended_term")
+        or application.intended_term
+        or (snap_ac.get("intended_enrollment_term") if frozen_snap else profile.intended_enrollment_term)
+        or ""
+    ).strip()
     s3_issues = 0
     if not major:
         blocking.append(BuilderValidationIssue(section="academic_interests", field="intended_major", message="Intended major / academic program is required."))
@@ -378,7 +446,7 @@ def validate_application_builder_state(
     section_status["academic_interests"] = "completed" if s3_issues == 0 else "incomplete"
 
     # Section 4: Activities & Experience
-    acts = list(profile.extracurriculars or [])
+    acts = list((frozen_snap.get("activities") or []) if frozen_snap else (profile.extracurriculars or []))
     if len(acts) == 0:
         warnings.append(
             BuilderValidationIssue(

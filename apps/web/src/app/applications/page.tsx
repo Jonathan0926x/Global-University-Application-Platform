@@ -77,6 +77,7 @@ import {
   uploadSubmissionEvidence,
 } from "@/lib/api-client";
 import { ApplicationDestinationAction } from "@/components/applications/ApplicationDestinationAction";
+import { ApplicationProfileSnapshotPanel } from "@/components/applications/ApplicationProfileSnapshotPanel";
 import { CountryUniversityFilterBar } from "@/components/universities/CountryUniversityFilterBar";
 import { detectCountryUniversityConflict, normalizeCountryTokenClient, splitCsvUnique } from "@/lib/filter-state";
 import { auth } from "@/lib/auth";
@@ -1189,6 +1190,9 @@ function ApplicationsWorkspaceContent() {
                         </button>
                       </div>
                     </div>
+
+                    {/* Controlled Reusable Master Profile Snapshot Sync / Lock */}
+                    <ApplicationProfileSnapshotPanel applicationId={app.id} />
 
                     {/* Deadlines Summary */}
                     <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5">

@@ -40,6 +40,8 @@ import {
 } from "@/lib/api-client";
 import { auth } from "@/lib/auth";
 import { isStudentPathway, StudentPathway } from "@/lib/pathway-routing";
+import { getOnboardingRouteForPathway } from "@/lib/onboarding-engine";
+import { ProfileCompletionCard } from "@/components/onboarding/ProfileCompletionCard";
 import { UniversityAutocomplete } from "@/components/universities/UniversityAutocomplete";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -419,54 +421,137 @@ export default function ProfilePage() {
           { code: "DE", name: "Germany", primary_languages: ["de"] },
         ];
 
+  const resolvedPathway: StudentPathway =
+    applicantType === "transfer" ? "transfer" : "first_year";
+  const wizardHref = getOnboardingRouteForPathway(resolvedPathway);
+  const osPortalHref = resolvedPathway === "transfer" ? "/transfer" : "/first-year";
+  const academicSummaryText =
+    resolvedPathway === "transfer"
+      ? (() => {
+          const tp = profile?.transfer_profile;
+          const colCount = (profile?.enrollments || []).filter(
+            (e) => e.enrollment_type !== "secondary" && e.enrollment_type !== "high_school"
+          ).length;
+          const gpaText = tp?.reported_gpa_value || tp?.cumulative_college_gpa;
+          const crText = tp?.earned_credits;
+          const parts = [
+            colCount > 0 ? `${colCount} ${t("onb.review.institutions_recorded", "institution(s) recorded")}` : null,
+            gpaText != null && gpaText !== "" ? `GPA: ${gpaText} (${tp?.grading_scale_type || "original scale"})` : null,
+            crText != null ? `${crText} ${tp?.credit_system || "credits"}` : null,
+          ].filter(Boolean);
+          return parts.join(" • ") || t("onb.dash.academic_pending", "Complete academic history in onboarding");
+        })()
+      : (() => {
+          const fy = profile?.first_year_profile;
+          const parts = [
+            fy?.secondary_school_name || null,
+            fy?.high_school_curriculum || null,
+            fy?.reported_grade_value || fy?.secondary_gpa
+              ? `${fy?.reported_grade_value || fy?.secondary_gpa} (${fy?.grading_scale_type || "original scale"})`
+              : null,
+          ].filter(Boolean);
+          return parts.join(" • ") || t("onb.dash.academic_pending", "Complete secondary school background in onboarding");
+        })();
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      {/* Top Banner & Completion Progress */}
-      <div className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-xs">
+      {/* Top Profile Dashboard Summary & Pathway Banner */}
+      <div
+        data-testid="student-profile-dashboard-header"
+        className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-xs space-y-5"
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
+          <div className="flex items-start gap-4">
             <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-indigo-600 to-zinc-900 flex items-center justify-center text-white font-bold text-2xl shadow-sm shrink-0">
               {initials || <User className="w-7 h-7" />}
             </div>
-            <div>
+            <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
+                <h1
+                  data-testid="profile-dashboard-student-name"
+                  className="text-2xl font-bold tracking-tight text-zinc-900"
+                >
                   {fullName || t("prof.unnamed_student", "Your Student Profile")}
                 </h1>
+                <span
+                  data-testid="profile-dashboard-pathway-badge"
+                  className={`text-xs px-2.5 py-1 rounded-full font-bold border ${
+                    resolvedPathway === "transfer"
+                      ? "bg-sky-50 text-sky-900 border-sky-200"
+                      : "bg-indigo-50 text-indigo-900 border-indigo-200"
+                  }`}
+                >
+                  {resolvedPathway === "transfer"
+                    ? t("onb.badge.transfer_os", "Transfer Student OS")
+                    : t("onb.badge.fy_os", "First-Year Student OS")}
+                </span>
                 <span className="text-xs px-2.5 py-1 rounded-full font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" /> {t("profile.badge", "Universal Profile Active")}
                 </span>
               </div>
-              <p className="text-sm text-zinc-600 mt-0.5">
-                {t("prof.targeting", "Targeting")}: {intendedMajor || t("common.not_set", "Not set")} &bull;{" "}
-                {localizeTerm(intendedTerm)}
+              <p className="text-sm text-zinc-700 font-medium">
+                {t("prof.targeting", "Targeting")}:{" "}
+                {profile?.is_major_undecided
+                  ? t("onb.field.undecided_major", "Undecided / Exploratory")
+                  : intendedMajor || t("common.not_set", "Not set")}{" "}
+                &bull; {localizeTerm(intendedTerm)}
+                {preferredCountries.length > 0 && (
+                  <span>
+                    {" "}
+                    &bull; {preferredCountries.map((c) => `${countryCodeToFlag(c)} ${c}`).join(", ")}
+                  </span>
+                )}
+              </p>
+              <p
+                data-testid="profile-dashboard-academic-summary"
+                className="text-xs text-zinc-500"
+              >
+                {academicSummaryText}
               </p>
             </div>
           </div>
 
-          {/* Profile Completion Bar */}
-          <div className="w-full md:w-80 bg-zinc-50 p-3.5 rounded-xl border border-zinc-200/80">
-            <div className="flex items-center justify-between text-xs font-semibold text-zinc-700 mb-1.5">
-              <span>{t("profile.title", "Universal Student Profile")}</span>
-              <span className="font-extrabold text-indigo-700">{completionPct}%</span>
-            </div>
-            <div className="w-full bg-zinc-200 h-2.5 rounded-full overflow-hidden">
-              <div
-                className="bg-indigo-600 h-2.5 rounded-full transition-all duration-500"
-                style={{ width: `${completionPct}%` }}
-              />
-            </div>
-            <p className="text-[11px] text-zinc-500 mt-1">
-              {t(
-                "profile.subtitle",
-                "Reusable across every university workspace — update once without rebuilding your applications."
-              )}
-            </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href={wizardHref}
+              data-testid="open-guided-onboarding-btn"
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-xs ${
+                resolvedPathway === "transfer"
+                  ? "bg-sky-600 hover:bg-sky-700"
+                  : "bg-indigo-600 hover:bg-indigo-700"
+              }`}
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>
+                {profile?.onboarding_status === "completed"
+                  ? t("onb.edit_in_wizard", "Edit Profile in Guided Wizard")
+                  : t("onb.resume_onboarding", "Continue Guided Onboarding")}
+              </span>
+            </Link>
+            <Link
+              href={osPortalHref}
+              data-testid="open-pathway-os-from-profile-btn"
+              className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-xs font-bold text-zinc-800 hover:bg-zinc-100"
+            >
+              <span>
+                {resolvedPathway === "transfer"
+                  ? t("nav.tr_dashboard", "Transfer Dashboard")
+                  : t("nav.fy_dashboard", "First-Year Dashboard")}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </div>
 
-        {/* 4-Tab Stage 2 Navigation */}
-        <div className="flex flex-wrap border-b border-zinc-200 mt-6 -mb-2 gap-4 sm:gap-7 text-xs sm:text-sm">
+        {profile?.completion_report && (
+          <ProfileCompletionCard
+            report={profile.completion_report}
+            pathway={resolvedPathway}
+          />
+        )}
+
+        {/* 5-Tab Inline Profile Editor Navigation */}
+        <div className="flex flex-wrap border-b border-zinc-200 pt-2 -mb-2 gap-4 sm:gap-7 text-xs sm:text-sm">
           <button
             type="button"
             onClick={() => setActiveTab("general")}

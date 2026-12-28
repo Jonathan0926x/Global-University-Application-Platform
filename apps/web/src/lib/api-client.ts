@@ -42,8 +42,13 @@ export interface ExtracurricularActivityItem {
   organization?: string;
   role_title?: string;
   description?: string;
+  start_date?: string;
+  end_date?: string;
+  is_current?: boolean;
   hours_per_week?: number;
   weeks_per_year?: number;
+  achievements?: string;
+  leadership_responsibilities?: string;
   display_order?: number;
 }
 
@@ -52,14 +57,69 @@ export interface StandardizedTestItem {
   test_type: string;
   test_name?: string;
   test_date?: string;
+  planned_test_date?: string;
+  is_planned?: boolean;
   total_score?: string;
   section_scores?: Record<string, unknown>;
   score_reporting_status?: string;
 }
 
+export interface StudentAwardItem {
+  id?: string;
+  award_name: string;
+  issuing_organization?: string;
+  date_received?: string;
+  description?: string;
+  recognition_level: string;
+  supporting_document_reference?: string;
+  display_order?: number;
+}
+
+export interface ProfileSectionCompletion {
+  section_key: string;
+  title_key: string;
+  title_default: string;
+  step_number: number;
+  status: "complete" | "incomplete" | "optional" | string;
+  is_mandatory_for_onboarding: boolean;
+  completion_percentage: number;
+  required_fields: string[];
+  completed_required_fields: string[];
+  missing_required_fields: string[];
+  optional_fields: string[];
+  completed_optional_fields: string[];
+  validation_errors: string[];
+  last_updated_at?: string | null;
+}
+
+export interface ProfileCompletionReport {
+  pathway: "first_year" | "transfer" | string;
+  overall_percentage: number;
+  onboarding_status: "not_started" | "in_progress" | "completed" | string;
+  onboarding_current_step: number;
+  onboarding_completed_at?: string | null;
+  can_complete_onboarding: boolean;
+  mandatory_missing_count: number;
+  missing_required_fields: Array<{
+    section_key: string;
+    step_number: number;
+    field: string;
+    message_key: string;
+    message_default: string;
+  }>;
+  sections: ProfileSectionCompletion[];
+  recommended_next_action_key: string;
+  recommended_next_action_default: string;
+  recommended_next_step_number: number;
+  profile_version: number;
+  last_saved_at?: string | null;
+}
+
 export interface StudentProfile {
   id: string;
   user_id: string;
+  user_email?: string;
+  preferred_language?: string;
   first_name: string;
   middle_name?: string;
   last_name: string;
@@ -79,6 +139,7 @@ export interface StudentProfile {
   postal_code?: string;
   applicant_type: "first_year" | "transfer" | "graduate" | "both" | "undecided";
   intended_major?: string;
+  is_major_undecided?: boolean;
   intended_degree_level?: string;
   intended_enrollment_term?: string;
   intended_enrollment_year?: number;
@@ -87,12 +148,32 @@ export interface StudentProfile {
   residency_status?: string;
   secondary_interests?: string[];
   preferred_countries?: string[];
+  preferred_universities?: Array<{
+    institution_id?: string | null;
+    official_name: string;
+    country_code?: string | null;
+  }>;
+  preferred_instruction_language?: string;
   languages_spoken?: Array<{ code: string; proficiency: string }>;
   personal_background?: string;
+  additional_information?: {
+    personal_circumstances?: string;
+    educational_interruptions?: string;
+    academic_context?: string;
+    relevant_achievements?: string;
+    application_notes?: string;
+  };
+  testing_status?: "not_specified" | "has_scores" | "planned" | "not_taken" | "not_applicable" | string;
   financial_aid_interest?: string;
   annual_budget_amount?: number | null;
   annual_budget_currency?: string;
   profile_completion_pct: number;
+  onboarding_status?: "not_started" | "in_progress" | "completed" | string;
+  onboarding_current_step?: number;
+  onboarding_completed_at?: string | null;
+  section_timestamps?: Record<string, string>;
+  profile_version?: number;
+  updated_at?: string;
   enrollments?: Array<{
     id: string;
     institution_id?: string;
@@ -100,25 +181,92 @@ export interface StudentProfile {
     institution_country?: string;
     institution_city?: string;
     enrollment_type: string;
+    enrollment_status?: string;
+    start_date?: string;
+    end_date?: string;
+    expected_graduation?: string;
     degree_type?: string;
     major?: string;
+    academic_standing?: string;
     cumulative_gpa?: number;
     gpa_scale?: number;
+    grading_scale_type?: string;
+    reported_gpa_value?: string;
+    total_credits_attempted?: number;
     total_credits_earned?: number;
+    class_rank?: number;
+    class_size?: number;
     is_current_institution?: boolean;
+    display_order?: number;
     courses?: Array<{
       id: string;
+      enrollment_id?: string;
       course_name: string;
       course_code?: string;
       department?: string;
+      description?: string;
       grade?: string;
       credit_hours?: number;
+      credit_type?: string;
       status?: string;
       academic_term?: string;
+      academic_year?: string;
+      syllabus_availability?: string;
     }>;
   }>;
   extracurriculars?: ExtracurricularActivityItem[];
   standardized_tests?: StandardizedTestItem[];
+  awards?: StudentAwardItem[];
+  first_year_profile?: {
+    id?: string;
+    secondary_school_name?: string | null;
+    secondary_school_country?: string | null;
+    secondary_school_city?: string | null;
+    graduation_status?: string | null;
+    graduation_date?: string | null;
+    actual_graduation_date?: string | null;
+    high_school_curriculum?: string | null;
+    examination_system?: string | null;
+    grading_scale_type?: string | null;
+    grading_scale_label?: string | null;
+    reported_grade_value?: string | null;
+    predicted_or_final_results?: string | null;
+    secondary_gpa?: number | null;
+    secondary_gpa_scale?: number | null;
+    class_rank?: number | null;
+    class_size?: number | null;
+    transcript_availability?: string | null;
+    counselor_name?: string | null;
+    counselor_email?: string | null;
+  } | null;
+  transfer_profile?: {
+    id?: string;
+    current_institution_id?: string | null;
+    current_institution_name?: string | null;
+    current_institution_country?: string | null;
+    previous_institutions?: Array<Record<string, unknown>>;
+    academic_standing?: string | null;
+    grading_scale_type?: string | null;
+    grading_scale_label?: string | null;
+    reported_gpa_value?: string | null;
+    cumulative_college_gpa?: number | null;
+    gpa_scale?: number | null;
+    earned_credits?: number | null;
+    credits_in_progress?: number | null;
+    credits_attempted?: number | null;
+    credit_system?: string | null;
+    academic_honors?: string | null;
+    probation_disclosed?: boolean | null;
+    probation_explanation?: string | null;
+    expected_graduation_date?: string | null;
+    most_recent_term?: string | null;
+    desired_transferable_credits?: number | null;
+    import_coursework_later?: boolean;
+    intended_transfer_major?: string | null;
+    transcript_status?: string | null;
+    syllabus_status?: string | null;
+  } | null;
+  completion_report?: ProfileCompletionReport | null;
 }
 
 export interface Institution {
@@ -374,6 +522,9 @@ export interface ApplicationWorkspace {
   submission_confirmed_at?: string | null;
   external_confirmation_number?: string | null;
   submitted_via?: string | null;
+  profile_snapshot_version?: number | null;
+  profile_snapshot_approved_at?: string | null;
+  profile_snapshot_locked?: boolean;
   created_at?: string;
   updated_at?: string;
   institution?: Institution;
@@ -426,14 +577,23 @@ export async function addEnrollment(enrollmentData: {
   institution_country?: string;
   institution_city?: string;
   enrollment_type: string;
+  enrollment_status?: string;
+  start_date?: string;
+  end_date?: string;
+  expected_graduation?: string;
   degree_type?: string;
   major?: string;
+  academic_standing?: string;
   cumulative_gpa?: number;
   gpa_scale?: number;
+  grading_scale_type?: string;
+  reported_gpa_value?: string;
+  total_credits_attempted?: number;
   total_credits_earned?: number;
   is_current_institution?: boolean;
 }) {
-  const res = await fetch(`${API_BASE_URL}/profile/enrollments`, {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/enrollments`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -441,29 +601,34 @@ export async function addEnrollment(enrollmentData: {
     },
     body: JSON.stringify(enrollmentData),
   });
-  if (!res.ok) throw new Error("Failed to add enrollment record");
-  return res.json();
+  return parseOnboardingApiResponse(res, "Failed to add enrollment record");
 }
 
 export async function deleteEnrollment(enrollmentId: string) {
-  const res = await fetch(`${API_BASE_URL}/profile/enrollments/${enrollmentId}`, {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/enrollments/${enrollmentId}`, {
     method: "DELETE",
     headers: { ...auth.getAuthHeader() },
   });
   if (!res.ok) throw new Error("Failed to remove enrollment record");
-  return res.json();
+  return res.json().catch(() => ({ deleted: true }));
 }
 
 export async function addCourse(enrollmentId: string, courseData: {
   course_name: string;
   course_code?: string;
   department?: string;
+  description?: string;
   credit_hours?: number;
+  credit_type?: string;
   grade?: string;
   status?: string;
   academic_term?: string;
+  academic_year?: string;
+  syllabus_availability?: string;
 }) {
-  const res = await fetch(`${API_BASE_URL}/profile/enrollments/${enrollmentId}/courses`, {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/enrollments/${enrollmentId}/courses`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -471,8 +636,7 @@ export async function addCourse(enrollmentId: string, courseData: {
     },
     body: JSON.stringify(courseData),
   });
-  if (!res.ok) throw new Error("Failed to add course record");
-  return res.json();
+  return parseOnboardingApiResponse(res, "Failed to add course record");
 }
 
 export async function deleteCourse(courseId: string) {
@@ -4226,5 +4390,201 @@ export async function updateAdminInstitutionDestination(
   return parseBuilderResponse<InstitutionDestinationRecord>(
     res,
     "Failed to update institution destination verification."
+  );
+}
+
+// ============================================================================
+// Milestone 1 — Guided Onboarding, Section Autosave, Awards, & Profile Snapshots
+// ============================================================================
+
+export interface ApplicationProfileSnapshotPayload {
+  application_id: string;
+  applicant_type: string;
+  has_approved_snapshot: boolean;
+  is_locked: boolean;
+  profile_snapshot_version?: number | null;
+  profile_snapshot_approved_at?: string | null;
+  current_master_profile_version: number;
+  has_unapproved_master_changes: boolean;
+  approved_snapshot?: Record<string, unknown> | null;
+  master_preview: Record<string, unknown>;
+}
+
+async function parseOnboardingApiResponse<T>(res: Response, fallbackMsg: string): Promise<T> {
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const detail =
+      body && typeof body === "object" && typeof (body as Record<string, unknown>).detail === "string"
+        ? String((body as Record<string, unknown>).detail)
+        : fallbackMsg;
+    const err = new Error(detail) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
+  }
+  return body as T;
+}
+
+export async function fetchProfileCompletion(): Promise<ProfileCompletionReport | null> {
+  try {
+    const base = resolveApiBaseUrl();
+    const res = await fetch(`${base}/profile/completion`, {
+      headers: { ...auth.getAuthHeader() },
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function autosaveOnboardingSection(
+  sectionKey: string,
+  payload: {
+    expected_version?: number | null;
+    current_step?: number | null;
+    data: Record<string, unknown>;
+  }
+): Promise<StudentProfile> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/onboarding/${encodeURIComponent(sectionKey)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseOnboardingApiResponse<StudentProfile>(res, "Could not save onboarding progress.");
+}
+
+export async function completeStudentOnboarding(expectedVersion?: number | null): Promise<StudentProfile> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/onboarding/complete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify({ expected_version: expectedVersion ?? undefined }),
+  });
+  return parseOnboardingApiResponse<StudentProfile>(res, "Could not complete onboarding.");
+}
+
+export async function updateEnrollment(
+  enrollmentId: string,
+  payload: Record<string, unknown>
+): Promise<NonNullable<StudentProfile["enrollments"]>[number]> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/enrollments/${enrollmentId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseOnboardingApiResponse(res, "Could not update institution record.");
+}
+
+export async function updateCourse(
+  courseId: string,
+  payload: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/courses/${courseId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseOnboardingApiResponse(res, "Could not update course record.");
+}
+
+export async function updateProfileActivity(
+  activityId: string,
+  payload: Partial<ExtracurricularActivityItem>
+): Promise<ExtracurricularActivityItem> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/activities/${activityId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseOnboardingApiResponse<ExtracurricularActivityItem>(res, "Could not update activity.");
+}
+
+export async function reorderProfileActivities(
+  orderedIds: string[]
+): Promise<ExtracurricularActivityItem[]> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/activities/reorder`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify({ ordered_ids: orderedIds }),
+  });
+  return parseOnboardingApiResponse<ExtracurricularActivityItem[]>(res, "Could not reorder activities.");
+}
+
+export async function fetchProfileAwards(): Promise<StudentAwardItem[]> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/awards`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function addProfileAward(payload: StudentAwardItem): Promise<StudentAwardItem> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/awards`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseOnboardingApiResponse<StudentAwardItem>(res, "Could not save award.");
+}
+
+export async function updateProfileAward(
+  awardId: string,
+  payload: Partial<StudentAwardItem>
+): Promise<StudentAwardItem> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/awards/${awardId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  return parseOnboardingApiResponse<StudentAwardItem>(res, "Could not update award.");
+}
+
+export async function deleteProfileAward(awardId: string): Promise<void> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/profile/awards/${awardId}`, {
+    method: "DELETE",
+    headers: { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) {
+    throw new Error("Could not remove award.");
+  }
+}
+
+export async function fetchApplicationProfileSnapshot(
+  applicationId: string
+): Promise<ApplicationProfileSnapshotPayload | null> {
+  try {
+    const base = resolveApiBaseUrl();
+    const res = await fetch(`${base}/applications/${applicationId}/profile-snapshot`, {
+      headers: { ...auth.getAuthHeader() },
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function approveApplicationProfileSnapshot(
+  applicationId: string,
+  sections?: string[]
+): Promise<ApplicationProfileSnapshotPayload> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/applications/${applicationId}/approve-profile-snapshot`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+    body: JSON.stringify({ sections: sections ?? null, confirm_approval: true }),
+  });
+  return parseOnboardingApiResponse<ApplicationProfileSnapshotPayload>(
+    res,
+    "Could not approve profile snapshot for this application."
   );
 }

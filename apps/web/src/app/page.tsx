@@ -160,8 +160,8 @@ export default function HomePage() {
 
               <p className="mt-3 text-sm sm:text-base font-medium leading-relaxed text-zinc-700">
                 {t(
-                  "landing.fy_description",
-                  "I'm applying to university for the first time as an undergraduate student."
+                  "onb.pathway.fy_desc",
+                  "For students applying to university for the first time, including students currently completing secondary school or who have already graduated."
                 )}
               </p>
 
@@ -220,7 +220,7 @@ export default function HomePage() {
                 data-testid="cta-create-first-year"
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition-colors"
               >
-                <span>{t("landing.cta_create_fy", "Create First-Year Account")}</span>
+                <span>{t("onb.pathway.fy_cta", "Continue as First-Year Applicant")}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
 
@@ -262,8 +262,8 @@ export default function HomePage() {
 
               <p className="mt-3 text-sm sm:text-base font-medium leading-relaxed text-zinc-700">
                 {t(
-                  "landing.transfer_description",
-                  "I'm currently attending or have previously attended a college or university and want to transfer to another institution."
+                  "onb.pathway.tr_desc",
+                  "For students who have attended or are currently attending a university or college and want to transfer to another institution."
                 )}
               </p>
 
@@ -320,7 +320,7 @@ export default function HomePage() {
                 data-testid="cta-create-transfer"
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-zinc-900 px-5 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-zinc-800 transition-colors"
               >
-                <span>{t("landing.cta_create_transfer", "Create Transfer Account")}</span>
+                <span>{t("onb.pathway.tr_cta", "Continue as Transfer Applicant")}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
 

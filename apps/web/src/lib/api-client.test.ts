@@ -1417,3 +1417,298 @@ test("Session Validation, Stale Authenticated Nav Isolation, and Production API 
     "http://127.0.0.1:8000/api/v1"
   );
 });
+
+test("Milestone 1 Onboarding Engine: pathway selection, 8-step First-Year vs 9-step Transfer separation, original-scale grade validation, navigation, and resume", async () => {
+  const {
+    assertValidPathwaySelection,
+    clampOnboardingStep,
+    FIRST_YEAR_ONBOARDING_STEPS,
+    getOnboardingRouteForPathway,
+    getOnboardingStepsForPathway,
+    navigateOnboardingStep,
+    resolveResumeOnboardingStep,
+    TRANSFER_ONBOARDING_STEPS,
+    validateAcademicInterestsInput,
+    validateFirstYearEducationInput,
+    validateOriginalScaleGrade,
+    validatePersonalInfoInput,
+    validateTransferPerformanceInput,
+  } = await import("./onboarding-engine.ts");
+
+  // 1. Pathway selection & routing
+  assert.equal(assertValidPathwaySelection("first_year"), "first_year");
+  assert.equal(assertValidPathwaySelection("transfer"), "transfer");
+  assert.throws(() => assertValidPathwaySelection("graduate"));
+  assert.equal(getOnboardingRouteForPathway("first_year"), "/onboarding/first-year");
+  assert.equal(getOnboardingRouteForPathway("transfer"), "/onboarding/transfer");
+
+  // 2. First-Year 8-step onboarding separation (zero transfer questions)
+  assert.equal(FIRST_YEAR_ONBOARDING_STEPS.length, 8);
+  assert.equal(getOnboardingStepsForPathway("first_year").length, 8);
+  const fyKeys = FIRST_YEAR_ONBOARDING_STEPS.map((s) => s.sectionKey);
+  assert.deepEqual(fyKeys, [
+    "personal_info",
+    "education",
+    "academic_interests",
+    "testing",
+    "activities",
+    "awards",
+    "additional_info",
+    "review",
+  ]);
+  assert.equal(fyKeys.includes("institutions"), false);
+  assert.equal(fyKeys.includes("coursework"), false);
+  assert.equal(fyKeys.includes("academic_performance"), false);
+
+  // 3. Transfer 9-step onboarding separation (zero secondary-only step)
+  assert.equal(TRANSFER_ONBOARDING_STEPS.length, 9);
+  assert.equal(getOnboardingStepsForPathway("transfer").length, 9);
+  const trKeys = TRANSFER_ONBOARDING_STEPS.map((s) => s.sectionKey);
+  assert.deepEqual(trKeys, [
+    "personal_info",
+    "institutions",
+    "academic_performance",
+    "coursework",
+    "intended_transfer",
+    "testing",
+    "activities",
+    "awards",
+    "review",
+  ]);
+  assert.equal(trKeys.includes("education"), false);
+
+  // 4. Form validation across international grading scales without silent conversion
+  assert.equal(validateOriginalScaleGrade("scale_20", "16.4"), null);
+  assert.equal(validateOriginalScaleGrade("scale_20", "21.5"), "onb.err.grade_range");
+  assert.equal(validateOriginalScaleGrade("scale_4", "3.85"), null);
+  assert.equal(validateOriginalScaleGrade("scale_10", "8.9"), null);
+  assert.equal(validateOriginalScaleGrade("scale_10", "11"), "onb.err.grade_range");
+  assert.equal(validateOriginalScaleGrade("percentage", "88.5%"), null);
+  assert.equal(validateOriginalScaleGrade("percentage", "104"), "onb.err.grade_range");
+  assert.equal(validateOriginalScaleGrade("letter", "A*"), null);
+  assert.equal(validateOriginalScaleGrade("other", "Très Bien"), null);
+
+  assert.equal(
+    validatePersonalInfoInput({
+      firstName: "Nadine",
+      lastName: "Pierre",
+      dateOfBirth: "2008-05-14",
+      email: "nadine@uniglobe.edu",
+      citizenshipCountry: "HT",
+      residenceCountry: "HT",
+      city: "Port-au-Prince",
+    }).valid,
+    true
+  );
+  assert.equal(
+    validatePersonalInfoInput({
+      firstName: "Nadine",
+      lastName: "Pierre",
+      dateOfBirth: "2025-01-01",
+      email: "nadine@uniglobe.edu",
+      citizenshipCountry: "HT",
+      residenceCountry: "HT",
+      city: "Port-au-Prince",
+    }).valid,
+    false
+  );
+
+  assert.equal(
+    validateFirstYearEducationInput({
+      schoolName: "Collège Catts Pressoir",
+      schoolCountry: "HT",
+      graduationStatus: "currently_enrolled",
+      expectedGraduationDate: "2027-06-15",
+      actualGraduationDate: "",
+      curriculum: "Haitian Baccalauréat (NSIV / Philo)",
+      gradingScaleType: "scale_20",
+      reportedGradeValue: "16.4",
+    }).valid,
+    true
+  );
+
+  // Undecided major is allowed
+  assert.equal(
+    validateAcademicInterestsInput({
+      intendedMajor: "",
+      isMajorUndecided: true,
+      intendedDegreeLevel: "bachelors",
+      intendedEntryYear: "2027",
+      intendedEntryTerm: "Fall 2027",
+      preferredCountries: ["CA", "FR"],
+    }).valid,
+    true
+  );
+  assert.equal(
+    validateAcademicInterestsInput({
+      intendedMajor: "",
+      isMajorUndecided: false,
+      intendedDegreeLevel: "bachelors",
+      intendedEntryYear: "2027",
+      intendedEntryTerm: "Fall 2027",
+      preferredCountries: ["CA"],
+    }).valid,
+    false
+  );
+
+  assert.equal(
+    validateTransferPerformanceInput({
+      gradingScaleType: "scale_4",
+      reportedGpaValue: "3.72",
+      earnedCredits: "45",
+      creditSystem: "semester_hours",
+      academicStanding: "good_standing",
+    }).valid,
+    true
+  );
+
+  // 5. Back / Next & direct jump navigation
+  assert.equal(navigateOnboardingStep({ pathway: "first_year", currentStep: 1, direction: "back" }), 1);
+  assert.equal(navigateOnboardingStep({ pathway: "first_year", currentStep: 1, direction: "next" }), 2);
+  assert.equal(navigateOnboardingStep({ pathway: "first_year", currentStep: 8, direction: "next" }), 8);
+  assert.equal(navigateOnboardingStep({ pathway: "transfer", currentStep: 8, direction: "next" }), 9);
+  assert.equal(clampOnboardingStep("transfer", 99), 9);
+
+  // 8. Resume incomplete onboarding
+  assert.equal(
+    resolveResumeOnboardingStep({
+      pathway: "transfer",
+      savedCurrentStep: 4,
+      onboardingStatus: "in_progress",
+      firstIncompleteMandatoryStep: 2,
+    }),
+    4
+  );
+  assert.equal(
+    resolveResumeOnboardingStep({
+      pathway: "first_year",
+      savedCurrentStep: 3,
+      onboardingStatus: "completed",
+    }),
+    8
+  );
+});
+
+test("Milestone 1 Debounced Autosave Controller: coalesces rapid edits, surfaces save failure + retry without losing draft, and detects HTTP 409 conflicts", async () => {
+  const { OnboardingAutosaveController } = await import("./onboarding-engine.ts");
+
+  let networkCalls = 0;
+  let shouldFail = false;
+  let failStatus: number | undefined;
+  let lastSavedPayload: Record<string, unknown> | null = null;
+
+  const ctrl = new OnboardingAutosaveController({
+    debounceMs: 55,
+    initialVersion: 1,
+    saveFn: async ({ data, expectedVersion }) => {
+      networkCalls += 1;
+      if (shouldFail) {
+        const err = new Error(
+          failStatus === 409 ? "Profile updated in another tab" : "Network unavailable"
+        ) as Error & { status?: number };
+        err.status = failStatus;
+        throw err;
+      }
+      lastSavedPayload = { ...data, expectedVersion };
+      return {
+        profileVersion: (expectedVersion ?? 1) + 1,
+        updatedAt: "2026-12-28T03:00:00Z",
+      };
+    },
+  });
+
+  // 6. Rapid typing schedules 3 updates within debounce window -> coalesces into 1 network PATCH
+  ctrl.scheduleSave("personal_info", 1, { city: "P" });
+  ctrl.scheduleSave("personal_info", 1, { city: "Port-au" });
+  ctrl.scheduleSave("personal_info", 1, { city: "Port-au-Prince" });
+  assert.equal(ctrl.getState().hasPendingChanges, true);
+
+  await new Promise((r) => setTimeout(r, 85));
+  assert.equal(networkCalls, 1, "Debounced autosave must coalesce rapid keystrokes into 1 request");
+  assert.equal(ctrl.getState().status, "saved");
+  assert.equal(ctrl.getState().profileVersion, 2);
+  assert.deepEqual(lastSavedPayload, { city: "Port-au-Prince", expectedVersion: 1 });
+
+  // 7. Save failure preserves pending draft so Retry succeeds without re-typing
+  shouldFail = true;
+  failStatus = 503;
+  ctrl.scheduleSave("personal_info", 1, { city: "Cap-Haïtien" });
+  const failedOk = await ctrl.flush();
+  assert.equal(failedOk, false);
+  assert.equal(ctrl.getState().status, "error");
+  assert.equal(ctrl.getState().hasPendingChanges, true);
+
+  shouldFail = false;
+  const retriedOk = await ctrl.retry();
+  assert.equal(retriedOk, true);
+  assert.equal(ctrl.getState().status, "saved");
+  assert.equal(ctrl.getState().profileVersion, 3);
+  assert.deepEqual(lastSavedPayload, { city: "Cap-Haïtien", expectedVersion: 2 });
+
+  // Optimistic concurrency HTTP 409 transitions to 'conflict' state
+  shouldFail = true;
+  failStatus = 409;
+  ctrl.scheduleSave("personal_info", 1, { city: "Stale Tab" });
+  const conflictOk = await ctrl.flush();
+  assert.equal(conflictOk, false);
+  assert.equal(ctrl.getState().status, "conflict");
+
+  ctrl.dispose();
+});
+
+test("Milestone 1 UI Structure, Responsive Layouts, Review/Edit Flow, Snapshot Panel, and EN/FR/HT Localization Completeness", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const srcRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+
+  const registerSrc = fs.readFileSync(path.join(srcRoot, "app/register/page.tsx"), "utf8");
+  const fyWizardSrc = fs.readFileSync(path.join(srcRoot, "app/onboarding/first-year/page.tsx"), "utf8");
+  const trWizardSrc = fs.readFileSync(path.join(srcRoot, "app/onboarding/transfer/page.tsx"), "utf8");
+  const profileSrc = fs.readFileSync(path.join(srcRoot, "app/profile/page.tsx"), "utf8");
+  const reviewSrc = fs.readFileSync(path.join(srcRoot, "components/onboarding/ProfileReview.tsx"), "utf8");
+  const layoutSrc = fs.readFileSync(path.join(srcRoot, "components/onboarding/OnboardingLayout.tsx"), "utf8");
+  const snapSrc = fs.readFileSync(
+    path.join(srcRoot, "components/applications/ApplicationProfileSnapshotPanel.tsx"),
+    "utf8"
+  );
+
+  // Registration pathway CTAs & direct post-registration onboarding redirect
+  assert.equal(registerSrc.includes("Continue as First-Year Applicant"), true);
+  assert.equal(registerSrc.includes("Continue as Transfer Applicant"), true);
+  assert.equal(registerSrc.includes("getOnboardingRouteForPathway"), true);
+
+  // Strict pathway route guards on both dedicated onboarding wizards
+  assert.equal(fyWizardSrc.includes('requiredPathway="first_year"'), true);
+  assert.equal(fyWizardSrc.includes("InstitutionHistoryForm"), false);
+  assert.equal(fyWizardSrc.includes("CourseworkManager"), false);
+
+  assert.equal(trWizardSrc.includes('requiredPathway="transfer"'), true);
+  assert.equal(trWizardSrc.includes("InstitutionHistoryForm"), true);
+  assert.equal(trWizardSrc.includes("AcademicPerformanceForm"), true);
+  assert.equal(trWizardSrc.includes("CourseworkManager"), true);
+  assert.equal(trWizardSrc.includes("EducationForm"), false);
+
+  // Profile Dashboard, Review & Edit step-jump, Responsive breakpoints, and Controlled Snapshot Panel
+  assert.equal(profileSrc.includes("ProfileCompletionCard"), true);
+  assert.equal(profileSrc.includes("student-profile-dashboard-header"), true);
+  assert.equal(reviewSrc.includes("Complete My Student Profile"), true);
+  assert.equal(reviewSrc.includes("Complete My Transfer Profile"), true);
+  assert.equal(reviewSrc.includes("onJumpToStep"), true);
+  assert.equal(layoutSrc.includes("sm:flex-row"), true);
+  assert.equal(layoutSrc.includes("max-w-4xl"), true);
+  assert.equal(snapSrc.includes("Protected Submitted Profile Snapshot"), true);
+  assert.equal(snapSrc.includes("Approve & Apply to Application"), true);
+
+  // 12. Verify all Milestone 1 translation keys exist and are non-empty across en-US, fr-FR, and ht-HT
+  const { MVP_TRANSLATIONS } = await import("./i18n/mvp-translations.ts");
+  const m1Keys = Object.keys(MVP_TRANSLATIONS).filter(
+    (k) => k.startsWith("onb.") || k.startsWith("snap.")
+  );
+  assert.ok(m1Keys.length >= 130, `Expected >= 130 Milestone 1 i18n keys, found ${m1Keys.length}`);
+  for (const key of m1Keys) {
+    const entry = MVP_TRANSLATIONS[key];
+    assert.ok(entry["en-US"]?.trim(), `Missing en-US translation for ${key}`);
+    assert.ok(entry["fr-FR"]?.trim(), `Missing fr-FR translation for ${key}`);
+    assert.ok(entry["ht-HT"]?.trim(), `Missing ht-HT translation for ${key}`);
+  }
+});

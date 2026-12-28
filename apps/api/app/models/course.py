@@ -31,6 +31,8 @@ class Course(Base):
     ap_ib_score = Column(String(10), nullable=True)
     is_transferable = Column(Boolean, nullable=True)
     learning_outcomes = Column(JSONB, default=list)
+    syllabus_availability = Column(String(40), default="not_available", nullable=False)
+    # ready | available_on_request | not_available
     syllabus_document_id = Column(UUID(as_uuid=True), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
 
     created_at = Column(DateTime(timezone=True), default=datetime.utcnow)

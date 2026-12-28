@@ -55,6 +55,7 @@ import {
   withdrawApplication,
 } from "@/lib/api-client";
 import { ApplicationDestinationAction } from "@/components/applications/ApplicationDestinationAction";
+import { ApplicationProfileSnapshotPanel } from "@/components/applications/ApplicationProfileSnapshotPanel";
 import { auth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -939,6 +940,13 @@ export default function NativeApplicationBuilderPage() {
               applicationId={state.application.id}
             />
           </div>
+        </div>
+
+        <div className="mt-4">
+          <ApplicationProfileSnapshotPanel
+            applicationId={state.application.id}
+            onApproved={() => void loadBuilder()}
+          />
         </div>
       </div>
 

@@ -26,6 +26,10 @@ from app.schemas.application import (
     ApplicationResponse,
     InstitutionSummarySchema,
 )
+from app.schemas.profile import (
+    ApplicationProfileSnapshotResponse,
+    ApproveApplicationProfileSnapshotRequest,
+)
 from app.schemas.routing import (
     ApplicationRedirectRequest,
     ApplicationReportSubmissionRequest,
@@ -42,6 +46,11 @@ from app.services.evidence_ops import (
     execute_evidence_review,
     record_evidence_audit,
     serialize_evidence,
+)
+from app.services.profile_completion_engine import (
+    build_master_profile_snapshot,
+    freeze_application_snapshot_on_submit,
+    is_application_snapshot_locked,
 )
 from app.services.requirements_engine import evaluate_dynamic_checklist
 from app.services.routing_engine import (
@@ -800,14 +809,17 @@ def student_report_external_submission(
     """
     Allows the student to record self-reported external submission + optional confirmation reference.
     Moves strictly to `student_reported_submitted` (unverified) — NOT `submission_confirmed`.
+    Freezes the application's profile snapshot so subsequent master-profile edits never rewrite it.
     """
-    _, app = _get_owned_application(db, current_user, application_id)
+    profile, app = _get_owned_application(db, current_user, application_id)
     now = datetime.now(timezone.utc)
     app.student_reported_submitted_at = now
     if payload.external_confirmation_number:
         app.external_confirmation_number = payload.external_confirmation_number.strip()[:120]
     if payload.submitted_via:
         app.submitted_via = payload.submitted_via.strip()[:100]
+
+    freeze_application_snapshot_on_submit(db, app, profile, user=current_user)
 
     record_status_transition(
         db=db,
@@ -1001,6 +1013,115 @@ def get_application(
 ):
     _, app = _get_owned_application(db, current_user, application_id)
     return _serialize_application(db, app)
+
+
+@router.get(
+    "/applications/{application_id}/profile-snapshot",
+    response_model=ApplicationProfileSnapshotResponse,
+    tags=["Applications"],
+)
+def get_application_profile_snapshot(
+    application_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    profile, app = _get_owned_application(db, current_user, application_id)
+    master_preview = build_master_profile_snapshot(db, profile, user=current_user)
+    locked = is_application_snapshot_locked(app)
+    approved = app.profile_snapshot if isinstance(app.profile_snapshot, dict) else None
+    master_ver = int(profile.profile_version or 1)
+    snap_ver = app.profile_snapshot_version
+    return ApplicationProfileSnapshotResponse(
+        application_id=app.id,
+        applicant_type=app.applicant_type,
+        has_approved_snapshot=approved is not None,
+        is_locked=locked,
+        profile_snapshot_version=snap_ver,
+        profile_snapshot_approved_at=app.profile_snapshot_approved_at,
+        current_master_profile_version=master_ver,
+        has_unapproved_master_changes=(not locked) and (approved is None or int(snap_ver or 0) < master_ver),
+        approved_snapshot=approved,
+        master_preview=master_preview,
+    )
+
+
+@router.post(
+    "/applications/{application_id}/approve-profile-snapshot",
+    response_model=ApplicationProfileSnapshotResponse,
+    tags=["Applications"],
+)
+def approve_application_profile_snapshot(
+    application_id: UUID,
+    payload: ApproveApplicationProfileSnapshotRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Copies student-reviewed and approved master profile sections into this application's
+    controlled `profile_snapshot`. Submitted applications are immutable and reject snapshot
+    overwrites with HTTP 409 Conflict.
+    """
+    if not payload.confirm_approval:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Explicit confirmation (`confirm_approval=true`) is required to apply profile data to this application.",
+        )
+
+    profile, app = _get_owned_application(db, current_user, application_id)
+    if is_application_snapshot_locked(app):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This application has already been submitted and its profile snapshot is permanently locked.",
+        )
+
+    master_preview = build_master_profile_snapshot(db, profile, user=current_user)
+    now = datetime.now(timezone.utc)
+
+    if payload.sections:
+        existing_snap = dict(app.profile_snapshot) if isinstance(app.profile_snapshot, dict) else {}
+        allowed_keys = {
+            "personal_info",
+            "first_year_education",
+            "transfer_education",
+            "academic_interests",
+            "testing",
+            "activities",
+            "awards",
+            "additional_information",
+        }
+        for sec_k in payload.sections:
+            if sec_k in allowed_keys and sec_k in master_preview:
+                existing_snap[sec_k] = master_preview[sec_k]
+        existing_snap["pathway"] = master_preview["pathway"]
+        existing_snap["source_profile_id"] = master_preview["source_profile_id"]
+        existing_snap["source_profile_version"] = master_preview["source_profile_version"]
+        existing_snap["captured_at"] = now.isoformat()
+        new_snapshot = existing_snap
+    else:
+        new_snapshot = master_preview
+
+    app.profile_snapshot = new_snapshot
+    app.profile_snapshot_version = int(profile.profile_version or 1)
+    app.profile_snapshot_approved_at = now
+    if not app.intended_major and new_snapshot.get("academic_interests", {}).get("intended_major"):
+        app.intended_major = new_snapshot["academic_interests"]["intended_major"]
+    if not app.intended_term and new_snapshot.get("academic_interests", {}).get("intended_enrollment_term"):
+        app.intended_term = new_snapshot["academic_interests"]["intended_enrollment_term"]
+
+    db.commit()
+    db.refresh(app)
+    return ApplicationProfileSnapshotResponse(
+        application_id=app.id,
+        applicant_type=app.applicant_type,
+        has_approved_snapshot=True,
+        is_locked=False,
+        profile_snapshot_version=app.profile_snapshot_version,
+        profile_snapshot_approved_at=app.profile_snapshot_approved_at,
+        current_master_profile_version=int(profile.profile_version or 1),
+        has_unapproved_master_changes=False,
+        approved_snapshot=app.profile_snapshot,
+        master_preview=master_preview,
+    )
 
 
 @router.delete("/applications/{application_id}", tags=["Applications"])

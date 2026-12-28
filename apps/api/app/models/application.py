@@ -15,7 +15,9 @@ class StandardizedTest(Base):
     test_type = Column(String(50), nullable=False) # SAT, ACT, TOEFL, IELTS, AP, IB, etc.
     test_name = Column(String(200), nullable=True)
     test_date = Column(Date, nullable=True)
-    total_score = Column(String(20), nullable=True)
+    planned_test_date = Column(Date, nullable=True)
+    is_planned = Column(Boolean, default=False, nullable=False)
+    total_score = Column(String(40), nullable=True)
     section_scores = Column(JSONB, nullable=True)
     score_reporting_status = Column(String(30), default="self_reported")
 
@@ -33,8 +35,13 @@ class ExtracurricularActivity(Base):
     organization = Column(String(300), nullable=True)
     role_title = Column(String(200), nullable=True)
     description = Column(Text, nullable=True)
+    start_date = Column(Date, nullable=True)
+    end_date = Column(Date, nullable=True)
+    is_current = Column(Boolean, default=False, nullable=False)
     hours_per_week = Column(SmallInteger, nullable=True)
     weeks_per_year = Column(SmallInteger, nullable=True)
+    achievements = Column(Text, nullable=True)
+    leadership_responsibilities = Column(Text, nullable=True)
     display_order = Column(Integer, default=0)
 
     profile = relationship("StudentProfile", back_populates="extracurriculars")
@@ -70,8 +77,12 @@ class Application(Base):
     submitted_at = Column(DateTime(timezone=True), nullable=True)
     submitted_via = Column(String(100), nullable=True) # Common App, Direct Portal, UC Application, UCAS, OUAC, UniGlobe Native
 
-    # Native Application Builder & Submission Engine Fields (Parts B, C, E)
+    # Native Application Builder & Controlled Profile Snapshot Fields (Section 9)
     builder_data = Column(JSONB, default=dict, nullable=False)
+    profile_snapshot = Column(JSONB, nullable=True)
+    profile_snapshot_version = Column(Integer, nullable=True)
+    profile_snapshot_approved_at = Column(DateTime(timezone=True), nullable=True)
+    profile_snapshot_locked = Column(Boolean, default=False, nullable=False)
     student_confirmed_review_at = Column(DateTime(timezone=True), nullable=True)
     student_submission_consent_at = Column(DateTime(timezone=True), nullable=True)
     submission_method = Column(String(60), nullable=True)

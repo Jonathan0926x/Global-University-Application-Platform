@@ -62,7 +62,16 @@ from app.schemas.submission import (
     UniversityIntegrationAdminUpsertRequest,
     UniversityIntegrationSchema,
 )
+from app.schemas.profile import (
+    ApplicationProfileSnapshotResponse,
+    ApproveApplicationProfileSnapshotRequest,
+)
 from app.services.document_vault import is_production_document_vault_ready
+from app.services.profile_completion_engine import (
+    build_master_profile_snapshot,
+    freeze_application_snapshot_on_submit,
+    is_application_snapshot_locked,
+)
 from app.services.routing_engine import record_status_transition, resolve_institution_routing
 from app.services.submission_engine import (
     SubmissionContext,
@@ -161,29 +170,58 @@ def get_application_builder_state(
     profile, app, inst = _load_owned_pathway_application(db, current_user, application_id)
     pathway = app.applicant_type
     bdata = app.builder_data if isinstance(app.builder_data, dict) else {}
+    snap = app.profile_snapshot if isinstance(app.profile_snapshot, dict) else None
+    snap_locked = is_application_snapshot_locked(app)
 
-    # Section 1: Personal Information (pre-populated from Universal Student Profile + optional per-app additions)
-    personal_override = bdata.get("personal_info") or {}
+    # When an application has a locked/approved profile_snapshot, serve from that snapshot
+    # so subsequent master-profile edits never rewrite submitted or explicitly snapshotted applications.
+    snap_pi = (snap.get("personal_info") if snap else None) or {}
+    personal_override = ({} if snap_locked else (bdata.get("personal_info") or {}))
     personal_info = {
-        "first_name": personal_override.get("first_name") or profile.first_name or "",
-        "middle_name": personal_override.get("middle_name") or profile.middle_name or "",
-        "last_name": personal_override.get("last_name") or profile.last_name or "",
-        "preferred_first_name": personal_override.get("preferred_first_name") or profile.preferred_first_name or "",
+        "first_name": personal_override.get("first_name")
+        or (snap_pi.get("first_name") if snap else None)
+        or ("" if snap_locked and snap else (profile.first_name or "")),
+        "middle_name": personal_override.get("middle_name")
+        or (snap_pi.get("middle_name") if snap else None)
+        or ("" if snap_locked and snap else (profile.middle_name or "")),
+        "last_name": personal_override.get("last_name")
+        or (snap_pi.get("last_name") if snap else None)
+        or ("" if snap_locked and snap else (profile.last_name or "")),
+        "preferred_first_name": personal_override.get("preferred_first_name")
+        or (snap_pi.get("preferred_first_name") if snap else None)
+        or ("" if snap_locked and snap else (profile.preferred_first_name or "")),
         "date_of_birth": personal_override.get("date_of_birth")
-        or (profile.date_of_birth.isoformat() if profile.date_of_birth else ""),
-        "email": current_user.email,
-        "phone_number": personal_override.get("phone_number") or profile.phone_number or "",
-        "country_code": (personal_override.get("country_code") or profile.country_code or "").strip(),
-        "country_of_residence": (
-            personal_override.get("country_of_residence") or profile.country_of_residence or ""
+        or (snap_pi.get("date_of_birth") if snap else None)
+        or ("" if snap_locked and snap else (profile.date_of_birth.isoformat() if profile.date_of_birth else "")),
+        "email": (snap_pi.get("email") if (snap_locked and snap and snap_pi.get("email")) else current_user.email),
+        "phone_number": personal_override.get("phone_number")
+        or (snap_pi.get("phone_number") if snap else None)
+        or ("" if snap_locked and snap else (profile.phone_number or "")),
+        "country_code": (
+            personal_override.get("country_code")
+            or (snap_pi.get("country_code") if snap else None)
+            or ("" if snap_locked and snap else (profile.country_code or ""))
         ).strip(),
-        "address_line_1": personal_override.get("address_line_1") or profile.address_line_1 or "",
-        "city": personal_override.get("city") or profile.city or "",
-        "state_province": personal_override.get("state_province") or profile.state_province or "",
-        "postal_code": personal_override.get("postal_code") or profile.postal_code or "",
-        "emergency_contact_name": personal_override.get("emergency_contact_name") or "",
-        "emergency_contact_relationship": personal_override.get("emergency_contact_relationship") or "",
-        "emergency_contact_phone": personal_override.get("emergency_contact_phone") or "",
+        "country_of_residence": (
+            personal_override.get("country_of_residence")
+            or (snap_pi.get("country_of_residence") if snap else None)
+            or ("" if snap_locked and snap else (profile.country_of_residence or ""))
+        ).strip(),
+        "address_line_1": personal_override.get("address_line_1")
+        or (snap_pi.get("address_line_1") if snap else None)
+        or ("" if snap_locked and snap else (profile.address_line_1 or "")),
+        "city": personal_override.get("city")
+        or (snap_pi.get("city") if snap else None)
+        or ("" if snap_locked and snap else (profile.city or "")),
+        "state_province": personal_override.get("state_province")
+        or (snap_pi.get("state_province") if snap else None)
+        or ("" if snap_locked and snap else (profile.state_province or "")),
+        "postal_code": personal_override.get("postal_code")
+        or (snap_pi.get("postal_code") if snap else None)
+        or ("" if snap_locked and snap else (profile.postal_code or "")),
+        "emergency_contact_name": (bdata.get("personal_info") or {}).get("emergency_contact_name") or "",
+        "emergency_contact_relationship": (bdata.get("personal_info") or {}).get("emergency_contact_relationship") or "",
+        "emergency_contact_phone": (bdata.get("personal_info") or {}).get("emergency_contact_phone") or "",
     }
 
     # Section 2: Pathway-Separated Educational History (strictly First-Year OR Transfer, never mixed)
@@ -306,14 +344,36 @@ def get_application_builder_state(
             "college_enrollments": col_enrollments,
         }
 
+    if snap and snap.get("first_year_education") and pathway == "first_year":
+        first_year_education = dict(snap["first_year_education"])
+        if not snap_locked and bdata.get("first_year_education"):
+            first_year_education.update(bdata["first_year_education"])
+    if snap and snap.get("transfer_education") and pathway != "first_year":
+        transfer_education = dict(snap["transfer_education"])
+        if not snap_locked and bdata.get("transfer_education"):
+            transfer_education.update(bdata["transfer_education"])
+
     # Section 3: Academic Interests
     ac_over = bdata.get("academic_interests") or {}
+    snap_ac = (snap.get("academic_interests") if snap else None) or {}
     academic_interests = {
-        "intended_major": ac_over.get("intended_major") or app.intended_major or profile.intended_major or "",
+        "intended_major": (
+            (snap_ac.get("intended_major") if (snap_locked and snap) else None)
+            or ac_over.get("intended_major")
+            or (snap_ac.get("intended_major") if snap else None)
+            or app.intended_major
+            or profile.intended_major
+            or ""
+        ),
         "secondary_major_or_interest": ac_over.get("secondary_major_or_interest")
+        or (", ".join(snap_ac.get("secondary_interests") or []) if snap else "")
         or (", ".join(profile.secondary_interests) if profile.secondary_interests else ""),
-        "degree_type": ac_over.get("degree_type") or profile.intended_degree_level or "bachelors",
+        "degree_type": ac_over.get("degree_type")
+        or (snap_ac.get("intended_degree_level") if snap else None)
+        or profile.intended_degree_level
+        or "bachelors",
         "intended_term": ac_over.get("intended_term")
+        or (snap_ac.get("intended_enrollment_term") if snap else None)
         or app.intended_term
         or profile.intended_enrollment_term
         or "Fall 2027",
@@ -321,20 +381,40 @@ def get_application_builder_state(
         "program_notes": ac_over.get("program_notes") or "",
     }
 
-    # Section 4: Activities & Experience
-    activities = [
-        {
-            "id": str(a.id),
-            "category": a.category,
-            "activity_name": a.activity_name,
-            "organization": a.organization,
-            "role_title": a.role_title,
-            "description": a.description,
-            "hours_per_week": a.hours_per_week,
-            "weeks_per_year": a.weeks_per_year,
-        }
-        for a in (profile.extracurriculars or [])
-    ]
+    # Section 4: Activities & Awards (served from frozen snapshot once approved/submitted)
+    if snap and isinstance(snap.get("activities"), list):
+        activities = list(snap["activities"])
+    else:
+        activities = [
+            {
+                "id": str(a.id),
+                "category": a.category,
+                "activity_name": a.activity_name,
+                "organization": a.organization,
+                "role_title": a.role_title,
+                "description": a.description,
+                "hours_per_week": a.hours_per_week,
+                "weeks_per_year": a.weeks_per_year,
+                "achievements": a.achievements,
+                "leadership_responsibilities": a.leadership_responsibilities,
+            }
+            for a in (profile.extracurriculars or [])
+        ]
+
+    if snap and isinstance(snap.get("awards"), list):
+        awards_section = list(snap["awards"])
+    else:
+        awards_section = [
+            {
+                "id": str(aw.id),
+                "award_name": aw.award_name,
+                "issuing_organization": aw.issuing_organization,
+                "date_received": aw.date_received.isoformat() if aw.date_received else None,
+                "recognition_level": aw.recognition_level,
+                "description": aw.description,
+            }
+            for aw in (profile.awards or [])
+        ]
 
     # Section 5: Essays & Reusable Library
     all_essays = (
@@ -499,12 +579,29 @@ def get_application_builder_state(
             "external_portal_url": external_portal_url,
             "notes": app.notes,
         },
+        "profile_snapshot_meta": {
+            "has_approved_snapshot": snap is not None,
+            "is_locked": snap_locked,
+            "profile_snapshot_version": app.profile_snapshot_version,
+            "profile_snapshot_approved_at": (
+                app.profile_snapshot_approved_at.isoformat() if app.profile_snapshot_approved_at else None
+            ),
+            "current_master_profile_version": int(profile.profile_version or 1),
+            "has_unapproved_master_changes": (
+                not snap_locked
+                and (
+                    snap is None
+                    or int(app.profile_snapshot_version or 0) < int(profile.profile_version or 1)
+                )
+            ),
+        },
         "sections": {
             "personal_info": personal_info,
             "first_year_education": first_year_education,
             "transfer_education": transfer_education,
             "academic_interests": academic_interests,
             "activities": activities,
+            "awards": awards_section,
             "essays": {
                 "active_and_shared": application_essays,
                 "other_application_essays": other_reusable_essays,
@@ -542,7 +639,7 @@ def save_application_builder_draft(
     profile, app, inst = _load_owned_pathway_application(db, current_user, application_id)
     pathway = app.applicant_type
 
-    if app.status in ("submitted_through_uniglobe", "submission_confirmed"):
+    if is_application_snapshot_locked(app) or app.status in ("submitted_through_uniglobe", "submission_confirmed"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Submitted applications are locked and cannot be modified.",
@@ -1267,6 +1364,7 @@ def submit_application_endpoint(
 
     receipt: Optional[ApplicationSubmissionReceipt] = None
     if outcome.submitted_natively:
+        freeze_application_snapshot_on_submit(db, app, profile, user=current_user)
         app.submitted_at = now
         app.submitted_via = f"UniGlobe ({provider_name})"
         app.submission_reference_id = outcome.provider_reference
@@ -1409,6 +1507,7 @@ def report_external_portal_submission(
     app.student_reported_submitted_at = now
     app.external_confirmation_number = (payload.external_confirmation_number or "").strip() or None
     app.submitted_via = (payload.submitted_via or "Official External University Portal").strip()
+    freeze_application_snapshot_on_submit(db, app, profile, user=current_user)
 
     record_status_transition(
         db=db,

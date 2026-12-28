@@ -460,6 +460,14 @@ function TransferStudentOsContent() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/onboarding/transfer"
+              data-testid="transfer-guided-onboarding-link"
+              className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-2xs hover:bg-sky-700"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>{t("onb.tr_wizard_btn", "Transfer Profile Wizard")}</span>
+            </Link>
             <button
               type="button"
               data-testid="toggle-transfer-profile-editor-btn"

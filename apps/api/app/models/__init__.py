@@ -1,7 +1,13 @@
 from app.database import Base
 from app.models.user import User, PathwayChangeLog
 from app.models.preference import UserPreference
-from app.models.profile import StudentProfile, CitizenshipRecord, FirstYearProfile, TransferProfile
+from app.models.profile import (
+    StudentProfile,
+    CitizenshipRecord,
+    FirstYearProfile,
+    TransferProfile,
+    StudentAward,
+)
 from app.models.enrollment import EducationalSystem, GradingSystem, EnrollmentRecord
 from app.models.course import Course
 from app.models.country import Country
@@ -61,6 +67,7 @@ __all__ = [
     "FirstYearProfile",
     "TransferProfile",
     "CitizenshipRecord",
+    "StudentAward",
     "EducationalSystem",
     "GradingSystem",
     "EnrollmentRecord",

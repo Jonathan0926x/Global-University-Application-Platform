@@ -53,9 +53,11 @@ class EnrollmentRecord(Base):
     major = Column(String(200), nullable=True)
     academic_standing = Column(String(30), nullable=True)
 
-    # GPA and Credits
-    cumulative_gpa = Column(Numeric(4, 2), nullable=True)
-    gpa_scale = Column(Numeric(4, 2), default=4.0)
+    # GPA and Credits (preserves original scale and reported result without silent conversion)
+    cumulative_gpa = Column(Numeric(6, 2), nullable=True)
+    gpa_scale = Column(Numeric(6, 2), default=4.0)
+    grading_scale_type = Column(String(40), nullable=True)
+    reported_gpa_value = Column(String(60), nullable=True)
     total_credits_attempted = Column(Numeric(6, 1), nullable=True)
     total_credits_earned = Column(Numeric(6, 1), nullable=True)
     class_rank = Column(Integer, nullable=True)

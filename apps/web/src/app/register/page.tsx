@@ -27,10 +27,10 @@ import { CountryItem, countryCodeToFlag, fetchCountries } from "@/lib/api-client
 import {
   evaluatePasswordStrength,
   isStudentPathway,
-  resolvePostAuthRedirect,
   StudentPathway,
   validateRegistrationInput,
 } from "@/lib/pathway-routing";
+import { getOnboardingRouteForPathway } from "@/lib/onboarding-engine";
 import { useI18n } from "@/lib/i18n/context";
 
 const FALLBACK_COUNTRIES: Array<{ code: string; name: string }> = [
@@ -215,12 +215,10 @@ function RegisterFormContent() {
       });
       setLanguage(preferredLang);
 
-      const destination = resolvePostAuthRedirect({
-        role: data.user.role || "student",
-        applicantType: confirmedPathway,
-        requiresPathwaySelection: false,
-        portalRouteFromServer: data.portal_route,
-      });
+      const destination =
+        (data.user.role || "student") === "student"
+          ? getOnboardingRouteForPathway(confirmedPathway)
+          : "/operations";
       router.push(destination);
     } catch (err) {
       if (timedOut) {
@@ -275,16 +273,16 @@ function RegisterFormContent() {
                 <GraduationCap className="h-6 w-6" />
               </div>
               <h2 className="text-lg font-extrabold text-zinc-900">
-                {t("landing.fy_title", "First-Year Student")}
+                {t("onb.pathway.fy_title", "First-Year Applicant")}
               </h2>
               <p className="text-xs leading-relaxed text-zinc-600">
                 {t(
-                  "landing.fy_description",
-                  "I'm applying to university for the first time as an undergraduate student."
+                  "onb.pathway.fy_desc",
+                  "For students applying to university for the first time, including students currently completing secondary school or who have already graduated."
                 )}
               </p>
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700">
-                {t("landing.cta_create_fy", "Create First-Year Account")} <ArrowRight className="h-3.5 w-3.5" />
+                {t("onb.pathway.fy_cta", "Continue as First-Year Applicant")} <ArrowRight className="h-3.5 w-3.5" />
               </span>
             </button>
 
@@ -298,16 +296,16 @@ function RegisterFormContent() {
                 <ArrowRightLeft className="h-6 w-6 text-sky-300" />
               </div>
               <h2 className="text-lg font-extrabold text-zinc-900">
-                {t("landing.transfer_title", "Transfer Student")}
+                {t("onb.pathway.tr_title", "Transfer Applicant")}
               </h2>
               <p className="text-xs leading-relaxed text-zinc-600">
                 {t(
-                  "landing.transfer_description",
-                  "I'm currently attending or have previously attended a college or university and want to transfer to another institution."
+                  "onb.pathway.tr_desc",
+                  "For students who have attended or are currently attending a university or college and want to transfer to another institution."
                 )}
               </p>
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700">
-                {t("landing.cta_create_transfer", "Create Transfer Account")}{" "}
+                {t("onb.pathway.tr_cta", "Continue as Transfer Applicant")}{" "}
                 <ArrowRight className="h-3.5 w-3.5" />
               </span>
             </button>

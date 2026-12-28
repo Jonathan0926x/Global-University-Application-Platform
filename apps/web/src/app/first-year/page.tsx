@@ -293,11 +293,19 @@ function FirstYearStudentOsContent() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/onboarding/first-year"
+              data-testid="fy-guided-onboarding-link"
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-2xs hover:bg-indigo-700"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>{t("onb.fy_wizard_btn", "First-Year Profile Wizard")}</span>
+            </Link>
             <button
               type="button"
               data-testid="toggle-fy-profile-editor-btn"
               onClick={() => setShowProfileEditor((prev) => !prev)}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-2xs hover:bg-indigo-700"
+              className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-xs font-bold text-indigo-800 hover:bg-indigo-50"
             >
               <School className="h-4 w-4" />
               <span>{t("fy.edit_secondary_btn", "Secondary School & Exams")}</span>
