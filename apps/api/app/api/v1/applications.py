@@ -16,11 +16,12 @@ from app.database import get_db
 from app.ingestion.countries_seed import ensure_country_exists
 from app.ingestion.routing_seed import validate_routing_url
 from app.models.application import Application, ApplicationRequirementStatus
-from app.models.document import Document, DocumentExtraction
+from app.models.document import ApplicationVaultDocument, Document, DocumentExtraction, DocumentVersion
 from app.models.institution import Institution
 from app.models.profile import StudentProfile
 from app.models.routing import ApplicationRoute, ApplicationSubmissionEvidence
 from app.models.user import User
+from app.core.security_logging import log_security_event
 from app.schemas.application import (
     ApplicationCreate,
     ApplicationResponse,
@@ -31,6 +32,7 @@ from app.schemas.profile import (
     ApproveApplicationProfileSnapshotRequest,
 )
 from app.schemas.routing import (
+    AdminReopenErroneousSelfReportRequest,
     ApplicationRedirectRequest,
     ApplicationReportSubmissionRequest,
     ApplicationRouteSchema,
@@ -48,6 +50,10 @@ from app.services.evidence_ops import (
     serialize_evidence,
 )
 from app.services.profile_completion_engine import (
+    PERMANENT_INSTITUTIONAL_LOCK_STATUSES,
+    UNVERIFIED_SELF_REPORTED_STATUSES,
+    apply_approved_draft_profile_snapshot,
+    assert_application_mutable,
     build_master_profile_snapshot,
     freeze_application_snapshot_on_submit,
     is_application_snapshot_locked,
@@ -370,14 +376,18 @@ def create_application_workspace(
         .first()
     )
     if existing_app:
-        updated_existing = False
-        if app_in.intended_major and app_in.intended_major.strip() and existing_app.intended_major != app_in.intended_major.strip():
-            existing_app.intended_major = app_in.intended_major.strip()
-            updated_existing = True
-        if app_in.intended_term and app_in.intended_term.strip() and existing_app.intended_term != app_in.intended_term.strip():
-            existing_app.intended_term = app_in.intended_term.strip()
-            updated_existing = True
-        if updated_existing:
+        wants_major_change = bool(
+            app_in.intended_major and app_in.intended_major.strip() and existing_app.intended_major != app_in.intended_major.strip()
+        )
+        wants_term_change = bool(
+            app_in.intended_term and app_in.intended_term.strip() and existing_app.intended_term != app_in.intended_term.strip()
+        )
+        if wants_major_change or wants_term_change:
+            assert_application_mutable(existing_app, "modify intended major or term on a submitted application")
+            if wants_major_change:
+                existing_app.intended_major = app_in.intended_major.strip()
+            if wants_term_change:
+                existing_app.intended_term = app_in.intended_term.strip()
             db.commit()
             db.refresh(existing_app)
         return _serialize_application(db, existing_app)
@@ -580,6 +590,7 @@ def refresh_application_checklist(
     db: Session = Depends(get_db),
 ):
     profile, app = _get_owned_application(db, current_user, application_id)
+    assert_application_mutable(app, "refresh requirements checklist")
     institution = db.query(Institution).filter(Institution.id == app.institution_id).first()
     checklist = evaluate_dynamic_checklist(
         db=db,
@@ -635,6 +646,7 @@ def update_requirement_item_status(
     if item_status not in ("pending", "in_progress", "completed"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid requirement status.")
     _, app = _get_owned_application(db, current_user, application_id)
+    assert_application_mutable(app, "update requirement checklist items")
     req_row = (
         db.query(ApplicationRequirementStatus)
         .filter(
@@ -681,6 +693,21 @@ def update_application_preparation_status(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Direct status endpoint supports preparation states {STUDENT_PREP_STATES}. Use /redirect or /report-submission for external steps.",
         )
+    pre_submit_prep_states = {
+        "not_started",
+        "draft",
+        "interested",
+        "researching",
+        "preparing",
+        "in_progress",
+        "ready_to_apply",
+        "ready_to_submit",
+    }
+    if is_application_snapshot_locked(app) and target in pre_submit_prep_states:
+        assert_application_mutable(app, f"move a submitted application backward to '{target}'")
+    if is_application_snapshot_locked(app):
+        # Preserve snapshot lock permanently even when recording post-submission decision status (accepted/rejected/withdrawn)
+        app.profile_snapshot_locked = True
     record_status_transition(
         db=db,
         app=app,
@@ -812,6 +839,40 @@ def student_report_external_submission(
     Freezes the application's profile snapshot so subsequent master-profile edits never rewrite it.
     """
     profile, app = _get_owned_application(db, current_user, application_id)
+    cur_status = (app.status or "").strip().lower()
+
+    if cur_status in PERMANENT_INSTITUTIONAL_LOCK_STATUSES or cur_status == "withdrawn":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Cannot record external self-report because this application is already in status '{app.status}'."
+            ),
+        )
+
+    if payload.confirm_snapshot_lock is False:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Explicit confirmation (`confirm_snapshot_lock=true`) is required before locking your application snapshot as externally submitted.",
+        )
+
+    has_any_detail = bool(
+        (payload.external_confirmation_number or "").strip()
+        or (payload.submitted_via or "").strip()
+        or (payload.note or "").strip()
+    )
+    if payload.confirm_snapshot_lock is not True and not has_any_detail:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Reporting an external submission freezes your application snapshot. "
+                "Confirm snapshot locking (`confirm_snapshot_lock=true`) or provide your external portal name, confirmation reference, or submission note."
+            ),
+        )
+
+    # Idempotent handling if already self-reported: preserve existing locked snapshot & timestamp
+    if cur_status in UNVERIFIED_SELF_REPORTED_STATUSES and is_application_snapshot_locked(app):
+        return _serialize_application(db, app)
+
     now = datetime.now(timezone.utc)
     app.student_reported_submitted_at = now
     if payload.external_confirmation_number:
@@ -828,7 +889,11 @@ def student_report_external_submission(
         actor_user_id=current_user.id,
         actor_role="student",
         reason=payload.note or "Student reported external submission (awaiting confirmation evidence review).",
-        metadata={"external_confirmation_number": app.external_confirmation_number},
+        metadata={
+            "external_confirmation_number": app.external_confirmation_number,
+            "confirm_snapshot_lock": bool(payload.confirm_snapshot_lock),
+            "verified_by_institution": False,
+        },
     )
     db.commit()
     db.refresh(app)
@@ -875,7 +940,9 @@ async def upload_or_attach_submission_evidence(
         )
         attached_doc = Document(
             profile_id=profile.id,
+            owner_user_id=current_user.id,
             original_filename=ingested["safe_filename"],
+            display_name=ingested["safe_filename"],
             file_type=ingested["file_ext"],
             mime_type=ingested["mime_type"],
             file_size_bytes=ingested["file_size_bytes"],
@@ -891,9 +958,31 @@ async def upload_or_attach_submission_evidence(
             quarantined_at=ingested["quarantined_at"],
             detected_language=extraction_data["detected_language"],
             document_category="submission_confirmation",
+            verification_status="self_uploaded",
+            current_version_number=1,
         )
         db.add(attached_doc)
         db.flush()
+        db.add(
+            DocumentVersion(
+                document_id=attached_doc.id,
+                uploaded_by_user_id=current_user.id,
+                version_number=1,
+                original_filename=ingested["safe_filename"],
+                file_type=ingested["file_ext"],
+                mime_type=ingested["mime_type"],
+                file_size_bytes=ingested["file_size_bytes"],
+                file_sha256=ingested["file_sha256"],
+                storage_path=ingested["storage_path"],
+                storage_backend=ingested["storage_backend"],
+                storage_key=ingested["storage_key"],
+                is_encrypted=ingested["is_encrypted"],
+                scan_status=ingested["scan_status"],
+                scan_engine=ingested["scan_engine"],
+                scan_details=ingested["scan_details"],
+                scanned_at=ingested["scanned_at"],
+            )
+        )
         db.add(
             DocumentExtraction(
                 document_id=attached_doc.id,
@@ -944,10 +1033,11 @@ async def upload_or_attach_submission_evidence(
         notes=submitted_note or "Uploaded submission confirmation proof to Document Vault.",
     )
 
-    if external_confirmation_number:
+    if external_confirmation_number and not is_application_snapshot_locked(app):
         app.external_confirmation_number = external_confirmation_number.strip()[:120]
     if normalize_legacy_status(app.status) in ("not_started", "preparing", "ready_to_apply", "redirected_to_external_portal"):
         app.student_reported_submitted_at = datetime.now(timezone.utc)
+        freeze_application_snapshot_on_submit(db, app, profile, user=current_user)
         record_status_transition(
             db=db,
             app=app,
@@ -1029,6 +1119,7 @@ def get_application_profile_snapshot(
     master_preview = build_master_profile_snapshot(db, profile, user=current_user)
     locked = is_application_snapshot_locked(app)
     approved = app.profile_snapshot if isinstance(app.profile_snapshot, dict) else None
+    hist = list(app.profile_snapshot_history or [])
     master_ver = int(profile.profile_version or 1)
     snap_ver = app.profile_snapshot_version
     return ApplicationProfileSnapshotResponse(
@@ -1041,6 +1132,8 @@ def get_application_profile_snapshot(
         current_master_profile_version=master_ver,
         has_unapproved_master_changes=(not locked) and (approved is None or int(snap_ver or 0) < master_ver),
         approved_snapshot=approved,
+        snapshot_history_count=len(hist),
+        snapshot_history=hist,
         master_preview=master_preview,
     )
 
@@ -1058,8 +1151,8 @@ def approve_application_profile_snapshot(
 ):
     """
     Copies student-reviewed and approved master profile sections into this application's
-    controlled `profile_snapshot`. Submitted applications are immutable and reject snapshot
-    overwrites with HTTP 409 Conflict.
+    controlled `profile_snapshot` with deep-copied JSON and auditable draft snapshot history.
+    Submitted applications are immutable and reject snapshot overwrites with HTTP 409 Conflict.
     """
     if not payload.confirm_approval:
         raise HTTPException(
@@ -1068,41 +1161,29 @@ def approve_application_profile_snapshot(
         )
 
     profile, app = _get_owned_application(db, current_user, application_id)
-    if is_application_snapshot_locked(app):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This application has already been submitted and its profile snapshot is permanently locked.",
-        )
-
-    master_preview = build_master_profile_snapshot(db, profile, user=current_user)
-    now = datetime.now(timezone.utc)
-
-    if payload.sections:
-        existing_snap = dict(app.profile_snapshot) if isinstance(app.profile_snapshot, dict) else {}
-        allowed_keys = {
-            "personal_info",
-            "first_year_education",
-            "transfer_education",
-            "academic_interests",
-            "testing",
-            "activities",
-            "awards",
-            "additional_information",
-        }
-        for sec_k in payload.sections:
-            if sec_k in allowed_keys and sec_k in master_preview:
-                existing_snap[sec_k] = master_preview[sec_k]
-        existing_snap["pathway"] = master_preview["pathway"]
-        existing_snap["source_profile_id"] = master_preview["source_profile_id"]
-        existing_snap["source_profile_version"] = master_preview["source_profile_version"]
-        existing_snap["captured_at"] = now.isoformat()
-        new_snapshot = existing_snap
-    else:
-        new_snapshot = master_preview
-
-    app.profile_snapshot = new_snapshot
-    app.profile_snapshot_version = int(profile.profile_version or 1)
-    app.profile_snapshot_approved_at = now
+    allowed_keys = {
+        "personal_info",
+        "first_year_education",
+        "transfer_education",
+        "academic_interests",
+        "testing",
+        "activities",
+        "awards",
+        "additional_information",
+    }
+    filtered_sections = (
+        [s for s in payload.sections if s in allowed_keys]
+        if payload.sections
+        else None
+    )
+    master_preview = apply_approved_draft_profile_snapshot(
+        db=db,
+        application=app,
+        profile=profile,
+        user=current_user,
+        sections=filtered_sections,
+    )
+    new_snapshot = app.profile_snapshot or {}
     if not app.intended_major and new_snapshot.get("academic_interests", {}).get("intended_major"):
         app.intended_major = new_snapshot["academic_interests"]["intended_major"]
     if not app.intended_term and new_snapshot.get("academic_interests", {}).get("intended_enrollment_term"):
@@ -1110,6 +1191,7 @@ def approve_application_profile_snapshot(
 
     db.commit()
     db.refresh(app)
+    hist = list(app.profile_snapshot_history or [])
     return ApplicationProfileSnapshotResponse(
         application_id=app.id,
         applicant_type=app.applicant_type,
@@ -1120,8 +1202,124 @@ def approve_application_profile_snapshot(
         current_master_profile_version=int(profile.profile_version or 1),
         has_unapproved_master_changes=False,
         approved_snapshot=app.profile_snapshot,
+        snapshot_history_count=len(hist),
+        snapshot_history=hist,
         master_preview=master_preview,
     )
+
+
+@router.post(
+    "/admin/applications/{application_id}/reopen-erroneous-self-report",
+    response_model=ApplicationResponse,
+    tags=["Admin Verification"],
+)
+def admin_reopen_erroneous_self_reported_submission(
+    application_id: UUID,
+    payload: AdminReopenErroneousSelfReportRequest,
+    claims: UserClaims = Depends(require_admin_claims),
+    db: Session = Depends(get_db),
+):
+    """
+    Audited, RBAC-restricted correction mechanism for erroneous student-reported external
+    submissions ONLY. Strictly prohibited (`HTTP 409 Conflict`) from unlocking natively
+    transmitted (`submitted_through_uniglobe`) or institution-confirmed (`submission_confirmed`)
+    applications.
+    """
+    clean_reason = (payload.reason or "").strip()
+    if len(clean_reason) < 10:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A detailed administrative audit reason (at least 10 characters) is required.",
+        )
+
+    app = db.query(Application).filter(Application.id == application_id).first()
+    if not app:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found.")
+
+    cur_status = (app.status or "").strip().lower()
+    if cur_status in PERMANENT_INSTITUTIONAL_LOCK_STATUSES:
+        log_security_event(
+            "admin_reopen_confirmed_submission_blocked",
+            "blocked",
+            actor_user_id=str(claims.user_id),
+            resource_type="application",
+            resource_id=str(app.id),
+            details={"status": app.status},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Cannot unlock application in status '{app.status}'. Verified institutional confirmations "
+                "and authorized native UniGlobe transmissions are permanently immutable."
+            ),
+        )
+    if cur_status not in UNVERIFIED_SELF_REPORTED_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Only unverified student-reported external submissions can be reopened via this correction workflow "
+                f"(current status: '{app.status}')."
+            ),
+        )
+
+    allowed_targets = {"redirected_to_external_portal", "ready_to_apply", "ready_to_submit", "preparing"}
+    if payload.target_status:
+        target_st = payload.target_status.strip().lower()
+        if target_st not in allowed_targets:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"target_status must be one of {sorted(allowed_targets)}.",
+            )
+    else:
+        target_st = "redirected_to_external_portal" if app.redirected_at else "ready_to_apply"
+
+    now = datetime.now(timezone.utc)
+    history = list(app.profile_snapshot_history or [])
+    history.append(
+        {
+            "event": "admin_reopened_erroneous_self_report",
+            "reopened_at": now.isoformat(),
+            "from_status": app.status,
+            "to_status": target_st,
+            "admin_actor": claims.email or claims.user_id,
+            "reason": clean_reason,
+            "previous_snapshot_version": app.profile_snapshot_version,
+        }
+    )
+    app.profile_snapshot_history = history[-25:]
+    app.profile_snapshot_locked = False
+    app.student_reported_submitted_at = None
+
+    for att in (
+        db.query(ApplicationVaultDocument)
+        .filter(ApplicationVaultDocument.application_id == app.id)
+        .all()
+    ):
+        att.is_locked_on_submit = False
+
+    admin_user = db.query(User).filter(User.external_auth_id == claims.user_id).first()
+    actor_uuid = admin_user.id if admin_user else None
+
+    record_status_transition(
+        db=db,
+        app=app,
+        to_status=target_st,
+        actor_user_id=actor_uuid,
+        actor_role="admin",
+        reason=f"Admin reopened erroneous unverified self-report: {clean_reason}",
+        metadata={"admin_email": claims.email, "previous_status": cur_status},
+    )
+    db.commit()
+    db.refresh(app)
+    log_security_event(
+        "admin_reopened_erroneous_self_report",
+        "reopened",
+        actor_user_id=str(actor_uuid or claims.user_id),
+        resource_type="application",
+        resource_id=str(app.id),
+        details={"from_status": cur_status, "to_status": target_st, "reason": clean_reason},
+    )
+    return _serialize_application(db, app)
 
 
 @router.delete("/applications/{application_id}", tags=["Applications"])
@@ -1131,6 +1329,8 @@ def delete_application(
     db: Session = Depends(get_db),
 ):
     _, app = _get_owned_application(db, current_user, application_id)
+    # Note: PostgreSQL append-only triggers on application_status_history and evidence_review_audits
+    # automatically retain immutable audit logs with retained_application_id + parent_deleted_at on delete.
     db.delete(app)
     db.commit()
     return {"deleted": True, "application_id": str(application_id)}

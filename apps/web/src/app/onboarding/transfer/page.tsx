@@ -107,8 +107,9 @@ function TransferOnboardingWizardContent() {
     mostRecentTerm: "Fall 2026",
   });
 
-  // Step 4: Coursework deferred toggle
+  // Step 4: Coursework deferred toggle & explicit 5-state coursework status
   const [importCourseworkLater, setImportCourseworkLater] = useState(false);
+  const [courseworkEntryStatus, setCourseworkEntryStatus] = useState<string>("not_entered");
 
   // Step 5: Intended Transfer (reuses AcademicInterestsForm with pathway="transfer" + desiredTransferableCredits)
   const [intendedTransfer, setIntendedTransfer] = useState<
@@ -164,6 +165,11 @@ function TransferOnboardingWizardContent() {
     });
 
     setImportCourseworkLater(Boolean(tp?.import_coursework_later));
+    setCourseworkEntryStatus(
+      p.completion_report?.coursework_entry_status ||
+        tp?.coursework_entry_status ||
+        (tp?.import_coursework_later ? "intentionally_deferred" : "not_entered")
+    );
 
     setIntendedTransfer({
       intendedMajor: p.intended_major || tp?.intended_transfer_major || "",
@@ -293,6 +299,7 @@ function TransferOnboardingWizardContent() {
         sectionKey: "coursework",
         data: {
           import_coursework_later: cwLater,
+          coursework_entry_status: courseworkEntryStatus,
         },
       };
     }
@@ -348,7 +355,12 @@ function TransferOnboardingWizardContent() {
       const courseCount = (profile?.enrollments || [])
         .filter((e) => e.enrollment_type !== "secondary" && e.enrollment_type !== "high_school")
         .reduce((acc, e) => acc + (e.courses?.length || 0), 0);
-      if (courseCount === 0 && !importCourseworkLater) {
+      if (
+        courseCount === 0 &&
+        !importCourseworkLater &&
+        courseworkEntryStatus !== "intentionally_deferred" &&
+        courseworkEntryStatus !== "unavailable"
+      ) {
         setStepAlert("onb.err.tr_coursework_req");
         return false;
       }
@@ -485,8 +497,10 @@ function TransferOnboardingWizardContent() {
             const next = { ...performance, ...patch };
             setPerformance(next);
             const p = buildPayloadForStep(3, personal, next, importCourseworkLater, intendedTransfer);
-            if (p && validateTransferPerformanceInput(next).valid) {
-              controllerRef.current?.scheduleSave(p.sectionKey, 3, p.data);
+            const check = validateTransferPerformanceInput(next);
+            if (check.valid) {
+              setFieldErrors({});
+              if (p) controllerRef.current?.scheduleSave(p.sectionKey, 3, p.data);
             }
           }}
         />
@@ -510,12 +524,21 @@ function TransferOnboardingWizardContent() {
             enrollments={profile.enrollments || []}
             defaultCreditSystem={performance.creditSystem}
             importCourseworkLater={importCourseworkLater}
+            courseworkEntryStatus={courseworkEntryStatus}
             onToggleImportLater={(checked) => {
               setImportCourseworkLater(checked);
               if (checked) setStepAlert(null);
+            }}
+            onChangeCourseworkStatus={(cwStatus) => {
+              setCourseworkEntryStatus(cwStatus);
+              const isDeferred = cwStatus === "intentionally_deferred" || cwStatus === "partially_entered";
+              setImportCourseworkLater(isDeferred);
+              if (cwStatus !== "not_entered") setStepAlert(null);
               controllerRef.current?.scheduleSave("coursework", 4, {
-                import_coursework_later: checked,
+                coursework_entry_status: cwStatus,
+                import_coursework_later: isDeferred,
               });
+              void controllerRef.current?.flush();
             }}
             onAddCourse={async (enrollmentId, payload) => {
               await addCourse(enrollmentId, payload);
@@ -600,6 +623,11 @@ function TransferOnboardingWizardContent() {
       {currentStep === 7 && (
         <ActivitiesManager
           activities={profile.extracurriculars || []}
+          activitiesStatus={profile.activities_status || report?.activities_status || "not_specified"}
+          onChangeActivitiesStatus={(actStatus) => {
+            controllerRef.current?.scheduleSave("activities", 7, { activities_status: actStatus });
+            void controllerRef.current?.flush();
+          }}
           onAdd={async (item) => {
             await addProfileActivity(item);
             await reloadLatestFromServer();

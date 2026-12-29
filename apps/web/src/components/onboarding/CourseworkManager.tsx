@@ -12,7 +12,11 @@ interface CourseworkManagerProps {
   enrollments: EnrollmentItem[];
   defaultCreditSystem: string;
   importCourseworkLater: boolean;
+  courseworkEntryStatus?: string;
   onToggleImportLater: (checked: boolean) => void;
+  onChangeCourseworkStatus?: (
+    status: "not_entered" | "intentionally_deferred" | "partially_entered" | "completed" | "unavailable"
+  ) => void;
   onAddCourse: (
     enrollmentId: string,
     payload: {
@@ -36,7 +40,9 @@ export function CourseworkManager({
   enrollments,
   defaultCreditSystem,
   importCourseworkLater,
+  courseworkEntryStatus = "not_entered",
   onToggleImportLater,
+  onChangeCourseworkStatus,
   onAddCourse,
   onUpdateCourse,
   onDeleteCourse,
@@ -164,14 +170,35 @@ export function CourseworkManager({
 
   return (
     <div className="space-y-6" data-testid="transfer-coursework-manager">
-      {/* Option to Enter Remaining Coursework Later */}
-      <div className="rounded-2xl border border-sky-200 bg-sky-50/50 p-4">
-        <label className="flex items-start gap-2.5 text-xs text-zinc-800 cursor-pointer">
+      {/* Explicit 5-State Coursework Entry / Deferral Selector */}
+      <div className="rounded-2xl border border-sky-200 bg-sky-50/50 p-4 space-y-3 text-xs">
+        <div className="font-bold text-zinc-950">
+          {t("onb.cw.mode_heading", "Coursework Entry Status")}
+        </div>
+        <label className="flex items-start gap-2.5 text-zinc-800 cursor-pointer">
           <input
             type="checkbox"
             data-testid="import-coursework-later-checkbox"
-            checked={importCourseworkLater}
-            onChange={(e) => onToggleImportLater(e.target.checked)}
+            checked={
+              importCourseworkLater ||
+              courseworkEntryStatus === "intentionally_deferred" ||
+              courseworkEntryStatus === "partially_entered"
+            }
+            onChange={(e) => {
+              const checked = e.target.checked;
+              onToggleImportLater(checked);
+              if (onChangeCourseworkStatus) {
+                if (checked) {
+                  onChangeCourseworkStatus(
+                    allRecordedCourses.length > 0 ? "partially_entered" : "intentionally_deferred"
+                  );
+                } else {
+                  onChangeCourseworkStatus(
+                    allRecordedCourses.length > 0 ? "completed" : "not_entered"
+                  );
+                }
+              }
+            }}
             className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-sky-600"
           />
           <span>
@@ -181,10 +208,44 @@ export function CourseworkManager({
             —{" "}
             {t(
               "onb.cw.import_later_desc",
-              "You can add your key courses now for immediate transfer credit evaluation, or check this option if you do not have your transcript handy right now."
+              "You can complete your general Transfer Profile (100%) now and return anytime to enter courses for transfer credit evaluation."
             )}
           </span>
         </label>
+
+        {allRecordedCourses.length === 0 && onChangeCourseworkStatus && (
+          <label className="flex items-start gap-2.5 text-zinc-800 cursor-pointer">
+            <input
+              type="checkbox"
+              data-testid="coursework-unavailable-checkbox"
+              checked={courseworkEntryStatus === "unavailable"}
+              onChange={(e) => {
+                onChangeCourseworkStatus(e.target.checked ? "unavailable" : "not_entered");
+              }}
+              className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-sky-600"
+            />
+            <span>
+              <strong className="font-bold text-zinc-950">
+                {t("onb.cw.opt_unavailable", "My official course list or transcript is currently unavailable")}
+              </strong>
+            </span>
+          </label>
+        )}
+
+        {(importCourseworkLater ||
+          courseworkEntryStatus === "intentionally_deferred" ||
+          courseworkEntryStatus === "partially_entered" ||
+          courseworkEntryStatus === "unavailable") && (
+          <div
+            data-testid="coursework-credit-eval-notice"
+            className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-950"
+          >
+            {t(
+              "onb.cw.credit_eval_honest_note",
+              "Note: Deferring coursework allows your general Transfer Profile to reach 100%, while transfer credit evaluation and course-dependent application checks will honestly remain pending until courses are entered."
+            )}
+          </div>
+        )}
       </div>
 
       {/* Existing Recorded Courses Across Institutions & Semesters */}

@@ -29,7 +29,7 @@ _RATE_LIMIT_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
 # (e.g. migrated by Render preDeployCommand), lifespan skips importing Alembic's
 # autogenerate plugin stack on routine restarts/cold starts while still running
 # `alembic upgrade head` automatically whenever the DB revision differs or is missing.
-EXPECTED_ALEMBIC_HEAD = "d8a3f6c14b52"
+EXPECTED_ALEMBIC_HEAD = "e4b9c2d71a83"
 
 
 @asynccontextmanager

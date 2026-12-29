@@ -422,6 +422,30 @@ def validate_application_builder_state(
                     message="Enter your earned college credits for transfer eligibility verification.",
                 )
             )
+        from app.services.profile_completion_engine import resolve_transfer_coursework_status
+
+        total_tr_courses = (
+            sum(len(e.get("courses") or []) for e in (snap_tr.get("college_enrollments") or []))
+            if frozen_snap
+            else sum(len(e.courses or []) for e in col_enrs)
+        )
+        cw_state = (
+            (snap_tr.get("coursework_entry_status") or "not_entered")
+            if frozen_snap
+            else resolve_transfer_coursework_status(tp, total_tr_courses)
+        )
+        if cw_state in ("not_entered", "intentionally_deferred", "unavailable") and total_tr_courses == 0:
+            warnings.append(
+                BuilderValidationIssue(
+                    section="educational_history",
+                    field="coursework_entry_status",
+                    severity="warning",
+                    message=(
+                        "Coursework entry is deferred/unavailable: transfer credit evaluation and course-dependent "
+                        "transfer requirements remain pending until your college courses or official transcript are provided."
+                    ),
+                )
+            )
     section_status["educational_history"] = "completed" if s2_issues == 0 else "incomplete"
 
     # Section 3: Academic Interests

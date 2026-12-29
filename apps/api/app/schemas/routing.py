@@ -266,6 +266,12 @@ class ApplicationReportSubmissionRequest(BaseModel):
     external_confirmation_number: Optional[str] = None
     submitted_via: Optional[str] = None
     note: Optional[str] = None
+    confirm_snapshot_lock: Optional[bool] = None
+
+
+class AdminReopenErroneousSelfReportRequest(BaseModel):
+    reason: str
+    target_status: Optional[str] = None
 
 
 class EvidenceReviewRequest(BaseModel):

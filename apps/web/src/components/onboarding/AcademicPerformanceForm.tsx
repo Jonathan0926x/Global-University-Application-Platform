@@ -102,16 +102,25 @@ export function AcademicPerformanceForm({
       {values.gradingScaleType === "other" && (
         <div>
           <label htmlFor="tr-scale-label" className="block text-xs font-bold text-zinc-800 mb-1">
-            {t("onb.field.custom_scale_label", "Describe Your Institution's Grading Scale")}
+            {t("onb.field.custom_scale_label", "Describe Your Institution's Grading Scale")} *
           </label>
           <input
             id="tr-scale-label"
+            data-testid="tr-scale-label-input"
             type="text"
             value={values.gradingScaleLabel}
             onChange={(e) => onChange({ gradingScaleLabel: e.target.value })}
             placeholder="e.g. 4.30 Canadian CGPA scale or 1–6 Swiss scale"
             className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm text-zinc-900"
           />
+          {fieldErrors.gradingScaleLabel && (
+            <p className="mt-1 text-xs font-medium text-red-600" data-testid="tr-scale-label-error">
+              {t(
+                fieldErrors.gradingScaleLabel,
+                "Describe your institution's grading scale so your grade can be interpreted accurately."
+              )}
+            </p>
+          )}
         </div>
       )}
 

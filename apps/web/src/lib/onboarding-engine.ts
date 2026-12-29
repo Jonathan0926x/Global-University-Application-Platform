@@ -182,14 +182,76 @@ export const TRANSFER_ONBOARDING_STEPS: OnboardingStepDescriptor[] = [
 ];
 
 export const GRADING_SCALE_OPTIONS = [
-  { value: "scale_4", labelKey: "onb.scale.4", fallback: "4.0 GPA Scale", numericMax: 5.0 },
-  { value: "scale_5", labelKey: "onb.scale.5", fallback: "5.0 GPA Scale", numericMax: 5.0 },
-  { value: "scale_10", labelKey: "onb.scale.10", fallback: "10-Point Scale (0–10)", numericMax: 10.0 },
-  { value: "scale_20", labelKey: "onb.scale.20", fallback: "20-Point Scale (0–20 / Baccalauréat)", numericMax: 20.0 },
-  { value: "percentage", labelKey: "onb.scale.pct", fallback: "Percentage (0–100%)", numericMax: 100.0 },
-  { value: "letter", labelKey: "onb.scale.letter", fallback: "Letter Grades (A–F / A*–E)", numericMax: null },
-  { value: "other", labelKey: "onb.scale.other", fallback: "Other Institution-Defined Scale", numericMax: null },
+  { value: "scale_4", labelKey: "onb.scale.4", fallback: "4.0 GPA Scale", numericMin: 0.0, numericMax: 5.0, integerOnly: false },
+  { value: "scale_5", labelKey: "onb.scale.5", fallback: "5.0 GPA Scale", numericMin: 0.0, numericMax: 5.0, integerOnly: false },
+  { value: "scale_10", labelKey: "onb.scale.10", fallback: "10-Point Scale (0–10)", numericMin: 0.0, numericMax: 10.0, integerOnly: false },
+  { value: "scale_20", labelKey: "onb.scale.20", fallback: "20-Point Scale (0–20 / Haitian & French Baccalauréat)", numericMin: 0.0, numericMax: 20.0, integerOnly: false },
+  { value: "ib_diploma_45", labelKey: "onb.scale.ib_diploma", fallback: "IB Diploma Total Score (0–45)", numericMin: 0.0, numericMax: 45.0, integerOnly: true },
+  { value: "ib_subject_1_7", labelKey: "onb.scale.ib_subject", fallback: "IB Subject Grade (1–7)", numericMin: 1.0, numericMax: 7.0, integerOnly: true },
+  { value: "alevel", labelKey: "onb.scale.alevel", fallback: "Cambridge / UK A-Levels (A*–U)", numericMin: null, numericMax: null, integerOnly: false },
+  { value: "canadian_provincial", labelKey: "onb.scale.canadian", fallback: "Canadian Provincial System (% / Letter / GPA)", numericMin: null, numericMax: null, integerOnly: false },
+  { value: "percentage", labelKey: "onb.scale.pct", fallback: "Percentage (0–100%)", numericMin: 0.0, numericMax: 100.0, integerOnly: false },
+  { value: "letter", labelKey: "onb.scale.letter", fallback: "Letter Grades (A–F / Honours)", numericMin: null, numericMax: null, integerOnly: false },
+  { value: "other", labelKey: "onb.scale.other", fallback: "Other Institution-Defined Scale", numericMin: null, numericMax: null, integerOnly: false },
 ] as const;
+
+export const VALID_ALEVEL_TOKENS = new Set(["A*", "A", "B", "C", "D", "E", "U"]);
+
+export const VALID_LETTER_GRADE_TOKENS = new Set([
+  "A*",
+  "A+",
+  "A",
+  "A-",
+  "B+",
+  "B",
+  "B-",
+  "C+",
+  "C",
+  "C-",
+  "D+",
+  "D",
+  "D-",
+  "E",
+  "F",
+  "U",
+  "P",
+  "PASS",
+  "S",
+  "SATISFACTORY",
+  "CR",
+  "CREDIT",
+  "DISTINCTION",
+  "HIGH DISTINCTION",
+  "HD",
+  "MERIT",
+  "FIRST CLASS",
+  "FIRST CLASS HONOURS",
+  "FIRST CLASS HONORS",
+  "1ST",
+  "UPPER SECOND",
+  "UPPER SECOND CLASS",
+  "2:1",
+  "2.1",
+  "LOWER SECOND",
+  "LOWER SECOND CLASS",
+  "2:2",
+  "2.2",
+  "THIRD",
+  "THIRD CLASS",
+  "3RD",
+  "TRÈS BIEN",
+  "TRES BIEN",
+  "BIEN",
+  "ASSEZ BIEN",
+  "PASSABLE",
+  "EXCELLENT",
+  "VERY GOOD",
+  "GOOD",
+]);
+
+export const VALID_CANADIAN_PROVINCES = new Set([
+  "AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT",
+]);
 
 export function getOnboardingStepsForPathway(pathway: StudentPathway): OnboardingStepDescriptor[] {
   return pathway === "transfer" ? TRANSFER_ONBOARDING_STEPS : FIRST_YEAR_ONBOARDING_STEPS;
@@ -288,23 +350,136 @@ export function validatePersonalInfoInput(input: {
   return { valid: Object.keys(errs).length === 0, fieldErrors: errs };
 }
 
+const ALEVEL_COMBO_RE = /^(?:A\*|[ABCDEU])+$/;
+
+function isValidAlevelGradeString(rawStr: string): boolean {
+  const upper = rawStr.trim().toUpperCase();
+  if (!upper) return false;
+  if (VALID_ALEVEL_TOKENS.has(upper)) return true;
+  const compact = upper.replace(/\s+/g, "");
+  if (compact.length <= 12 && ALEVEL_COMBO_RE.test(compact)) return true;
+  const parts = upper.split(/[,;/|\s]+/).map((p) => p.trim()).filter(Boolean);
+  return parts.length >= 1 && parts.length <= 8 && parts.every((p) => VALID_ALEVEL_TOKENS.has(p));
+}
+
+function isValidLetterGradeString(rawStr: string): boolean {
+  const upper = rawStr.trim().replace(/\s+/g, " ").toUpperCase();
+  if (!upper) return false;
+  if (VALID_LETTER_GRADE_TOKENS.has(upper)) return true;
+  const parts = upper.split(/[,;/]+/).map((p) => p.trim()).filter(Boolean);
+  return parts.length > 1 && parts.length <= 10 && parts.every((p) => VALID_LETTER_GRADE_TOKENS.has(p));
+}
+
+export interface GradeValidationOptions {
+  gradingScaleLabel?: string;
+  educationSystemDetails?: Record<string, unknown>;
+}
+
 export function validateOriginalScaleGrade(
   scaleType: string,
-  reportedValue: string
+  reportedValue: string,
+  options?: GradeValidationOptions
 ): string | null {
-  if (!scaleType?.trim()) return "onb.err.scale_req";
+  const scale = (scaleType || "").trim().toLowerCase();
+  if (!scale) return "onb.err.scale_req";
   const cleanVal = (reportedValue || "").trim();
   if (!cleanVal) return "onb.err.grade_req";
 
-  const opt = GRADING_SCALE_OPTIONS.find((o) => o.value === scaleType);
+  const opt = GRADING_SCALE_OPTIONS.find((o) => o.value === scale);
   if (!opt) return "onb.err.scale_req";
-  if (opt.numericMax !== null) {
-    const numericToken = cleanVal.split("/")[0].replace("%", "").trim();
-    const num = Number(numericToken);
-    if (!Number.isFinite(num) || num < 0 || num > opt.numericMax) {
+
+  if (opt.numericMax !== null && opt.numericMin !== null) {
+    const head = cleanVal.split("/")[0].replace("%", "").trim();
+    if (!head) return "onb.err.grade_range";
+    const num = Number(head);
+    if (!Number.isFinite(num)) return "onb.err.grade_range";
+
+    if (cleanVal.includes("/")) {
+      const denomStr = cleanVal.split("/")[1]?.replace("%", "").trim() || "";
+      if (denomStr) {
+        const denomNum = Number(denomStr);
+        const expectedDenoms: Record<string, number[]> = {
+          scale_4: [4.0, 5.0],
+          scale_5: [5.0],
+          scale_10: [10.0],
+          scale_20: [20.0],
+          ib_subject_1_7: [7.0],
+          ib_diploma_45: [45.0],
+          percentage: [100.0],
+        };
+        const allowed = expectedDenoms[scale] || [];
+        if (!Number.isFinite(denomNum) || (allowed.length > 0 && !allowed.some((d) => Math.abs(d - denomNum) < 1e-6))) {
+          return "onb.err.grade_range";
+        }
+      }
+    }
+
+    if (opt.integerOnly && (!Number.isInteger(num) || head.includes("."))) {
+      return scale === "ib_subject_1_7" ? "onb.err.ib_subject_range" : "onb.err.ib_diploma_range";
+    }
+    if (num < opt.numericMin || num > opt.numericMax) {
+      if (scale === "ib_subject_1_7") return "onb.err.ib_subject_range";
+      if (scale === "ib_diploma_45") return "onb.err.ib_diploma_range";
       return "onb.err.grade_range";
     }
+    return null;
   }
+
+  if (scale === "alevel") {
+    return isValidAlevelGradeString(cleanVal) ? null : "onb.err.alevel_invalid";
+  }
+
+  if (scale === "letter") {
+    return isValidLetterGradeString(cleanVal) ? null : "onb.err.letter_invalid";
+  }
+
+  if (scale === "canadian_provincial") {
+    const details = options?.educationSystemDetails || {};
+    const prov = String(details.province || details.canadian_province || "").trim().toUpperCase();
+    if (prov && !VALID_CANADIAN_PROVINCES.has(prov)) {
+      return "onb.err.canadian_province_invalid";
+    }
+    if (isValidLetterGradeString(cleanVal)) return null;
+    const head = cleanVal.split("/")[0].replace("%", "").trim();
+    const num = Number(head);
+    if (!head || !Number.isFinite(num)) return "onb.err.canadian_grade_invalid";
+    const mode = String(details.reporting_mode || "").trim().toLowerCase();
+    let maxBound = 100.0;
+    if (mode === "gpa_4_33" || mode === "scale_4_33") maxBound = 4.33;
+    else if (mode === "gpa_4_3" || mode === "scale_4_3") maxBound = 4.3;
+    else if (mode === "gpa_12" || mode === "scale_12") maxBound = 12.0;
+    else if (mode === "gpa_9" || mode === "scale_9") maxBound = 9.0;
+    else if (mode === "r_score" || mode === "cote_r") maxBound = 50.0;
+    else if (details.scale_max != null && String(details.scale_max).trim() !== "") {
+      const customMax = Number(details.scale_max);
+      if (!Number.isFinite(customMax)) return "onb.err.canadian_grade_invalid";
+      maxBound = customMax;
+    }
+    if (num < 0 || num > maxBound) return "onb.err.canadian_grade_invalid";
+    return null;
+  }
+
+  if (scale === "other") {
+    const label = (options?.gradingScaleLabel || "").trim();
+    if (label.length < 3) {
+      return "onb.err.scale_label_req";
+    }
+    const details = options?.educationSystemDetails || {};
+    if (details.scale_max != null && String(details.scale_max).trim() !== "") {
+      const b1 = details.scale_min != null && String(details.scale_min).trim() !== "" ? Number(details.scale_min) : 0;
+      const b2 = Number(details.scale_max);
+      const head = cleanVal.split("/")[0].replace("%", "").trim();
+      const num = Number(head);
+      if (!Number.isFinite(b1) || !Number.isFinite(b2) || !head || !Number.isFinite(num)) {
+        return "onb.err.grade_range";
+      }
+      const lo = Math.min(b1, b2);
+      const hi = Math.max(b1, b2);
+      if (num < lo || num > hi) return "onb.err.grade_range";
+    }
+    return null;
+  }
+
   return null;
 }
 
@@ -316,7 +491,9 @@ export function validateFirstYearEducationInput(input: {
   actualGraduationDate: string;
   curriculum: string;
   gradingScaleType: string;
+  gradingScaleLabel?: string;
   reportedGradeValue: string;
+  educationSystemDetails?: Record<string, unknown>;
 }): StepValidationResult {
   const errs: Record<string, string> = {};
   if (!input.schoolName?.trim()) errs.schoolName = "onb.err.school_name_req";
@@ -329,8 +506,15 @@ export function validateFirstYearEducationInput(input: {
   }
   if (!input.curriculum?.trim()) errs.curriculum = "onb.err.curriculum_req";
 
-  const gradeErr = validateOriginalScaleGrade(input.gradingScaleType, input.reportedGradeValue);
-  if (gradeErr) errs.reportedGradeValue = gradeErr;
+  const gradeErr = validateOriginalScaleGrade(input.gradingScaleType, input.reportedGradeValue, {
+    gradingScaleLabel: input.gradingScaleLabel,
+    educationSystemDetails: input.educationSystemDetails,
+  });
+  if (gradeErr === "onb.err.scale_label_req") {
+    errs.gradingScaleLabel = gradeErr;
+  } else if (gradeErr) {
+    errs.reportedGradeValue = gradeErr;
+  }
 
   return { valid: Object.keys(errs).length === 0, fieldErrors: errs };
 }
@@ -365,14 +549,23 @@ export function validateAcademicInterestsInput(input: {
 
 export function validateTransferPerformanceInput(input: {
   gradingScaleType: string;
+  gradingScaleLabel?: string;
   reportedGpaValue: string;
   earnedCredits: string | number;
   creditSystem: string;
   academicStanding: string;
+  educationSystemDetails?: Record<string, unknown>;
 }): StepValidationResult {
   const errs: Record<string, string> = {};
-  const gpaErr = validateOriginalScaleGrade(input.gradingScaleType, input.reportedGpaValue);
-  if (gpaErr) errs.reportedGpaValue = gpaErr;
+  const gpaErr = validateOriginalScaleGrade(input.gradingScaleType, input.reportedGpaValue, {
+    gradingScaleLabel: input.gradingScaleLabel,
+    educationSystemDetails: input.educationSystemDetails,
+  });
+  if (gpaErr === "onb.err.scale_label_req") {
+    errs.gradingScaleLabel = gpaErr;
+  } else if (gpaErr) {
+    errs.reportedGpaValue = gpaErr;
+  }
 
   const crStr = String(input.earnedCredits ?? "").trim();
   const crNum = Number(crStr);

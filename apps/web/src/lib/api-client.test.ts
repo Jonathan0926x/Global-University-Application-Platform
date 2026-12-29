@@ -1486,7 +1486,11 @@ test("Milestone 1 Onboarding Engine: pathway selection, 8-step First-Year vs 9-s
   assert.equal(validateOriginalScaleGrade("percentage", "88.5%"), null);
   assert.equal(validateOriginalScaleGrade("percentage", "104"), "onb.err.grade_range");
   assert.equal(validateOriginalScaleGrade("letter", "A*"), null);
-  assert.equal(validateOriginalScaleGrade("other", "Très Bien"), null);
+  assert.equal(validateOriginalScaleGrade("other", "Très Bien"), "onb.err.scale_label_req");
+  assert.equal(
+    validateOriginalScaleGrade("other", "Très Bien", { gradingScaleLabel: "French Mention Scale" }),
+    null
+  );
 
   assert.equal(
     validatePersonalInfoInput({
@@ -1823,4 +1827,133 @@ test("Milestone 2 Document Vault, Application Checklist, Recommendation Dashboar
     assert.ok(entry["fr-FR"]?.trim(), `Missing fr-FR translation for ${key}`);
     assert.ok(entry["ht-HT"]?.trim(), `Missing ht-HT translation for ${key}`);
   }
+});
+
+test("Milestone 1 QA Remediation: 8 international grading systems, 0-activity disclosure, 5-state coursework deferral, and external submission lock confirmation", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const srcRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+
+  const {
+    GRADING_SCALE_OPTIONS,
+    validateFirstYearEducationInput,
+    validateOriginalScaleGrade,
+    validateTransferPerformanceInput,
+  } = await import("./onboarding-engine.ts");
+
+  // 1. All 8 international grading families represented in GRADING_SCALE_OPTIONS
+  const scaleValues = new Set(GRADING_SCALE_OPTIONS.map((o) => o.value));
+  for (const reqScale of [
+    "scale_20",
+    "ib_diploma_45",
+    "ib_subject_1_7",
+    "alevel",
+    "canadian_provincial",
+    "percentage",
+    "letter",
+    "other",
+  ]) {
+    assert.equal(scaleValues.has(reqScale as never), true, `Missing grading scale option: ${reqScale}`);
+  }
+
+  // 2. Parameterized frontend validation matrix matching backend parity across all 8 systems
+  const matrix: Array<{
+    label: string;
+    scale: string;
+    value: string;
+    scaleLabel?: string;
+    details?: Record<string, unknown>;
+    expectedValid: boolean;
+  }> = [
+    // 1 & 2. Haitian & French Baccalauréat (0–20)
+    { label: "Haitian Bac 16.4", scale: "scale_20", value: "16.4", expectedValid: true },
+    { label: "French Bac 17.25/20", scale: "scale_20", value: "17.25/20", expectedValid: true },
+    { label: "Bac > 20 rejected", scale: "scale_20", value: "21.2", expectedValid: false },
+    { label: "Bac wrong denom /45 rejected", scale: "scale_20", value: "16/45", expectedValid: false },
+    // 3. International Baccalaureate (1–7 subject vs 0–45 Diploma strictly separated)
+    { label: "IB Subject 7", scale: "ib_subject_1_7", value: "7", expectedValid: true },
+    { label: "IB Subject 0 rejected", scale: "ib_subject_1_7", value: "0", expectedValid: false },
+    { label: "IB Subject 38 Diploma total rejected", scale: "ib_subject_1_7", value: "38", expectedValid: false },
+    { label: "IB Subject decimal 6.5 rejected", scale: "ib_subject_1_7", value: "6.5", expectedValid: false },
+    { label: "IB Diploma 42", scale: "ib_diploma_45", value: "42", expectedValid: true },
+    { label: "IB Diploma 38/45", scale: "ib_diploma_45", value: "38/45", expectedValid: true },
+    { label: "IB Diploma 46 rejected", scale: "ib_diploma_45", value: "46", expectedValid: false },
+    { label: "IB Diploma decimal 39.5 rejected", scale: "ib_diploma_45", value: "39.5", expectedValid: false },
+    // 4. A-Levels (A*–U preserved as strings)
+    { label: "A-Level A*AA", scale: "alevel", value: "A*AA", expectedValid: true },
+    { label: "A-Level A*, A, B", scale: "alevel", value: "A*, A, B", expectedValid: true },
+    { label: "A-Level numeric 92 rejected", scale: "alevel", value: "92", expectedValid: false },
+    { label: "A-Level invalid Z rejected", scale: "alevel", value: "Z", expectedValid: false },
+    // 5. Canadian Provincial (percentage, letter, province metadata)
+    { label: "Canadian ON 91.5%", scale: "canadian_provincial", value: "91.5%", details: { province: "ON" }, expectedValid: true },
+    { label: "Canadian QC A-", scale: "canadian_provincial", value: "A-", details: { province: "QC" }, expectedValid: true },
+    { label: "Canadian BC 4.20/4.33", scale: "canadian_provincial", value: "4.20", details: { province: "BC", reporting_mode: "gpa_4_33" }, expectedValid: true },
+    { label: "Canadian invalid province XX rejected", scale: "canadian_provincial", value: "90", details: { province: "XX" }, expectedValid: false },
+    { label: "Canadian >100% rejected", scale: "canadian_provincial", value: "108", details: { province: "ON" }, expectedValid: false },
+    // 6. Percentage (0–100 with decimal precision)
+    { label: "Percentage 94.75", scale: "percentage", value: "94.75", expectedValid: true },
+    { label: "Percentage -0.5 rejected", scale: "percentage", value: "-0.5", expectedValid: false },
+    { label: "Percentage 100.1 rejected", scale: "percentage", value: "100.1", expectedValid: false },
+    // 7. Letter grades
+    { label: "Letter First Class", scale: "letter", value: "First Class", expectedValid: true },
+    { label: "Letter 2:1", scale: "letter", value: "2:1", expectedValid: true },
+    { label: "Letter gibberish Z++ rejected", scale: "letter", value: "Z++", expectedValid: false },
+    { label: "Letter bare number 999 rejected", scale: "letter", value: "999", expectedValid: false },
+    // 8. Institution-defined ('other') requires scale metadata & checks optional bounds
+    { label: "Other missing label rejected", scale: "other", value: "5.5", expectedValid: false },
+    { label: "Other with Swiss label valid", scale: "other", value: "5.5", scaleLabel: "Swiss 1.0–6.0 Scale", details: { scale_min: 1, scale_max: 6 }, expectedValid: true },
+    { label: "Other out of custom bounds rejected", scale: "other", value: "6.8", scaleLabel: "Swiss 1.0–6.0 Scale", details: { scale_min: 1, scale_max: 6 }, expectedValid: false },
+  ];
+
+  for (const row of matrix) {
+    const err = validateOriginalScaleGrade(row.scale, row.value, {
+      gradingScaleLabel: row.scaleLabel,
+      educationSystemDetails: row.details,
+    });
+    assert.equal(err === null, row.expectedValid, `Failed grading case '${row.label}': got error=${err}`);
+  }
+
+  // Missing gradingScaleLabel on 'other' surfaces fieldErrors.gradingScaleLabel in both First-Year and Transfer forms
+  const fyOtherMissing = validateFirstYearEducationInput({
+    schoolName: "Lycée Alexandre Pétion",
+    schoolCountry: "HT",
+    graduationStatus: "currently_enrolled",
+    expectedGraduationDate: "2027-06-15",
+    actualGraduationDate: "",
+    curriculum: "Other National Secondary Diploma",
+    gradingScaleType: "other",
+    gradingScaleLabel: "",
+    reportedGradeValue: "5.4",
+  });
+  assert.equal(fyOtherMissing.valid, false);
+  assert.equal(fyOtherMissing.fieldErrors.gradingScaleLabel, "onb.err.scale_label_req");
+
+  const trOtherMissing = validateTransferPerformanceInput({
+    gradingScaleType: "other",
+    gradingScaleLabel: "",
+    reportedGpaValue: "4.15",
+    earnedCredits: 48,
+    creditSystem: "semester_hours",
+    academicStanding: "good_standing",
+  });
+  assert.equal(trOtherMissing.valid, false);
+  assert.equal(trOtherMissing.fieldErrors.gradingScaleLabel, "onb.err.scale_label_req");
+
+  // 3. Verify UI safeguards in source files: Activities disclosure, Coursework 5-state deferral, and External Submission lock confirmation checkbox
+  const actSrc = fs.readFileSync(path.join(srcRoot, "components/onboarding/ActivitiesManager.tsx"), "utf8");
+  const cwSrc = fs.readFileSync(path.join(srcRoot, "components/onboarding/CourseworkManager.tsx"), "utf8");
+  const appsSrc = fs.readFileSync(path.join(srcRoot, "app/applications/page.tsx"), "utf8");
+  const builderSrc = fs.readFileSync(
+    path.join(srcRoot, "app/applications/[applicationId]/builder/page.tsx"),
+    "utf8"
+  );
+
+  assert.equal(actSrc.includes("activities-status-no-activities"), true);
+  assert.equal(actSrc.includes("activities-status-prefer-not-to-disclose"), true);
+  assert.equal(cwSrc.includes("coursework-unavailable-checkbox"), true);
+  assert.equal(cwSrc.includes("coursework-credit-eval-notice"), true);
+  assert.equal(appsSrc.includes("confirm-external-lock-checkbox-"), true);
+  assert.equal(appsSrc.includes("confirm_snapshot_lock: true"), true);
+  assert.equal(builderSrc.includes("confirm-external-lock-checkbox"), true);
+  assert.equal(builderSrc.includes("confirm_snapshot_lock: true"), true);
 });

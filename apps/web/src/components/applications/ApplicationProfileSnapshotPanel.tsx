@@ -11,11 +11,13 @@ import { useI18n } from "@/lib/i18n/context";
 
 interface ApplicationProfileSnapshotPanelProps {
   applicationId: string;
+  applicationStatus?: string;
   onApproved?: () => void;
 }
 
 export function ApplicationProfileSnapshotPanel({
   applicationId,
+  applicationStatus,
   onApproved,
 }: ApplicationProfileSnapshotPanelProps) {
   const { t } = useI18n();
@@ -31,7 +33,7 @@ export function ApplicationProfileSnapshotPanel({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, applicationStatus]);
 
   if (!data) return null;
 
@@ -143,8 +145,15 @@ export function ApplicationProfileSnapshotPanel({
           data-testid={`snapshot-preview-box-${applicationId}`}
           className="rounded-xl border border-zinc-200 bg-white p-3 text-[11px] text-zinc-700 space-y-1.5"
         >
-          <div className="font-bold text-zinc-900">
-            {t("snap.preview_heading", "Master Profile Preview (v")}{data.current_master_profile_version})
+          <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-zinc-900">
+            <span>
+              {t("snap.preview_heading", "Master Profile Preview (v")}{data.current_master_profile_version})
+            </span>
+            {typeof data.snapshot_history_count === "number" && data.snapshot_history_count > 0 && (
+              <span className="text-[10px] font-semibold text-zinc-500">
+                {data.snapshot_history_count} prior draft revision(s) archived
+              </span>
+            )}
           </div>
           <p>
             <strong>{t("onb.sec.personal_info", "Personal Information")}:</strong>{" "}

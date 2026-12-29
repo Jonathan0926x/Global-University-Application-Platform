@@ -57,6 +57,8 @@ class StudentProfile(Base):
     additional_information = Column(JSONB, default=dict)
     testing_status = Column(String(30), default="not_specified", nullable=False)
     # not_specified | has_scores | planned | not_taken | not_applicable
+    activities_status = Column(String(40), default="not_specified", nullable=False)
+    # not_specified | has_activities | no_activities | prefer_not_to_disclose
     financial_aid_interest = Column(String(40), nullable=True)
     annual_budget_amount = Column(Numeric(10, 2), nullable=True)
     annual_budget_currency = Column(CHAR(3), default="USD", nullable=True)
@@ -103,12 +105,15 @@ class FirstYearProfile(Base):
     high_school_curriculum = Column(String(120), nullable=True)  # Haitian NS4, French Bac, IB, US High School, A-Levels
     examination_system = Column(String(120), nullable=True)      # MENFP Bac, French Bac, IB, SAT/AP, Cambridge
     grading_scale_type = Column(String(40), default="scale_20", nullable=True)
-    # scale_4 | scale_5 | scale_10 | scale_20 | percentage | letter | other
+    # scale_4 | scale_5 | scale_10 | scale_20 | percentage | letter | ib_subject_1_7 | ib_diploma_45 | alevel | canadian_provincial | other
     grading_scale_label = Column(String(100), nullable=True)
     reported_grade_value = Column(String(60), nullable=True)
     predicted_or_final_results = Column(Text, nullable=True)
-    secondary_gpa = Column(Numeric(6, 2), nullable=True)
-    secondary_gpa_scale = Column(Numeric(6, 2), default=20.0, nullable=True)
+    secondary_gpa = Column(Numeric(8, 4), nullable=True)
+    secondary_gpa_scale = Column(Numeric(8, 4), default=20.0, nullable=True)
+    subject_grades = Column(JSONB, default=list, nullable=False)
+    education_system_details = Column(JSONB, default=dict, nullable=False)
+    grade_verification_status = Column(String(40), default="self_reported", nullable=False)
     class_rank = Column(Integer, nullable=True)
     class_size = Column(Integer, nullable=True)
     transcript_availability = Column(String(40), default="unofficial_ready", nullable=True)
@@ -137,8 +142,11 @@ class TransferProfile(Base):
     grading_scale_type = Column(String(40), default="scale_4", nullable=True)
     grading_scale_label = Column(String(100), nullable=True)
     reported_gpa_value = Column(String(60), nullable=True)
-    cumulative_college_gpa = Column(Numeric(6, 2), nullable=True)
-    gpa_scale = Column(Numeric(6, 2), default=4.0, nullable=True)
+    cumulative_college_gpa = Column(Numeric(8, 4), nullable=True)
+    gpa_scale = Column(Numeric(8, 4), default=4.0, nullable=True)
+    subject_grades = Column(JSONB, default=list, nullable=False)
+    education_system_details = Column(JSONB, default=dict, nullable=False)
+    grade_verification_status = Column(String(40), default="self_reported", nullable=False)
     earned_credits = Column(Numeric(6, 1), default=0, nullable=True)
     credits_in_progress = Column(Numeric(6, 1), nullable=True)
     credits_attempted = Column(Numeric(6, 1), nullable=True)
@@ -150,6 +158,8 @@ class TransferProfile(Base):
     most_recent_term = Column(String(40), nullable=True)
     desired_transferable_credits = Column(Numeric(6, 1), nullable=True)
     import_coursework_later = Column(Boolean, default=False, nullable=False)
+    coursework_entry_status = Column(String(40), default="not_entered", nullable=False)
+    # not_entered | intentionally_deferred | partially_entered | completed | unavailable
     intended_transfer_major = Column(String(200), nullable=True)
     transcript_status = Column(String(40), default="pending", nullable=True)  # pending, unofficial_ready, official_ready, evaluation_needed
     syllabus_status = Column(String(40), default="not_started", nullable=True)  # not_started, partial, complete

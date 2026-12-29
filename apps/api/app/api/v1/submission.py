@@ -935,6 +935,9 @@ def validate_application_builder_endpoint(
     db: Session = Depends(get_db),
 ):
     profile, app, _ = _load_owned_pathway_application(db, current_user, application_id)
+    from app.services.profile_completion_engine import assert_application_mutable
+
+    assert_application_mutable(app, "confirm review on a submitted application")
     report = validate_application_builder_state(db, profile, app)
     app.readiness_pct = report.completion_pct
     if (
@@ -967,6 +970,9 @@ def confirm_application_review(
             detail="You must explicitly confirm that your application responses are accurate.",
         )
     profile, app, _ = _load_owned_pathway_application(db, current_user, application_id)
+    from app.services.profile_completion_engine import assert_application_mutable
+
+    assert_application_mutable(app, "confirm review on a submitted application")
     report = validate_application_builder_state(db, profile, app)
     if not report.is_valid_for_review:
         raise HTTPException(
@@ -1502,6 +1508,51 @@ def report_external_portal_submission(
     UniGlobe native submission and institutional confirmation.
     """
     profile, app, inst = _load_owned_pathway_application(db, current_user, application_id)
+    from app.services.profile_completion_engine import (
+        PERMANENT_INSTITUTIONAL_LOCK_STATUSES,
+        UNVERIFIED_SELF_REPORTED_STATUSES,
+        is_application_snapshot_locked,
+    )
+
+    cur_status = (app.status or "").strip().lower()
+    if cur_status in PERMANENT_INSTITUTIONAL_LOCK_STATUSES or cur_status == "withdrawn":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot record external self-report because this application is already in status '{app.status}'.",
+        )
+    if payload.confirm_snapshot_lock is False:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Explicit confirmation (`confirm_snapshot_lock=true`) is required before locking your application snapshot as externally submitted.",
+        )
+    has_any_detail = bool(
+        (payload.external_confirmation_number or "").strip()
+        or (payload.submitted_via or "").strip()
+        or (payload.note or "").strip()
+    )
+    if payload.confirm_snapshot_lock is not True and not has_any_detail:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Reporting an external submission freezes your application snapshot. "
+                "Confirm snapshot locking (`confirm_snapshot_lock=true`) or provide your external portal name, confirmation reference, or submission note."
+            ),
+        )
+
+    # Idempotent handling when already externally self-reported: return existing receipt without duplicating
+    if cur_status in UNVERIFIED_SELF_REPORTED_STATUSES and is_application_snapshot_locked(app):
+        existing_receipt = (
+            db.query(ApplicationSubmissionReceipt)
+            .filter(
+                ApplicationSubmissionReceipt.application_id == app.id,
+                ApplicationSubmissionReceipt.submission_channel == "external_self_reported",
+            )
+            .order_by(ApplicationSubmissionReceipt.issued_at.desc())
+            .first()
+        )
+        if existing_receipt is not None:
+            return _serialize_receipt(existing_receipt, inst.official_name)
+
     now = datetime.now(timezone.utc)
 
     app.student_reported_submitted_at = now

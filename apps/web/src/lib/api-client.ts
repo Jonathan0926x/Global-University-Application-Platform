@@ -113,6 +113,17 @@ export interface ProfileCompletionReport {
   recommended_next_step_number: number;
   profile_version: number;
   last_saved_at?: string | null;
+  activities_status?: "not_specified" | "has_activities" | "no_activities" | "prefer_not_to_disclose" | string;
+  coursework_entry_status?:
+    | "not_entered"
+    | "intentionally_deferred"
+    | "partially_entered"
+    | "completed"
+    | "unavailable"
+    | string
+    | null;
+  credit_evaluation_ready?: boolean | null;
+  credit_evaluation_readiness_note?: string | null;
 }
 
 export interface StudentProfile {
@@ -164,6 +175,7 @@ export interface StudentProfile {
     application_notes?: string;
   };
   testing_status?: "not_specified" | "has_scores" | "planned" | "not_taken" | "not_applicable" | string;
+  activities_status?: "not_specified" | "has_activities" | "no_activities" | "prefer_not_to_disclose" | string;
   financial_aid_interest?: string;
   annual_budget_amount?: number | null;
   annual_budget_currency?: string;
@@ -233,6 +245,9 @@ export interface StudentProfile {
     predicted_or_final_results?: string | null;
     secondary_gpa?: number | null;
     secondary_gpa_scale?: number | null;
+    subject_grades?: Array<{ subject: string; grade: string; level?: string; scale?: string }>;
+    education_system_details?: Record<string, unknown>;
+    grade_verification_status?: string;
     class_rank?: number | null;
     class_size?: number | null;
     transcript_availability?: string | null;
@@ -251,6 +266,9 @@ export interface StudentProfile {
     reported_gpa_value?: string | null;
     cumulative_college_gpa?: number | null;
     gpa_scale?: number | null;
+    subject_grades?: Array<{ subject: string; grade: string; level?: string; scale?: string }>;
+    education_system_details?: Record<string, unknown>;
+    grade_verification_status?: string;
     earned_credits?: number | null;
     credits_in_progress?: number | null;
     credits_attempted?: number | null;
@@ -262,6 +280,13 @@ export interface StudentProfile {
     most_recent_term?: string | null;
     desired_transferable_credits?: number | null;
     import_coursework_later?: boolean;
+    coursework_entry_status?:
+      | "not_entered"
+      | "intentionally_deferred"
+      | "partially_entered"
+      | "completed"
+      | "unavailable"
+      | string;
     intended_transfer_major?: string | null;
     transcript_status?: string | null;
     syllabus_status?: string | null;
@@ -2037,7 +2062,12 @@ export async function recordExternalRedirect(
 
 export async function reportExternalSubmission(
   applicationId: string,
-  payload: { external_confirmation_number?: string; submitted_via?: string; note?: string }
+  payload: {
+    external_confirmation_number?: string;
+    submitted_via?: string;
+    note?: string;
+    confirm_snapshot_lock?: boolean;
+  }
 ): Promise<ApplicationWorkspace> {
   const res = await fetch(`${API_BASE_URL}/applications/${applicationId}/report-submission`, {
     method: "POST",
@@ -4212,6 +4242,7 @@ export async function reportExternalApplicationSubmission(
     external_confirmation_number?: string;
     submitted_via?: string;
     note?: string;
+    confirm_snapshot_lock?: boolean;
   }
 ): Promise<SubmissionReceiptRecord> {
   const res = await fetch(`${API_BASE_URL}/applications/${applicationId}/submit/report-external`, {
@@ -4464,6 +4495,8 @@ export interface ApplicationProfileSnapshotPayload {
   current_master_profile_version: number;
   has_unapproved_master_changes: boolean;
   approved_snapshot?: Record<string, unknown> | null;
+  snapshot_history_count?: number;
+  snapshot_history?: Array<Record<string, unknown>>;
   master_preview: Record<string, unknown>;
 }
 

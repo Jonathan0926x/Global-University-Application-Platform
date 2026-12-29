@@ -481,6 +481,11 @@ def create_recommendation_invitation(
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied to another student's application.")
         if target_app.applicant_type != pathway:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot create a cross-pathway recommendation.")
+        if is_application_snapshot_locked(target_app):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Submitted applications are permanently locked; cannot create new recommendation invitations on a submitted application.",
+            )
         target_inst = target_app.institution
 
     # Prevent duplicate active pending invitation to the same recommender for the same scope

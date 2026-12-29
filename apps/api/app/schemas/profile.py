@@ -68,7 +68,7 @@ class EnrollmentSchema(BaseModel):
     major: Optional[str] = None
     academic_standing: Optional[str] = None
     cumulative_gpa: Optional[float] = None
-    gpa_scale: Optional[float] = 4.0
+    gpa_scale: Optional[float] = None
     grading_scale_type: Optional[str] = None
     reported_gpa_value: Optional[str] = None
     total_credits_attempted: Optional[float] = None
@@ -221,7 +221,10 @@ class FirstYearProfileSchema(BaseModel):
     reported_grade_value: Optional[str] = None
     predicted_or_final_results: Optional[str] = None
     secondary_gpa: Optional[float] = None
-    secondary_gpa_scale: Optional[float] = 20.0
+    secondary_gpa_scale: Optional[float] = None
+    subject_grades: List[Dict[str, Any]] = []
+    education_system_details: Dict[str, Any] = Field(default_factory=dict)
+    grade_verification_status: str = "self_reported"
     class_rank: Optional[int] = None
     class_size: Optional[int] = None
     transcript_availability: Optional[str] = "unofficial_ready"
@@ -251,6 +254,9 @@ class FirstYearProfileUpdate(BaseModel):
     predicted_or_final_results: Optional[str] = None
     secondary_gpa: Optional[float] = None
     secondary_gpa_scale: Optional[float] = None
+    subject_grades: Optional[List[Dict[str, Any]]] = None
+    education_system_details: Optional[Dict[str, Any]] = None
+    grade_verification_status: Optional[str] = None
     class_rank: Optional[int] = None
     class_size: Optional[int] = None
     transcript_availability: Optional[str] = None
@@ -270,7 +276,10 @@ class TransferProfileSchema(BaseModel):
     grading_scale_label: Optional[str] = None
     reported_gpa_value: Optional[str] = None
     cumulative_college_gpa: Optional[float] = None
-    gpa_scale: Optional[float] = 4.0
+    gpa_scale: Optional[float] = None
+    subject_grades: List[Dict[str, Any]] = []
+    education_system_details: Dict[str, Any] = Field(default_factory=dict)
+    grade_verification_status: str = "self_reported"
     earned_credits: Optional[float] = 0.0
     credits_in_progress: Optional[float] = None
     credits_attempted: Optional[float] = None
@@ -282,6 +291,7 @@ class TransferProfileSchema(BaseModel):
     most_recent_term: Optional[str] = None
     desired_transferable_credits: Optional[float] = None
     import_coursework_later: bool = False
+    coursework_entry_status: str = "not_entered"
     intended_transfer_major: Optional[str] = None
     transcript_status: Optional[str] = "pending"
     syllabus_status: Optional[str] = "not_started"
@@ -318,6 +328,9 @@ class TransferProfileUpdate(BaseModel):
     reported_gpa_value: Optional[str] = None
     cumulative_college_gpa: Optional[float] = None
     gpa_scale: Optional[float] = None
+    subject_grades: Optional[List[Dict[str, Any]]] = None
+    education_system_details: Optional[Dict[str, Any]] = None
+    grade_verification_status: Optional[str] = None
     earned_credits: Optional[float] = None
     credits_in_progress: Optional[float] = None
     credits_attempted: Optional[float] = None
@@ -329,6 +342,7 @@ class TransferProfileUpdate(BaseModel):
     most_recent_term: Optional[str] = None
     desired_transferable_credits: Optional[float] = None
     import_coursework_later: Optional[bool] = None
+    coursework_entry_status: Optional[str] = None
     intended_transfer_major: Optional[str] = None
     transcript_status: Optional[str] = None
     syllabus_status: Optional[str] = None
@@ -374,6 +388,10 @@ class ProfileCompletionReportSchema(BaseModel):
     recommended_next_step_number: int
     profile_version: int = 1
     last_saved_at: Optional[datetime] = None
+    activities_status: str = "not_specified"
+    coursework_entry_status: Optional[str] = None
+    credit_evaluation_ready: Optional[bool] = None
+    credit_evaluation_readiness_note: Optional[str] = None
 
 
 class OnboardingSectionAutosaveRequest(BaseModel):
@@ -401,6 +419,8 @@ class ApplicationProfileSnapshotResponse(BaseModel):
     current_master_profile_version: int
     has_unapproved_master_changes: bool
     approved_snapshot: Optional[Dict[str, Any]] = None
+    snapshot_history_count: int = 0
+    snapshot_history: List[Dict[str, Any]] = []
     master_preview: Dict[str, Any]
 
 
@@ -439,6 +459,7 @@ class StudentProfileCreate(BaseModel):
     personal_background: Optional[str] = None
     additional_information: Dict[str, Any] = Field(default_factory=dict)
     testing_status: str = "not_specified"
+    activities_status: str = "not_specified"
     financial_aid_interest: Optional[str] = None
     annual_budget_amount: Optional[float] = None
     annual_budget_currency: Optional[str] = "USD"
@@ -479,6 +500,7 @@ class StudentProfileUpdate(BaseModel):
     personal_background: Optional[str] = None
     additional_information: Optional[Dict[str, Any]] = None
     testing_status: Optional[str] = None
+    activities_status: Optional[str] = None
     financial_aid_interest: Optional[str] = None
     annual_budget_amount: Optional[float] = None
     annual_budget_currency: Optional[str] = None
@@ -526,6 +548,7 @@ class StudentProfileResponse(BaseModel):
     personal_background: Optional[str] = None
     additional_information: Dict[str, Any] = Field(default_factory=dict)
     testing_status: str = "not_specified"
+    activities_status: str = "not_specified"
     financial_aid_interest: Optional[str] = None
     annual_budget_amount: Optional[float] = None
     annual_budget_currency: Optional[str] = "USD"

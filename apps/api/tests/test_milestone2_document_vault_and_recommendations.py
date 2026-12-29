@@ -73,11 +73,11 @@ def test_01_to_08_vault_auth_validation_malware_scan_rescan_signed_url_and_isola
     7. Private signed download URL generation & tampered/expired link rejection.
     8. Cross-user document & upload-session access denial.
     """
-    # Verify Alembic head matches EXPECTED_ALEMBIC_HEAD == 'd8a3f6c14b52'
+    # Verify Alembic head matches EXPECTED_ALEMBIC_HEAD
     db = SessionLocal()
     try:
         ver = db.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        assert ver == EXPECTED_ALEMBIC_HEAD == "d8a3f6c14b52"
+        assert bool(EXPECTED_ALEMBIC_HEAD) and ver == EXPECTED_ALEMBIC_HEAD
     finally:
         db.close()
 

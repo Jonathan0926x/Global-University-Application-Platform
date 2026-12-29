@@ -7,6 +7,8 @@ import { useI18n } from "@/lib/i18n/context";
 
 interface ActivitiesManagerProps {
   activities: ExtracurricularActivityItem[];
+  activitiesStatus?: string;
+  onChangeActivitiesStatus?: (status: "has_activities" | "no_activities" | "prefer_not_to_disclose") => void;
   onAdd: (item: ExtracurricularActivityItem) => Promise<void>;
   onUpdate: (id: string, patch: Partial<ExtracurricularActivityItem>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -27,6 +29,8 @@ const CATEGORIES = [
 
 export function ActivitiesManager({
   activities,
+  activitiesStatus = "not_specified",
+  onChangeActivitiesStatus,
   onAdd,
   onUpdate,
   onDelete,
@@ -124,8 +128,67 @@ export function ActivitiesManager({
     await onReorder(swapped);
   };
 
+  const effectiveMode =
+    activities.length > 0
+      ? "has_activities"
+      : activitiesStatus === "no_activities" || activitiesStatus === "prefer_not_to_disclose"
+        ? activitiesStatus
+        : "has_activities";
+
   return (
     <div className="space-y-5" data-testid="onboarding-activities-manager">
+      {activities.length === 0 && onChangeActivitiesStatus && (
+        <div
+          data-testid="activities-disclosure-options"
+          className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-4 space-y-2.5 text-xs"
+        >
+          <div className="font-bold text-zinc-900">
+            {t("onb.act.status_heading", "Extracurricular Activities & Experience Disclosure")}
+          </div>
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 cursor-pointer text-zinc-800">
+              <input
+                type="radio"
+                name="activities-disclosure"
+                data-testid="activities-status-has-activities"
+                checked={effectiveMode === "has_activities"}
+                onChange={() => onChangeActivitiesStatus("has_activities")}
+              />
+              <span>
+                {t(
+                  "onb.act.opt_has",
+                  "I want to add extracurricular activities, work, or community experience"
+                )}
+              </span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer text-zinc-800">
+              <input
+                type="radio"
+                name="activities-disclosure"
+                data-testid="activities-status-no-activities"
+                checked={activitiesStatus === "no_activities"}
+                onChange={() => onChangeActivitiesStatus("no_activities")}
+              />
+              <span>
+                {t("onb.act.opt_none", "I do not have extracurricular activities to report right now")}
+              </span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer text-zinc-800">
+              <input
+                type="radio"
+                name="activities-disclosure"
+                data-testid="activities-status-prefer-not-to-disclose"
+                checked={activitiesStatus === "prefer_not_to_disclose"}
+                onChange={() => onChangeActivitiesStatus("prefer_not_to_disclose")}
+              />
+              <span>
+                {t("onb.act.opt_undisclosed", "I prefer not to disclose extracurricular activities")}
+              </span>
+            </label>
+          </div>
+        </div>
+      )}
+
       <div className="rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4 space-y-3.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>

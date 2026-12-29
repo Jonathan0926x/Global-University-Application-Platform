@@ -17,6 +17,8 @@ export interface FirstYearEducationValues {
   gradingScaleType: string;
   gradingScaleLabel: string;
   reportedGradeValue: string;
+  canadianProvince?: string;
+  honorsMention?: string;
   classRank: string;
   classSize: string;
   transcriptAvailability: string;
@@ -233,37 +235,74 @@ export function EducationForm({
             type="text"
             placeholder={
               values.gradingScaleType === "scale_20"
-                ? "e.g., 16.4"
+                ? "e.g., 16.4 or 16.4/20"
                 : values.gradingScaleType === "scale_4"
-                  ? "e.g., 3.85"
-                  : values.gradingScaleType === "percentage"
-                    ? "e.g., 88.5"
-                    : "e.g., A / Très Bien"
+                  ? "e.g., 3.875"
+                  : values.gradingScaleType === "ib_diploma_45"
+                    ? "e.g., 38 (0–45 integer)"
+                    : values.gradingScaleType === "ib_subject_1_7"
+                      ? "e.g., 6 (1–7 integer)"
+                      : values.gradingScaleType === "alevel"
+                        ? "e.g., A*AA or A*, A, B"
+                        : values.gradingScaleType === "canadian_provincial"
+                          ? "e.g., 91.5% or A"
+                          : values.gradingScaleType === "percentage"
+                            ? "e.g., 94.75"
+                            : "e.g., A / First Class / Très Bien"
             }
             value={values.reportedGradeValue}
             onChange={(e) => onChange({ reportedGradeValue: e.target.value })}
             className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
           />
           {fieldErrors.reportedGradeValue && (
-            <p className="mt-1 text-xs font-medium text-red-600">
+            <p className="mt-1 text-xs font-medium text-red-600" data-testid="fy-grade-error">
               {t(fieldErrors.reportedGradeValue, "Please enter a valid result on the selected grading scale.")}
             </p>
           )}
         </div>
 
+        {values.gradingScaleType === "canadian_provincial" && (
+          <div>
+            <label htmlFor="fy-canadian-prov" className="mb-1 block text-xs font-bold text-zinc-700">
+              Canadian Province / Territory
+            </label>
+            <select
+              id="fy-canadian-prov"
+              value={values.canadianProvince || "ON"}
+              onChange={(e) => onChange({ canadianProvince: e.target.value })}
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
+            >
+              {["ON", "QC", "BC", "AB", "MB", "NB", "NL", "NS", "PE", "SK", "NT", "NU", "YT"].map((pv) => (
+                <option key={pv} value={pv}>
+                  {pv}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {values.gradingScaleType === "other" && (
           <div className="sm:col-span-2">
             <label htmlFor="fy-scale-label" className="mb-1 block text-xs font-bold text-zinc-700">
-              {t("onb.field.scale_description", "Institution-Defined Scale Description")}
+              {t("onb.field.scale_description", "Institution-Defined Scale Description")} *
             </label>
             <input
               id="fy-scale-label"
+              data-testid="fy-scale-label-input"
               type="text"
-              placeholder="e.g., 1–7 IB Scale or German 1.0–6.0 Abitur Scale"
+              placeholder="e.g., Swiss 1.0–6.0 Scale or German 1.0–6.0 Abitur Scale"
               value={values.gradingScaleLabel}
               onChange={(e) => onChange({ gradingScaleLabel: e.target.value })}
               className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
             />
+            {fieldErrors.gradingScaleLabel && (
+              <p className="mt-1 text-xs font-medium text-red-600" data-testid="fy-scale-label-error">
+                {t(
+                  fieldErrors.gradingScaleLabel,
+                  "Describe your institution's grading scale so your grade can be interpreted accurately."
+                )}
+              </p>
+            )}
           </div>
         )}
 

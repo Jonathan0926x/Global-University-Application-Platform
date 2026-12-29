@@ -108,16 +108,20 @@ export function ProfileReview({
                   className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                     sec.status === "complete"
                       ? "bg-emerald-50 text-emerald-800"
-                      : sec.status === "optional"
-                        ? "bg-zinc-100 text-zinc-600"
-                        : "bg-amber-50 text-amber-900"
+                      : sec.status === "deferred"
+                        ? "bg-sky-50 text-sky-800"
+                        : sec.status === "optional"
+                          ? "bg-zinc-100 text-zinc-600"
+                          : "bg-amber-50 text-amber-900"
                   }`}
                 >
                   {sec.status === "complete"
                     ? t("onb.sec_status.complete", "Complete")
-                    : sec.status === "optional"
-                      ? t("onb.sec_status.optional", "Optional")
-                      : t("onb.sec_status.incomplete", "Incomplete")}
+                    : sec.status === "deferred"
+                      ? t("onb.sec_status.deferred", "Deferred for Later")
+                      : sec.status === "optional"
+                        ? t("onb.sec_status.optional", "Optional")
+                        : t("onb.sec_status.incomplete", "Incomplete")}
                 </span>
               </div>
 
@@ -149,7 +153,14 @@ export function ProfileReview({
               {sec.section_key === "coursework" && (
                 <p className="text-zinc-600 pl-6">
                   {totalCourses} {t("onb.review.courses_recorded", "course(s) entered")}
-                  {tp?.import_coursework_later ? ` • ${t("onb.cw.import_later_badge", "Importing remaining later")}` : ""}
+                  {report.coursework_entry_status && report.coursework_entry_status !== "completed"
+                    ? ` • ${report.coursework_entry_status.replace(/_/g, " ")}`
+                    : tp?.import_coursework_later
+                      ? ` • ${t("onb.cw.import_later_badge", "Importing remaining later")}`
+                      : ""}
+                  {report.credit_evaluation_readiness_note && !report.credit_evaluation_ready
+                    ? ` — ${report.credit_evaluation_readiness_note}`
+                    : ""}
                 </p>
               )}
               {(sec.section_key === "academic_interests" || sec.section_key === "intended_transfer") && (
@@ -164,6 +175,11 @@ export function ProfileReview({
               {sec.section_key === "activities" && (
                 <p className="text-zinc-600 pl-6">
                   {(profile.extracurriculars || []).length} {t("onb.review.activities_recorded", "activity/experience record(s)")}
+                  {(profile.extracurriculars || []).length === 0 && report.activities_status === "no_activities"
+                    ? ` • ${t("onb.act.opt_none", "No extracurricular activities to report")}`
+                    : (profile.extracurriculars || []).length === 0 && report.activities_status === "prefer_not_to_disclose"
+                      ? ` • ${t("onb.act.opt_undisclosed", "Prefer not to disclose")}`
+                      : ""}
                 </p>
               )}
               {sec.section_key === "awards" && (

@@ -194,6 +194,7 @@ class ExternalSelfReportSubmitRequest(BaseModel):
     external_confirmation_number: Optional[str] = Field(None, max_length=120)
     submitted_via: Optional[str] = Field(None, max_length=120)
     note: Optional[str] = Field(None, max_length=1000)
+    confirm_snapshot_lock: Optional[bool] = None
 
 
 class SubmissionAttemptSchema(BaseModel):

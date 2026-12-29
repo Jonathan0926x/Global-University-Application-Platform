@@ -4639,4 +4639,109 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
     "fr-FR": "Soumettre la recommandation confidentielle scellée",
     "ht-HT": "Soumèt Rekòmandasyon Konfidansyèl Sele a",
   },
+  "onb.scale.ib_diploma": {
+    "en-US": "IB Diploma Total Score (0–45)",
+    "fr-FR": "Score total du diplôme de l'IB (0–45)",
+    "ht-HT": "Nòt Total Diplòm IB (0–45)",
+  },
+  "onb.scale.ib_subject": {
+    "en-US": "IB Subject Grade (1–7)",
+    "fr-FR": "Note par matière de l'IB (1–7)",
+    "ht-HT": "Nòt Matyè IB (1–7)",
+  },
+  "onb.scale.alevel": {
+    "en-US": "Cambridge / UK A-Levels (A*–U)",
+    "fr-FR": "A-Levels Cambridge / Royaume-Uni (A*–U)",
+    "ht-HT": "A-Levels Cambridge / UK (A*–U)",
+  },
+  "onb.scale.canadian": {
+    "en-US": "Canadian Provincial System (% / Letter / GPA)",
+    "fr-FR": "Système provincial canadien (% / Lettre / MPC)",
+    "ht-HT": "Sistèm Pwovensyal Kanadyen (% / Lèt / GPA)",
+  },
+  "onb.err.ib_subject_range": {
+    "en-US": "IB subject grades must be whole integers from 1 to 7 (use IB Diploma Total Score for 0–45 totals).",
+    "fr-FR": "Les notes par matière de l'IB doivent être des entiers de 1 à 7 (utilisez le score du diplôme IB pour un total sur 45).",
+    "ht-HT": "Nòt matyè IB dwe yon chif antye ant 1 ak 7 (itilize Nòt Total Diplòm IB pou total sou 45).",
+  },
+  "onb.err.ib_diploma_range": {
+    "en-US": "IB Diploma total score must be a whole integer between 0 and 45.",
+    "fr-FR": "Le score total du diplôme de l'IB doit être un entier compris entre 0 et 45.",
+    "ht-HT": "Nòt total diplòm IB dwe yon chif antye ant 0 ak 45.",
+  },
+  "onb.err.alevel_invalid": {
+    "en-US": "Enter official A-Level grades using A*, A, B, C, D, E, or U (for example: A*AA or A*, A, B).",
+    "fr-FR": "Saisissez des notes officielles A-Level parmi A*, A, B, C, D, E ou U (ex. : A*AA ou A*, A, B).",
+    "ht-HT": "Antre nòt ofisyèl A-Level ak A*, A, B, C, D, E oswa U (pa egzanp: A*AA oswa A*, A, B).",
+  },
+  "onb.err.letter_invalid": {
+    "en-US": "Enter a recognized letter or honours grade (for example: A, A-, B+, First Class, 2:1, Distinction).",
+    "fr-FR": "Saisissez une note par lettre ou mention reconnue (ex. : A, A-, B+, First Class, 2:1, Très Bien).",
+    "ht-HT": "Antre yon nòt an lèt oswa mansyon ki rekonèt (pa egzanp: A, A-, B+, First Class, 2:1, Très Bien).",
+  },
+  "onb.err.canadian_province_invalid": {
+    "en-US": "Select a valid Canadian province or territory.",
+    "fr-FR": "Sélectionnez une province ou un territoire canadien valide.",
+    "ht-HT": "Chwazi yon pwovens oswa teritwa Kanadyen ki valab.",
+  },
+  "onb.err.canadian_grade_invalid": {
+    "en-US": "Enter a valid Canadian provincial percentage (0–100), Canadian GPA, R-Score, or letter grade.",
+    "fr-FR": "Saisissez un pourcentage provincial canadien (0–100), une MPC canadienne, une cote R ou une note par lettre valide.",
+    "ht-HT": "Antre yon pousantaj pwovensyal Kanadyen (0–100), GPA Kanadyen, R-Score, oswa nòt an lèt ki valab.",
+  },
+  "onb.err.scale_label_req": {
+    "en-US": "Describe your institution's grading scale (e.g., 'Swiss 1.0–6.0 Scale') so your grade can be interpreted accurately.",
+    "fr-FR": "Décrivez le barème de votre établissement (ex. : « Barème suisse 1.0–6.0 ») afin d'interpréter exactement votre résultat.",
+    "ht-HT": "Dekri echèl nòt enstitisyon ou an (pa egzanp: 'Echèl Swis 1.0–6.0') pou nòt ou a ka byen entèprete.",
+  },
+  "onb.act.status_heading": {
+    "en-US": "Extracurricular Activities & Experience Disclosure",
+    "fr-FR": "Déclaration d'activités parascolaires et d'expériences",
+    "ht-HT": "Deklarasyon Aktivite Ekstraskolè ak Eksperyans",
+  },
+  "onb.act.opt_has": {
+    "en-US": "I want to add extracurricular activities, work, or community experience",
+    "fr-FR": "Je souhaite ajouter des activités parascolaires, un emploi ou du bénévolat",
+    "ht-HT": "Mwen vle ajoute aktivite ekstraskolè, travay, oswa eksperyans kominotè",
+  },
+  "onb.act.opt_none": {
+    "en-US": "I do not have extracurricular activities to report right now",
+    "fr-FR": "Je n'ai pas d'activités parascolaires à déclarer pour le moment",
+    "ht-HT": "Mwen pa gen aktivite ekstraskolè pou m deklare kounye a",
+  },
+  "onb.act.opt_undisclosed": {
+    "en-US": "I prefer not to disclose extracurricular activities",
+    "fr-FR": "Je préfère ne pas déclarer d'activités parascolaires",
+    "ht-HT": "Mwen pito pa deklare aktivite ekstraskolè",
+  },
+  "onb.cw.mode_heading": {
+    "en-US": "Coursework Entry Status",
+    "fr-FR": "Statut de saisie des cours universitaires",
+    "ht-HT": "Estati Antre Kou Kolèj / Inivèsite yo",
+  },
+  "onb.cw.opt_enter_now": {
+    "en-US": "Enter completed and in-progress courses now (recommended for transfer credit evaluation)",
+    "fr-FR": "Saisir mes cours complétés et en cours maintenant (recommandé pour l'évaluation des crédits)",
+    "ht-HT": "Antre kou mwen fini ak sa k ap fèt yo kounye a (rekòmande pou evalyasyon kredi transfè)",
+  },
+  "onb.cw.opt_defer": {
+    "en-US": "I will enter or import my remaining course list later",
+    "fr-FR": "Je saisirai ou importerai ma liste complète de cours plus tard",
+    "ht-HT": "Mwen pral antre oswa enpòte lis kou mwen yo pita",
+  },
+  "onb.cw.opt_unavailable": {
+    "en-US": "My official course list or transcript is currently unavailable",
+    "fr-FR": "Ma liste officielle de cours ou mon relevé de notes n'est pas disponible actuellement",
+    "ht-HT": "Lis kou ofisyèl mwen oswa relve nòt mwen poko disponib kounye a",
+  },
+  "onb.sec_status.deferred": {
+    "en-US": "Deferred for Later",
+    "fr-FR": "Reporté à plus tard",
+    "ht-HT": "Anrejistre pou Pita",
+  },
+  "app.confirm_ext_lock_warning": {
+    "en-US": "I confirm that I submitted this application on the university's official external portal, and I understand that recording this permanently locks this application's profile snapshot and responses (marked honestly as Student-Reported External Submission, unverified by the institution).",
+    "fr-FR": "Je confirme avoir soumis cette candidature sur le portail officiel externe de l'université, et je comprends que cet enregistrement verrouille définitivement l'instantané du profil et les réponses de cette candidature (marqué comme soumission externe déclarée par l'étudiant, non vérifiée par l'établissement).",
+    "ht-HT": "Mwen konfime mwen te soumèt aplikasyon sa a sou pòtay ofisyèl ekstèn inivèsite a, epi mwen konprann aksyon sa a ap fèmen pèmanan kopi pwofil ak repons aplikasyon sa a (make kòm Soumisyon Ekstèn Etidyan an Deklare, enstitisyon an poko verifye l).",
+  },
 };

@@ -351,6 +351,9 @@ def save_question_response(
                 detail="application_id is required when saving a university-specific response.",
             )
         owned_app = _get_owned_app(db, profile, payload.application_id)
+        from app.services.profile_completion_engine import assert_application_mutable
+
+        assert_application_mutable(owned_app, "modify question responses on a submitted application")
         target_app_id = owned_app.id
 
     existing = (
@@ -464,7 +467,10 @@ def create_student_essay(
 ):
     profile = _get_or_init_profile(db, current_user)
     if payload.application_id:
-        _get_owned_app(db, profile, payload.application_id)
+        owned_app = _get_owned_app(db, profile, payload.application_id)
+        from app.services.profile_completion_engine import assert_application_mutable
+
+        assert_application_mutable(owned_app, "add an essay to a submitted application")
 
     body = payload.body_text or ""
     essay = StudentEssay(
@@ -503,9 +509,16 @@ def update_student_essay(
     if not essay:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Essay draft not found.")
 
+    from app.services.profile_completion_engine import assert_application_mutable
+
+    if essay.application_id is not None:
+        bound_app = _get_owned_app(db, profile, essay.application_id)
+        assert_application_mutable(bound_app, "edit an essay bound to a submitted application")
+
     data = payload.model_dump(exclude_unset=True)
     if "application_id" in data and data["application_id"] is not None:
-        _get_owned_app(db, profile, data["application_id"])
+        target_bound = _get_owned_app(db, profile, data["application_id"])
+        assert_application_mutable(target_bound, "bind an essay to a submitted application")
 
     for k, v in data.items():
         setattr(essay, k, v)
@@ -539,6 +552,9 @@ def duplicate_student_essay(
     target_app: Optional[Application] = None
     if payload.target_application_id:
         target_app = _get_owned_app(db, profile, payload.target_application_id)
+        from app.services.profile_completion_engine import assert_application_mutable
+
+        assert_application_mutable(target_app, "duplicate an essay into a submitted application")
 
     suffix = f" ({target_app.institution.official_name})" if (target_app and target_app.institution) else " (Copy)"
     copy_essay = StudentEssay(
@@ -576,6 +592,11 @@ def delete_student_essay(
     )
     if not essay:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Essay draft not found.")
+    if essay.application_id is not None:
+        from app.services.profile_completion_engine import assert_application_mutable
+
+        bound_app = _get_owned_app(db, profile, essay.application_id)
+        assert_application_mutable(bound_app, "delete an essay bound to a submitted application")
     db.delete(essay)
     db.commit()
     return {"deleted": True, "essay_id": str(essay_id)}
@@ -707,6 +728,9 @@ def link_recommender_to_application(
 ):
     profile = _get_or_init_profile(db, current_user)
     app = _get_owned_app(db, profile, payload.application_id)
+    from app.services.profile_completion_engine import assert_application_mutable
+
+    assert_application_mutable(app, "link a recommender to a submitted application")
     rec = (
         db.query(StudentRecommender)
         .filter(StudentRecommender.id == payload.recommender_id, StudentRecommender.profile_id == profile.id)
@@ -765,6 +789,11 @@ def update_application_recommendation(
     )
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recommendation assignment not found.")
+    if row.application_id is not None:
+        from app.services.profile_completion_engine import assert_application_mutable
+
+        bound_app = _get_owned_app(db, profile, row.application_id)
+        assert_application_mutable(bound_app, "update a recommendation on a submitted application")
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(row, k, v)
     if payload.status == "submitted_to_portal" and row.completed_at is None:
@@ -792,6 +821,11 @@ def delete_application_recommendation(
     )
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recommendation assignment not found.")
+    if row.application_id is not None:
+        from app.services.profile_completion_engine import assert_application_mutable
+
+        bound_app = _get_owned_app(db, profile, row.application_id)
+        assert_application_mutable(bound_app, "update a recommendation on a submitted application")
     db.delete(row)
     db.commit()
     return {"deleted": True, "recommendation_id": str(recommendation_id)}
@@ -878,8 +912,11 @@ def create_document_record(
     db.flush()
 
     created_links: List[ApplicationDocumentLink] = []
+    from app.services.profile_completion_engine import assert_application_mutable
+
     for app_id in payload.link_application_ids:
         owned_app = _get_owned_app(db, profile, app_id)
+        assert_application_mutable(owned_app, "link document records to a submitted application")
         lk = ApplicationDocumentLink(
             profile_id=profile.id,
             application_id=owned_app.id,
@@ -941,6 +978,9 @@ def link_document_record_to_application(
     if not rec:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document record not found.")
     app = _get_owned_app(db, profile, payload.application_id)
+    from app.services.profile_completion_engine import assert_application_mutable
+
+    assert_application_mutable(app, "link document records to a submitted application")
 
     existing = (
         db.query(ApplicationDocumentLink)

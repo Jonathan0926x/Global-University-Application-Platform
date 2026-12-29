@@ -49,13 +49,13 @@ class EnrollmentRecord(Base):
     end_date = Column(Date, nullable=True)
     expected_graduation = Column(Date, nullable=True)
 
-    degree_type = Column(String(50), nullable=True) # High School Diploma, Associate of Science, Bachelor
+    degree_type = Column(String(120), nullable=True) # High School Diploma, Associate of Science, Bachelor
     major = Column(String(200), nullable=True)
     academic_standing = Column(String(30), nullable=True)
 
     # GPA and Credits (preserves original scale and reported result without silent conversion)
-    cumulative_gpa = Column(Numeric(6, 2), nullable=True)
-    gpa_scale = Column(Numeric(6, 2), default=4.0)
+    cumulative_gpa = Column(Numeric(8, 4), nullable=True)
+    gpa_scale = Column(Numeric(8, 4), nullable=True)
     grading_scale_type = Column(String(40), nullable=True)
     reported_gpa_value = Column(String(60), nullable=True)
     total_credits_attempted = Column(Numeric(6, 1), nullable=True)

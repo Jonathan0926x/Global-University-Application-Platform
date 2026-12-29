@@ -186,6 +186,7 @@ export default function NativeApplicationBuilderPage() {
   const [extConfNumber, setExtConfNumber] = useState("");
   const [extSubmittedVia, setExtSubmittedVia] = useState("Official External University Portal");
   const [extNote, setExtNote] = useState("");
+  const [confirmExternalLock, setConfirmExternalLock] = useState(false);
 
   // Action feedback banners
   const [savingDraft, setSavingDraft] = useState(false);
@@ -669,6 +670,13 @@ export default function NativeApplicationBuilderPage() {
   const handleSelfReportExternal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!state || reportingExternal) return;
+    if (!confirmExternalLock) {
+      setFeedback({
+        kind: "error",
+        text: "Please check the confirmation box acknowledging that recording an external submission locks this application's snapshot.",
+      });
+      return;
+    }
     setReportingExternal(true);
     setFeedback(null);
     try {
@@ -676,6 +684,7 @@ export default function NativeApplicationBuilderPage() {
         external_confirmation_number: extConfNumber.trim() || undefined,
         submitted_via: extSubmittedVia.trim() || undefined,
         note: extNote.trim() || undefined,
+        confirm_snapshot_lock: true,
       });
       setExtConfNumber("");
       setExtNote("");
@@ -2709,10 +2718,25 @@ export default function NativeApplicationBuilderPage() {
                       className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs"
                     />
                   </div>
+                  <label className="flex items-start gap-2 rounded-xl border border-violet-200 bg-white p-3 text-[11px] text-violet-950 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      data-testid="confirm-external-lock-checkbox"
+                      checked={confirmExternalLock}
+                      onChange={(e) => setConfirmExternalLock(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-violet-300 text-violet-700"
+                    />
+                    <span>
+                      {t(
+                        "app.confirm_ext_lock_warning",
+                        "I confirm that I submitted this application on the university's official external portal, and I understand that recording this permanently locks this application's profile snapshot and responses (marked honestly as Student-Reported External Submission, unverified by the institution)."
+                      )}
+                    </span>
+                  </label>
                   <button
                     type="submit"
                     data-testid="record-external-submission-btn"
-                    disabled={reportingExternal}
+                    disabled={reportingExternal || !confirmExternalLock}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-violet-700 px-4 py-2 text-xs font-bold text-white hover:bg-violet-800 disabled:opacity-50"
                   >
                     <span>Record Self-Reported External Submission</span>

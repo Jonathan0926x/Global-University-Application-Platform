@@ -187,6 +187,7 @@ function ApplicationsWorkspaceContent() {
   const [confNumByApp, setConfNumByApp] = useState<Record<string, string>>({});
   const [submittedViaByApp, setSubmittedViaByApp] = useState<Record<string, string>>({});
   const [subNoteByApp, setSubNoteByApp] = useState<Record<string, string>>({});
+  const [confirmExtLockByApp, setConfirmExtLockByApp] = useState<Record<string, boolean>>({});
   const [evidenceFileByApp, setEvidenceFileByApp] = useState<Record<string, File | null>>({});
   const [evidenceTypeByApp, setEvidenceTypeByApp] = useState<Record<string, string>>({});
   const [actionBusy, setActionBusy] = useState<Record<string, boolean>>({});
@@ -531,6 +532,17 @@ function ApplicationsWorkspaceContent() {
       return;
     }
 
+    if (!confirmExtLockByApp[app.id]) {
+      setBanner({
+        type: "warning",
+        text: t(
+          "app.confirm_ext_lock_warning",
+          "Confirm that you submitted on the official external portal and understand this permanently locks this application's snapshot."
+        ),
+      });
+      return;
+    }
+
     setActionBusy((prev) => ({ ...prev, [app.id]: true }));
     setBanner(null);
     try {
@@ -538,6 +550,7 @@ function ApplicationsWorkspaceContent() {
         external_confirmation_number: confNum || undefined,
         submitted_via: via,
         note: note || undefined,
+        confirm_snapshot_lock: true,
       });
 
       if (file) {
@@ -1193,7 +1206,7 @@ function ApplicationsWorkspaceContent() {
                     </div>
 
                     {/* Controlled Reusable Master Profile Snapshot Sync / Lock */}
-                    <ApplicationProfileSnapshotPanel applicationId={app.id} />
+                    <ApplicationProfileSnapshotPanel applicationId={app.id} applicationStatus={app.status} />
 
                     {/* Reusable Document Vault Attachments & Per-Application Document Checklist */}
                     <ApplicationDocumentChecklistPanel applicationId={app.id} compact={true} />
@@ -1413,6 +1426,27 @@ function ApplicationsWorkspaceContent() {
                           </div>
                         </div>
 
+                        <label className="flex items-start gap-2 rounded-lg border border-violet-200 bg-white p-2.5 text-[11px] text-violet-950 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            data-testid={`confirm-external-lock-checkbox-${app.id}`}
+                            checked={Boolean(confirmExtLockByApp[app.id])}
+                            onChange={(e) =>
+                              setConfirmExtLockByApp((prev) => ({
+                                ...prev,
+                                [app.id]: e.target.checked,
+                              }))
+                            }
+                            className="mt-0.5 h-3.5 w-3.5 rounded border-violet-300 text-violet-700"
+                          />
+                          <span>
+                            {t(
+                              "app.confirm_ext_lock_warning",
+                              "I confirm that I submitted this application on the university's official external portal, and I understand that recording this permanently locks this application's profile snapshot and responses (marked honestly as Student-Reported External Submission, unverified by the institution)."
+                            )}
+                          </span>
+                        </label>
+
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
@@ -1423,7 +1457,8 @@ function ApplicationsWorkspaceContent() {
                           </button>
                           <button
                             type="button"
-                            disabled={Boolean(actionBusy[app.id])}
+                            data-testid={`save-self-report-btn-${app.id}`}
+                            disabled={Boolean(actionBusy[app.id]) || !confirmExtLockByApp[app.id]}
                             onClick={() => handleReportSubmissionAndEvidence(app)}
                             className="rounded-lg bg-violet-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-violet-800 disabled:opacity-50"
                           >

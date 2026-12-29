@@ -152,6 +152,7 @@ function FirstYearOnboardingWizardContent() {
       reportedGradeValue:
         fy?.reported_grade_value ||
         (fy?.secondary_gpa != null ? String(fy.secondary_gpa) : ""),
+      canadianProvince: String(fy?.education_system_details?.province || "ON"),
       classRank: fy?.class_rank != null ? String(fy.class_rank) : "",
       classSize: fy?.class_size != null ? String(fy.class_size) : "",
       transcriptAvailability: fy?.transcript_availability || "unofficial_ready",
@@ -278,6 +279,10 @@ function FirstYearOnboardingWizardContent() {
           grading_scale_type: eState.gradingScaleType,
           grading_scale_label: eState.gradingScaleLabel,
           reported_grade_value: eState.reportedGradeValue,
+          education_system_details:
+            eState.gradingScaleType === "canadian_provincial"
+              ? { province: eState.canadianProvince || "ON" }
+              : {},
           class_rank: eState.classRank || null,
           class_size: eState.classSize || null,
           transcript_availability: eState.transcriptAvailability,
@@ -325,7 +330,13 @@ function FirstYearOnboardingWizardContent() {
       return res.valid;
     }
     if (stepNum === 2) {
-      const res = validateFirstYearEducationInput(education);
+      const res = validateFirstYearEducationInput({
+        ...education,
+        educationSystemDetails:
+          education.gradingScaleType === "canadian_provincial"
+            ? { province: education.canadianProvince || "ON" }
+            : {},
+      });
       setFieldErrors(res.fieldErrors);
       return res.valid;
     }
@@ -439,8 +450,16 @@ function FirstYearOnboardingWizardContent() {
             const next = { ...education, ...patch };
             setEducation(next);
             const p = buildPayloadForStep(2, personal, next, interests, additional);
-            if (p && validateFirstYearEducationInput(next).valid) {
-              controllerRef.current?.scheduleSave(p.sectionKey, 2, p.data);
+            const check = validateFirstYearEducationInput({
+              ...next,
+              educationSystemDetails:
+                next.gradingScaleType === "canadian_provincial"
+                  ? { province: next.canadianProvince || "ON" }
+                  : {},
+            });
+            if (check.valid) {
+              setFieldErrors({});
+              if (p) controllerRef.current?.scheduleSave(p.sectionKey, 2, p.data);
             }
           }}
         />
@@ -484,6 +503,11 @@ function FirstYearOnboardingWizardContent() {
       {currentStep === 5 && (
         <ActivitiesManager
           activities={profile.extracurriculars || []}
+          activitiesStatus={profile.activities_status || report?.activities_status || "not_specified"}
+          onChangeActivitiesStatus={(actStatus) => {
+            controllerRef.current?.scheduleSave("activities", 5, { activities_status: actStatus });
+            void controllerRef.current?.flush();
+          }}
           onAdd={async (item) => {
             await addProfileActivity(item);
             await reloadLatestFromServer();

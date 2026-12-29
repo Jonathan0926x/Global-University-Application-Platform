@@ -46,11 +46,16 @@ from app.schemas.profile import (
 )
 from app.services.country_normalization import normalize_single_country_input
 from app.services.profile_completion_engine import (
+    SCALE_NUMERIC_DEFAULT,
+    VALID_ACTIVITIES_STATUSES,
+    VALID_COURSEWORK_ENTRY_STATUSES,
     VALID_GRADING_SCALE_TYPES,
     evaluate_profile_completion,
+    extract_numeric_grade_and_scale_for_storage,
     sync_profile_completion_pct,
     validate_date_of_birth,
     validate_grade_on_original_scale,
+    validate_subject_grades,
 )
 
 router = APIRouter()
@@ -59,14 +64,6 @@ FIRST_YEAR_ONLY_SECTIONS = {"education", "academic_interests", "additional_info"
 TRANSFER_ONLY_SECTIONS = {"institutions", "academic_performance", "coursework", "intended_transfer"}
 SHARED_SECTIONS = {"personal_info", "testing", "activities", "awards"}
 ALL_ONBOARDING_SECTIONS = FIRST_YEAR_ONLY_SECTIONS | TRANSFER_ONLY_SECTIONS | SHARED_SECTIONS
-
-SCALE_NUMERIC_DEFAULT: Dict[str, float] = {
-    "scale_4": 4.0,
-    "scale_5": 5.0,
-    "scale_10": 10.0,
-    "scale_20": 20.0,
-    "percentage": 100.0,
-}
 
 
 def calculate_profile_completion(profile: StudentProfile, db: Optional[Session] = None) -> int:
@@ -352,6 +349,17 @@ def _apply_profile_patch(
         if not dob_ok:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=dob_err)
 
+    if "activities_status" in update_data and update_data["activities_status"] is not None:
+        act_st = str(update_data["activities_status"]).strip().lower()
+        if act_st not in VALID_ACTIVITIES_STATUSES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid activities_status '{act_st}'.",
+            )
+        if len(profile.extracurriculars or []) > 0 and act_st in ("no_activities", "not_specified"):
+            act_st = "has_activities"
+        update_data["activities_status"] = act_st
+
     existing_pathway = get_effective_student_pathway(db, current_user)
     if "applicant_type" in update_data and update_data["applicant_type"] is not None:
         attempted = update_data["applicant_type"].strip().lower()
@@ -523,22 +531,44 @@ def autosave_onboarding_section(
                 fy.secondary_gpa_scale = None
         if "grading_scale_label" in data:
             fy.grading_scale_label = (str(data["grading_scale_label"]).strip()[:100] or None) if data["grading_scale_label"] else None
+        if "education_system_details" in data and isinstance(data["education_system_details"], dict):
+            merged_details = dict(fy.education_system_details or {})
+            for dk, dv in data["education_system_details"].items():
+                merged_details[str(dk)[:60]] = dv
+            fy.education_system_details = merged_details
+        if "subject_grades" in data:
+            ok_sg, err_sg, cleaned_sg = validate_subject_grades(fy.grading_scale_type, data.get("subject_grades"))
+            if not ok_sg:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_sg)
+            fy.subject_grades = cleaned_sg
+        # Student self-entered grades are always recorded honestly as self_reported
+        fy.grade_verification_status = "self_reported"
+
         if "reported_grade_value" in data:
             raw_grade = str(data["reported_grade_value"]).strip()[:60] if data["reported_grade_value"] is not None else ""
             fy.reported_grade_value = raw_grade or None
-            if raw_grade and (fy.grading_scale_type or "") in SCALE_NUMERIC_DEFAULT:
-                cleaned = raw_grade.split("/")[0].replace("%", "").strip()
-                try:
-                    num_val = float(cleaned)
-                except ValueError:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail=f"Reported grade '{raw_grade}' must be numeric for {fy.grading_scale_type}.",
-                    )
-                ok_g, err_g = validate_grade_on_original_scale(fy.grading_scale_type, raw_grade, num_val)
+            if raw_grade:
+                ok_g, err_g = validate_grade_on_original_scale(
+                    fy.grading_scale_type,
+                    raw_grade,
+                    None,
+                    grading_scale_label=fy.grading_scale_label,
+                    education_system_details=fy.education_system_details,
+                )
                 if not ok_g:
                     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_g)
+                num_val, num_scale = extract_numeric_grade_and_scale_for_storage(
+                    fy.grading_scale_type,
+                    raw_grade,
+                    explicit_numeric_scale=(
+                        float(data["secondary_gpa_scale"])
+                        if data.get("secondary_gpa_scale") not in (None, "")
+                        else None
+                    ),
+                    education_system_details=fy.education_system_details,
+                )
                 fy.secondary_gpa = num_val
+                fy.secondary_gpa_scale = num_scale
             else:
                 fy.secondary_gpa = None
         if "secondary_gpa" in data and data["secondary_gpa"] is not None and data["secondary_gpa"] != "":
@@ -547,6 +577,8 @@ def autosave_onboarding_section(
                 fy.grading_scale_type or "scale_20",
                 fy.reported_grade_value,
                 num_val,
+                grading_scale_label=fy.grading_scale_label,
+                education_system_details=fy.education_system_details,
             )
             if not ok_g:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_g)
@@ -667,22 +699,43 @@ def autosave_onboarding_section(
                 tp.gpa_scale = None
         if "grading_scale_label" in data:
             tp.grading_scale_label = (str(data["grading_scale_label"]).strip()[:100] or None) if data["grading_scale_label"] else None
+        if "education_system_details" in data and isinstance(data["education_system_details"], dict):
+            merged_tr_details = dict(tp.education_system_details or {})
+            for dk, dv in data["education_system_details"].items():
+                merged_tr_details[str(dk)[:60]] = dv
+            tp.education_system_details = merged_tr_details
+        if "subject_grades" in data:
+            ok_sg, err_sg, cleaned_sg = validate_subject_grades(tp.grading_scale_type, data.get("subject_grades"))
+            if not ok_sg:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_sg)
+            tp.subject_grades = cleaned_sg
+        tp.grade_verification_status = "self_reported"
+
         if "reported_gpa_value" in data:
             raw_gpa = str(data["reported_gpa_value"]).strip()[:60] if data["reported_gpa_value"] is not None else ""
             tp.reported_gpa_value = raw_gpa or None
-            if raw_gpa and (tp.grading_scale_type or "") in SCALE_NUMERIC_DEFAULT:
-                cleaned = raw_gpa.split("/")[0].replace("%", "").strip()
-                try:
-                    num_val = float(cleaned)
-                except ValueError:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail=f"Reported GPA '{raw_gpa}' must be numeric for {tp.grading_scale_type}.",
-                    )
-                ok_g, err_g = validate_grade_on_original_scale(tp.grading_scale_type, raw_gpa, num_val)
+            if raw_gpa:
+                ok_g, err_g = validate_grade_on_original_scale(
+                    tp.grading_scale_type,
+                    raw_gpa,
+                    None,
+                    grading_scale_label=tp.grading_scale_label,
+                    education_system_details=tp.education_system_details,
+                )
                 if not ok_g:
                     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_g)
+                num_val, num_scale = extract_numeric_grade_and_scale_for_storage(
+                    tp.grading_scale_type,
+                    raw_gpa,
+                    explicit_numeric_scale=(
+                        float(data["gpa_scale"])
+                        if data.get("gpa_scale") not in (None, "")
+                        else None
+                    ),
+                    education_system_details=tp.education_system_details,
+                )
                 tp.cumulative_college_gpa = num_val
+                tp.gpa_scale = num_scale
             else:
                 tp.cumulative_college_gpa = None
         if "cumulative_college_gpa" in data and data["cumulative_college_gpa"] not in (None, ""):
@@ -691,6 +744,8 @@ def autosave_onboarding_section(
                 tp.grading_scale_type or "scale_4",
                 tp.reported_gpa_value,
                 num_val,
+                grading_scale_label=tp.grading_scale_label,
+                education_system_details=tp.education_system_details,
             )
             if not ok_g:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_g)
@@ -726,10 +781,49 @@ def autosave_onboarding_section(
 
     elif sec == "coursework":
         tp = db.query(TransferProfile).filter(TransferProfile.profile_id == profile.id).first()
-        if "import_coursework_later" in data:
-            tp.import_coursework_later = bool(data["import_coursework_later"])
+        col_enrs = [
+            e
+            for e in (profile.enrollments or [])
+            if e.enrollment_type in ("community_college", "undergraduate", "technical_college", "university")
+        ]
+        course_count = sum(len(e.courses or []) for e in col_enrs)
+
+        if "coursework_entry_status" in data and data["coursework_entry_status"]:
+            cws = str(data["coursework_entry_status"]).strip().lower()
+            if cws not in VALID_COURSEWORK_ENTRY_STATUSES:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid coursework_entry_status '{cws}'.",
+                )
+            if cws in ("completed", "partially_entered") and course_count == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Add at least one course before marking coursework completed or partially entered, or choose deferred/unavailable.",
+                )
+            tp.coursework_entry_status = cws
+            tp.import_coursework_later = cws in ("intentionally_deferred", "partially_entered")
+        elif "import_coursework_later" in data:
+            imp = bool(data["import_coursework_later"])
+            tp.import_coursework_later = imp
+            if imp:
+                tp.coursework_entry_status = "partially_entered" if course_count > 0 else "intentionally_deferred"
+            else:
+                tp.coursework_entry_status = "completed" if course_count > 0 else "not_entered"
+
         if "syllabus_status" in data and data["syllabus_status"]:
             tp.syllabus_status = str(data["syllabus_status"]).strip()[:40]
+
+    elif sec == "activities":
+        if "activities_status" in data and data["activities_status"]:
+            act_st = str(data["activities_status"]).strip().lower()
+            if act_st not in VALID_ACTIVITIES_STATUSES:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid activities_status '{act_st}'.",
+                )
+            if len(profile.extracurriculars or []) > 0 and act_st in ("no_activities", "not_specified"):
+                act_st = "has_activities"
+            profile.activities_status = act_st
 
     elif sec == "testing":
         if "testing_status" in data and data["testing_status"]:
@@ -798,6 +892,13 @@ def complete_student_onboarding(
         )
 
     now = datetime.now(timezone.utc)
+    if (
+        pathway == "first_year"
+        and len(profile.extracurriculars or []) == 0
+        and (profile.activities_status or "not_specified") == "not_specified"
+    ):
+        # Never force a First-Year student without extracurricular activities to invent them
+        profile.activities_status = "no_activities"
     profile.onboarding_status = "completed"
     profile.onboarding_completed_at = profile.onboarding_completed_at or now
     profile.onboarding_current_step = 8 if pathway == "first_year" else 9
@@ -890,6 +991,25 @@ def add_enrollment_record(
             detail=f"An institution record for '{manual_name}' already exists in your academic history.",
         )
 
+    if enrollment_in.grading_scale_type or enrollment_in.reported_gpa_value or enrollment_in.cumulative_gpa is not None:
+        enr_scale = (enrollment_in.grading_scale_type or ("scale_4" if enrollment_in.gpa_scale == 4.0 else "scale_20" if enrollment_in.gpa_scale == 20.0 else "")).strip().lower()
+        if enr_scale:
+            ok_eg, err_eg = validate_grade_on_original_scale(
+                enr_scale,
+                enrollment_in.reported_gpa_value,
+                enrollment_in.cumulative_gpa,
+                grading_scale_label="Enrollment scale" if enr_scale == "other" and enrollment_in.gpa_scale is not None else None,
+            )
+            if not ok_eg and (enrollment_in.reported_gpa_value or enrollment_in.cumulative_gpa is not None):
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_eg)
+
+    norm_gpa_scale = (
+        None
+        if (enrollment_in.grading_scale_type or "").strip().lower() in ("letter", "alevel", "other")
+        and enrollment_in.gpa_scale is None
+        else enrollment_in.gpa_scale
+    )
+
     enrollment = EnrollmentRecord(
         profile_id=profile.id,
         institution_id=enrollment_in.institution_id,
@@ -905,7 +1025,7 @@ def add_enrollment_record(
         major=enrollment_in.major,
         academic_standing=enrollment_in.academic_standing,
         cumulative_gpa=enrollment_in.cumulative_gpa,
-        gpa_scale=enrollment_in.gpa_scale,
+        gpa_scale=norm_gpa_scale,
         grading_scale_type=enrollment_in.grading_scale_type,
         reported_gpa_value=enrollment_in.reported_gpa_value,
         total_credits_attempted=enrollment_in.total_credits_attempted,
@@ -1021,6 +1141,9 @@ def add_course_record(
     )
     db.add(course)
     db.flush()
+    tp = db.query(TransferProfile).filter(TransferProfile.profile_id == profile.id).first()
+    if tp:
+        tp.coursework_entry_status = "partially_entered" if tp.import_coursework_later else "completed"
     _bump_section_and_version(profile, "coursework")
     sync_profile_completion_pct(db, profile, user=current_user)
     db.commit()
@@ -1069,6 +1192,16 @@ def delete_course_record(
 
     db.delete(course)
     db.flush()
+    tp = db.query(TransferProfile).filter(TransferProfile.profile_id == profile.id).first()
+    if tp:
+        rem_courses = (
+            db.query(Course)
+            .join(EnrollmentRecord, EnrollmentRecord.id == Course.enrollment_id)
+            .filter(EnrollmentRecord.profile_id == profile.id)
+            .count()
+        )
+        if rem_courses == 0 and tp.coursework_entry_status in ("completed", "partially_entered"):
+            tp.coursework_entry_status = "intentionally_deferred" if tp.import_coursework_later else "not_entered"
     _bump_section_and_version(profile, "coursework")
     sync_profile_completion_pct(db, profile, user=current_user)
     db.commit()
@@ -1118,6 +1251,7 @@ def add_extracurricular_activity(
     )
     db.add(act)
     db.flush()
+    profile.activities_status = "has_activities"
     _bump_section_and_version(profile, "activities")
     sync_profile_completion_pct(db, profile, user=current_user)
     db.commit()
@@ -1190,6 +1324,9 @@ def delete_extracurricular_activity(
 
     db.delete(act)
     db.flush()
+    rem_acts = db.query(ExtracurricularActivity).filter(ExtracurricularActivity.profile_id == profile.id).count()
+    if rem_acts == 0 and profile.activities_status == "has_activities":
+        profile.activities_status = "not_specified"
     _bump_section_and_version(profile, "activities")
     sync_profile_completion_pct(db, profile, user=current_user)
     db.commit()

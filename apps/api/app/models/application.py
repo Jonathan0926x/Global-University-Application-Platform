@@ -83,6 +83,7 @@ class Application(Base):
     profile_snapshot_version = Column(Integer, nullable=True)
     profile_snapshot_approved_at = Column(DateTime(timezone=True), nullable=True)
     profile_snapshot_locked = Column(Boolean, default=False, nullable=False)
+    profile_snapshot_history = Column(JSONB, default=list, nullable=False)
     student_confirmed_review_at = Column(DateTime(timezone=True), nullable=True)
     student_submission_consent_at = Column(DateTime(timezone=True), nullable=True)
     submission_method = Column(String(60), nullable=True)
