@@ -271,6 +271,16 @@ export function ApplicationDocumentChecklistPanel({
             </div>
           )}
 
+          {!checklist.uploads_enabled && checklist.upload_guard_notice && (
+            <div
+              data-testid={`doc-upload-guard-notice-${applicationId}`}
+              className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 text-[11px] text-zinc-700 flex items-start gap-2"
+            >
+              <Lock className="h-3.5 w-3.5 text-zinc-600 shrink-0 mt-0.5" />
+              <span>{checklist.upload_guard_notice}</span>
+            </div>
+          )}
+
           {feedback && (
             <div
               role="status"

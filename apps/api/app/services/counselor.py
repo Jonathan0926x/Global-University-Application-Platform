@@ -662,7 +662,7 @@ class MultilingualCounselorService:
                 sch_count = db.query(ScholarshipProgram).filter(ScholarshipProgram.institution_id == inst.id, ScholarshipProgram.is_current == True).count()
                 if sch_count == 0:
                     missing_or_conflicting.append(
-                        f"No verified institutional scholarship policy is indexed yet for {inst.official_name} (especially for international aid eligibility)."
+                        f"Institutional scholarship policy is not yet verified in UniGlobe for {inst.official_name} (especially for transfer and international aid eligibility)."
                     )
 
         # 2b. Student-level scholarship eligibility & external portal routing intelligence (Workstream 6)

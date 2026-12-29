@@ -1957,3 +1957,78 @@ test("Milestone 1 QA Remediation: 8 international grading systems, 0-activity di
   assert.equal(builderSrc.includes("confirm-external-lock-checkbox"), true);
   assert.equal(builderSrc.includes("confirm_snapshot_lock: true"), true);
 });
+
+test("Milestone 3 University Requirements Intelligence & Readiness UI: en-US/fr-FR/ht-HT localization parity, API wiring, non-probability/non-submission disclaimers, and RBAC gates", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { MVP_TRANSLATIONS } = await import("./i18n/mvp-translations.ts");
+
+  const srcRoot = path.resolve(import.meta.dirname, "..");
+
+  // 1. Complete en-US, fr-FR, and ht-HT translation parity for every Milestone 3 key (`m3.*`)
+  const m3Keys = Object.keys(MVP_TRANSLATIONS).filter((k) => k.startsWith("m3."));
+  assert.ok(m3Keys.length >= 45, `Expected >= 45 m3.* translation keys, found ${m3Keys.length}`);
+  for (const key of m3Keys) {
+    const entry = MVP_TRANSLATIONS[key];
+    for (const locale of ["en-US", "fr-FR", "ht-HT"]) {
+      const val = (entry?.[locale] || "").trim();
+      assert.ok(val.length > 0, `Missing '${locale}' translation for Milestone 3 key '${key}'`);
+      assert.notEqual(val, key, `Raw translation key leaked for '${key}' (${locale})`);
+    }
+  }
+
+  // 2. Verify all 6 readiness statuses & all 7 verification statuses have localized EN/FR/HT entries
+  for (const status of [
+    "not_started",
+    "needs_attention",
+    "in_progress",
+    "nearly_ready",
+    "ready_for_review",
+    "requirements_unavailable",
+  ]) {
+    assert.ok(MVP_TRANSLATIONS[`m3.status.${status}`]?.["ht-HT"]);
+  }
+  for (const verif of [
+    "verified_official",
+    "official_source_unreviewed",
+    "secondary_source",
+    "unverified",
+    "conflicting_information",
+    "expired",
+    "rejected",
+  ]) {
+    assert.ok(MVP_TRANSLATIONS[`m3.verif.${verif}`]?.["fr-FR"]);
+  }
+
+  // 3. Verify `/applications/[applicationId]/requirements` and `/admin/university-requirements` pages exist and include mandatory safeguards
+  const studentReqSrc = fs.readFileSync(
+    path.join(srcRoot, "app/applications/[applicationId]/requirements/page.tsx"),
+    "utf8"
+  );
+  const adminReqSrc = fs.readFileSync(
+    path.join(srcRoot, "app/admin/university-requirements/page.tsx"),
+    "utf8"
+  );
+  const appsSrc = fs.readFileSync(path.join(srcRoot, "app/applications/page.tsx"), "utf8");
+  const builderSrc = fs.readFileSync(
+    path.join(srcRoot, "app/applications/[applicationId]/builder/page.tsx"),
+    "utf8"
+  );
+
+  assert.equal(studentReqSrc.includes("application-readiness-card"), true);
+  assert.equal(studentReqSrc.includes("international-qualification-card"), true);
+  assert.equal(studentReqSrc.includes("preserved-original-grade"), true);
+  assert.equal(studentReqSrc.includes("deferred-coursework-banner"), true);
+  assert.equal(studentReqSrc.includes("partial-evaluation-warning"), true);
+  assert.equal(studentReqSrc.includes("m3.readiness.disclaimer_prob"), true);
+  assert.equal(studentReqSrc.includes("m3.readiness.disclaimer_submit"), true);
+
+  assert.equal(adminReqSrc.includes("kpi-total-catalog"), true);
+  assert.equal(adminReqSrc.includes("kpi-researched-institutions"), true);
+  assert.equal(adminReqSrc.includes("kpi-verified-institutions"), true);
+  assert.equal(adminReqSrc.includes("admin-req-forbidden-alert"), true);
+
+  // Workspace integration links
+  assert.equal(appsSrc.includes("/requirements"), true);
+  assert.equal(builderSrc.includes("builder-open-requirements-link"), true);
+});

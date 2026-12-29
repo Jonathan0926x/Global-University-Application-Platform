@@ -15,11 +15,15 @@ from app.models.provenance import DataProvenance
 from app.models.requirements import (
     CountryQualification,
     Deadline,
+    InstitutionApplicationFee,
     InstitutionRequirement,
     RequirementCondition,
+    RequirementSource,
     RequirementTemplate,
+    normalize_requirement_verification_status,
 )
 from app.ingestion.countries_seed import ensure_country_exists
+from app.services.application_requirements_engine import infer_canonical_requirement_category
 
 
 VERIFIED_AT = datetime(2026, 11, 24, 18, 0, 0, tzinfo=timezone.utc)
@@ -354,6 +358,102 @@ REQUIREMENT_TEMPLATES: List[Dict[str, Any]] = [
         "profile_source_table": None,
         "profile_source_filter": {},
     },
+    {
+        "template_key": "supplemental_essay:short_questions",
+        "requirement_type": "personal_statement",
+        "requirement_subtype": "supplemental_essay",
+        "display_name": "University Supplemental Essays & Short-Answer Questions",
+        "description": "Institution-specific supplemental writing prompts required in addition to the main personal statement.",
+        "category": "document",
+        "default_importance": "required",
+        "can_be_satisfied_from_profile": True,
+        "profile_source_table": "student_essays",
+        "profile_source_filter": {"essay_type": ["supplemental", "why_major", "why_university"]},
+    },
+    {
+        "template_key": "counselor_recommendation:school_report",
+        "requirement_type": "recommendation_letter",
+        "requirement_subtype": "counselor",
+        "display_name": "Secondary School Report & Counselor Recommendation",
+        "description": "Official school profile, secondary school report, and guidance counselor evaluation.",
+        "category": "document",
+        "default_importance": "required",
+        "can_be_satisfied_from_profile": True,
+        "profile_source_table": "application_recommendations",
+        "profile_source_filter": {"role": "counselor"},
+    },
+    {
+        "template_key": "teacher_recommendation:academic_eval",
+        "requirement_type": "recommendation_letter",
+        "requirement_subtype": "teacher",
+        "display_name": "Academic Teacher Recommendation(s)",
+        "description": "Evaluations from core academic subject teachers who instructed the applicant.",
+        "category": "document",
+        "default_importance": "required",
+        "can_be_satisfied_from_profile": True,
+        "profile_source_table": "application_recommendations",
+        "profile_source_filter": {"role": "teacher"},
+    },
+    {
+        "template_key": "extracurricular_activities:holistic_list",
+        "requirement_type": "extracurricular_activities",
+        "requirement_subtype": "activities_list",
+        "display_name": "Extracurricular, Community, Family, or Work Activities Profile",
+        "description": "Holistic record of extracurricular, leadership, work, or family responsibilities (or explicit declaration of none).",
+        "category": "academic",
+        "default_importance": "optional",
+        "can_be_satisfied_from_profile": True,
+        "profile_source_table": "extracurricular_activities",
+        "profile_source_filter": {},
+    },
+    {
+        "template_key": "resume_cv:academic_resume",
+        "requirement_type": "resume_or_cv",
+        "requirement_subtype": "cv",
+        "display_name": "Academic Résumé or Curriculum Vitae (CV)",
+        "description": "Structured chronological résumé or CV detailing academic, work, and gap-year history.",
+        "category": "document",
+        "default_importance": "optional",
+        "can_be_satisfied_from_profile": True,
+        "profile_source_table": "documents",
+        "profile_source_filter": {"document_category": ["resume", "cv"]},
+    },
+    {
+        "template_key": "portfolio:creative_audition",
+        "requirement_type": "portfolio",
+        "requirement_subtype": "creative_portfolio",
+        "display_name": "Creative Portfolio or Performance Audition",
+        "description": "Required or optional creative arts, architecture, design, or music portfolio/audition.",
+        "category": "document",
+        "default_importance": "conditional",
+        "can_be_satisfied_from_profile": True,
+        "profile_source_table": "documents",
+        "profile_source_filter": {"document_category": ["portfolio", "writing_sample"]},
+    },
+    {
+        "template_key": "interview:admissions_interview",
+        "requirement_type": "interview",
+        "requirement_subtype": "shortlisted_interview",
+        "display_name": "Admissions Interview (Shortlisted / Alumni / Faculty)",
+        "description": "Oral or remote admissions interview conducted according to institutional policy.",
+        "category": "exam",
+        "default_importance": "conditional",
+        "can_be_satisfied_from_profile": False,
+        "profile_source_table": None,
+        "profile_source_filter": {},
+    },
+    {
+        "template_key": "scholarship_documentation:aid_dossier",
+        "requirement_type": "scholarship_documentation",
+        "requirement_subtype": "scholarship_dossier",
+        "display_name": "Institutional Scholarship & Financial Aid Supporting Dossier",
+        "description": "Supplemental financial or merit scholarship supporting documents when applying for institutional aid.",
+        "category": "financial",
+        "default_importance": "optional",
+        "can_be_satisfied_from_profile": True,
+        "profile_source_table": "documents",
+        "profile_source_filter": {"document_category": ["scholarship_document", "financial_statement"]},
+    },
 ]
 
 
@@ -482,7 +582,113 @@ COUNTRY_QUALIFICATIONS: List[Dict[str, Any]] = [
         "source_name": "The University of Tokyo / JASSO",
         "source_url": "https://www.u-tokyo.ac.jp/en/prospective-students/undergraduate_admissions.html",
     },
+    {
+        "country_code": "GB",
+        "system_code": "GB",
+        "qualification_name": "UK GCSE, AS-Levels, A-Levels & BTEC Level 3 Extended Diploma",
+        "qualification_type": "secondary_diploma",
+        "grading_scale": "GCSE 9–1 / A*–G; AS & A-Levels A*–E; BTEC D*D*D*–PPP",
+        "passing_threshold": "Course-specific GCSE Maths/English + 3 A-Levels or BTEC National Level 3",
+        "equivalency_notes": "Preserves separate GCSE, AS-level, A-level, and BTEC subject records without synthetic US GPA conversion.",
+        "recognition_rules": {"central_portal": "UCAS", "supports_btec": True, "supports_as_levels": True},
+        "education_stages": ["GCSE", "AS-levels", "A-levels", "BTEC"],
+        "grading_details": {"gcse_scale": "9-1 / A*-G", "alevel_scale": "A*-E", "btec_scale": "D*-P"},
+        "requires_manual_institutional_evaluation": False,
+        "source_name": "UCAS Qualifications Guide",
+        "source_url": "https://www.ucas.com/undergraduate/what-and-where-study/entry-requirements",
+    },
+    {
+        "country_code": "CA",
+        "system_code": "CA-QC",
+        "qualification_name": "Québec DES & Diplôme d'études collégiales (CEGEP DEC / Cote R)",
+        "qualification_type": "transfer_credential",
+        "grading_scale": "0–100% percentage + Cote de rendement au collégial (Cote R / R-Score)",
+        "passing_threshold": "60% course pass; competitive university programs evaluate Cote R by discipline",
+        "equivalency_notes": "Two-year pre-university CEGEP DEC grants direct entry into 3-year Quebec bachelor's programs (90 credits) or advanced standing elsewhere in Canada.",
+        "recognition_rules": {"province": "QC", "grants_advanced_standing": True},
+        "education_stages": ["Secondaire (DES)", "Cégep Year 1", "Cégep Year 2 (DEC)", "Cote R"],
+        "grading_details": {"percentage_pass": 60, "uses_cote_r": True},
+        "requires_manual_institutional_evaluation": False,
+        "source_name": "Université de Montréal & McGill Quebec CEGEP Admissions",
+        "source_url": "https://admission.umontreal.ca/",
+    },
+    {
+        "country_code": "CH",
+        "system_code": "IB",
+        "qualification_name": "International Baccalaureate (IB) Diploma Programme (HL / SL / EE / TOK)",
+        "qualification_type": "secondary_diploma",
+        "grading_scale": "1–7 integer points per HL/SL subject + up to 3 EE/TOK core points (0–45 total)",
+        "passing_threshold": "24+ points with TOK/EE/CAS completion (selective universities typically 36–42+)",
+        "equivalency_notes": "Evaluated directly on 1–7 subject scores (3–4 HL + 2–3 SL) and 0–45 total diploma score without fabricating a 4.0 GPA.",
+        "recognition_rules": {"hl_subjects_min": 3, "sl_subjects_typical": 3, "max_total_points": 45, "core_points_max": 3},
+        "education_stages": [
+            "IB Diploma",
+            "Higher Level (HL) subjects",
+            "Standard Level (SL) subjects",
+            "Individual subject scores (1–7)",
+            "Extended Essay (EE)",
+            "Theory of Knowledge (TOK)",
+            "Total diploma score (0–45)",
+        ],
+        "grading_details": {"subject_min": 1, "subject_max": 7, "diploma_min": 0, "diploma_max": 45},
+        "requires_manual_institutional_evaluation": False,
+        "source_name": "International Baccalaureate Organization (IBO)",
+        "source_url": "https://www.ibo.org/programmes/diploma-programme/assessment-and-exams/",
+    },
 ]
+
+STAGE_ENRICHMENTS_BY_COUNTRY: Dict[str, Dict[str, Any]] = {
+    "HT": {
+        "system_code": "HT",
+        "education_stages": [
+            "Lycée",
+            "Première (NSIII / Rhéto)",
+            "Terminale (NSIV / Philo)",
+            "Baccalauréat (MENFP)",
+            "Subject-level grades (0–20)",
+        ],
+        "grading_details": {"scale_min": 0, "scale_max": 20, "passing_mark": 10, "preserves_subject_coefficients": True},
+        "requires_manual_institutional_evaluation": True,
+    },
+    "FR": {
+        "system_code": "FR",
+        "education_stages": [
+            "Collège",
+            "Lycée",
+            "Seconde",
+            "Première",
+            "Terminale",
+            "Baccalauréat",
+            "French 0–20 grading scale",
+        ],
+        "grading_details": {"scale_min": 0, "scale_max": 20, "passing_mark": 10, "mentions": ["Passable (10+)", "Assez Bien (12+)", "Bien (14+)", "Très Bien (16+)"]},
+        "requires_manual_institutional_evaluation": False,
+    },
+    "GB": {
+        "system_code": "GB",
+        "education_stages": ["GCSE", "AS-levels", "A-levels", "BTEC"],
+        "grading_details": {"alevel_grades": ["A*", "A", "B", "C", "D", "E"]},
+        "requires_manual_institutional_evaluation": False,
+    },
+    "US": {
+        "system_code": "US",
+        "education_stages": ["High school diploma", "GPA (0.0–4.0 / weighted)", "AP courses", "Dual enrollment"],
+        "grading_details": {"gpa_scale": 4.0, "supports_ap": True, "supports_dual_enrollment": True},
+        "requires_manual_institutional_evaluation": False,
+    },
+    "CA": {
+        "system_code": "CA",
+        "education_stages": [
+            "Ontario (OSSD)",
+            "Quebec (DES & CEGEP DEC)",
+            "British Columbia (Dogwood Diploma)",
+            "Alberta (High School Diploma)",
+            "Other provincial systems",
+        ],
+        "grading_details": {"scale": "0–100% provincial percentage / Cote R"},
+        "requires_manual_institutional_evaluation": False,
+    },
+}
 
 
 # ---------------------------------------------------------------------------
@@ -517,24 +723,152 @@ def _upsert_template(db: Session, item: Dict[str, Any]) -> RequirementTemplate:
 
 
 def _upsert_country_qual(db: Session, item: Dict[str, Any]) -> bool:
-    ensure_country_exists(db, item["country_code"])
+    cc = item["country_code"]
+    ensure_country_exists(db, cc)
+    enrich = STAGE_ENRICHMENTS_BY_COUNTRY.get(cc, {})
+    payload = dict(item)
+    payload.setdefault("system_code", enrich.get("system_code", cc))
+    payload.setdefault("education_stages", enrich.get("education_stages", []))
+    payload.setdefault("grading_details", enrich.get("grading_details", {}))
+    payload.setdefault(
+        "requires_manual_institutional_evaluation",
+        enrich.get("requires_manual_institutional_evaluation", False),
+    )
+
     existing = (
         db.query(CountryQualification)
         .filter(
-            CountryQualification.country_code == item["country_code"],
-            CountryQualification.qualification_name == item["qualification_name"],
+            CountryQualification.country_code == cc,
+            CountryQualification.qualification_name == payload["qualification_name"],
+        )
+        .first()
+    )
+    if existing:
+        if not existing.system_code:
+            existing.system_code = payload["system_code"]
+        if not existing.education_stages and payload["education_stages"]:
+            existing.education_stages = payload["education_stages"]
+        if not existing.grading_details and payload["grading_details"]:
+            existing.grading_details = payload["grading_details"]
+        existing.requires_manual_institutional_evaluation = bool(
+            payload["requires_manual_institutional_evaluation"]
+        )
+        existing.verification_status = normalize_requirement_verification_status(existing.verification_status)
+        return False
+
+    db.add(
+        CountryQualification(
+            **payload,
+            verified_at=VERIFIED_AT,
+            verification_status="verified_official",
+        )
+    )
+    return True
+
+
+def _upsert_source(
+    db: Session,
+    *,
+    inst: Optional[Institution],
+    source_title: str,
+    official_source_url: str,
+    publishing_institution: Optional[str] = None,
+    evidence_summary: Optional[str] = None,
+    source_type: str = "official_website",
+    verification_status: str = "verified_official",
+) -> RequirementSource:
+    norm_status = normalize_requirement_verification_status(verification_status)
+    pub = publishing_institution or source_title
+    qry = db.query(RequirementSource).filter(
+        RequirementSource.official_source_url == official_source_url,
+        RequirementSource.source_title == source_title,
+    )
+    if inst is not None:
+        qry = qry.filter(RequirementSource.institution_id == inst.id)
+    existing = qry.first()
+    if existing:
+        if evidence_summary and not existing.evidence_summary:
+            existing.evidence_summary = evidence_summary
+        return existing
+
+    src = RequirementSource(
+        institution_id=inst.id if inst else None,
+        country_code=(inst.country_code or "").strip()[:2] if inst and inst.country_code else None,
+        source_title=source_title[:400],
+        official_source_url=official_source_url,
+        publishing_institution=pub[:300],
+        evidence_summary=evidence_summary,
+        source_type=source_type,
+        verification_status=norm_status,
+        retrieved_at=VERIFIED_AT,
+        verified_at=VERIFIED_AT if norm_status == "verified_official" else None,
+        reviewer_name="UniGlobe Admissions Research & Verification Team" if norm_status == "verified_official" else None,
+        is_active=True,
+    )
+    db.add(src)
+    db.flush()
+    return src
+
+
+def _upsert_application_fee(
+    db: Session,
+    inst: Institution,
+    spec: Dict[str, Any],
+) -> bool:
+    pathway = spec.get("applicant_pathway", "all")
+    classification = spec.get("applicant_classification", "all")
+    year = spec.get("academic_year", CYCLE_2026_2027)
+    existing = (
+        db.query(InstitutionApplicationFee)
+        .filter(
+            InstitutionApplicationFee.institution_id == inst.id,
+            InstitutionApplicationFee.applicant_pathway == pathway,
+            InstitutionApplicationFee.applicant_classification == classification,
+            InstitutionApplicationFee.academic_year == year,
+            InstitutionApplicationFee.program_name_filter == spec.get("program_name"),
         )
         .first()
     )
     if existing:
         return False
-    db.add(
-        CountryQualification(
-            **item,
-            verified_at=VERIFIED_AT,
-            verification_status="verified",
-        )
+
+    norm_status = normalize_requirement_verification_status(spec.get("verification_status", "verified_official"))
+    src = _upsert_source(
+        db,
+        inst=inst,
+        source_title=spec["source_title"],
+        official_source_url=spec["official_source_url"],
+        publishing_institution=spec.get("publishing_institution") or inst.official_name,
+        evidence_summary=spec.get("evidence_summary"),
+        verification_status=norm_status,
     )
+    fee = InstitutionApplicationFee(
+        institution_id=inst.id,
+        country_code=(inst.country_code or "").strip()[:2] or None,
+        applicant_pathway=pathway,
+        applicant_classification=classification,
+        degree_level=spec.get("degree_level", "undergraduate"),
+        program_name_filter=spec.get("program_name"),
+        academic_year=year,
+        intake_term=spec.get("intake_term"),
+        application_cycle=spec.get("application_cycle"),
+        fee_amount=spec.get("fee_amount"),
+        fee_currency=spec.get("fee_currency"),
+        is_free_application=bool(spec.get("is_free_application", False)),
+        fee_waiver_available=spec.get("fee_waiver_available"),
+        fee_waiver_eligibility_notes=spec.get("fee_waiver_eligibility_notes"),
+        payment_notes=spec.get("payment_notes"),
+        source_id=src.id,
+        official_source_url=spec["official_source_url"],
+        source_title=spec["source_title"],
+        publishing_institution=spec.get("publishing_institution") or inst.official_name,
+        verification_status=norm_status,
+        retrieved_at=VERIFIED_AT,
+        verified_at=VERIFIED_AT if norm_status == "verified_official" else None,
+        reviewer_name="UniGlobe Admissions Research & Verification Team" if norm_status == "verified_official" else None,
+        is_current=True,
+    )
+    db.add(fee)
     return True
 
 
@@ -545,6 +879,18 @@ def _upsert_requirement(
     spec: Dict[str, Any],
 ) -> tuple[InstitutionRequirement, bool]:
     tpl = templates[spec["template"]]
+    norm_status = normalize_requirement_verification_status(spec.get("verification_status", "verified_official"))
+    src = _upsert_source(
+        db,
+        inst=inst,
+        source_title=spec["source_name"],
+        official_source_url=spec["source_url"],
+        publishing_institution=spec.get("publishing_institution") or inst.official_name,
+        evidence_summary=spec.get("evidence_summary") or spec.get("notes"),
+        source_type=spec.get("source_type", "official_website"),
+        verification_status=norm_status,
+    )
+
     existing = (
         db.query(InstitutionRequirement)
         .filter(
@@ -557,34 +903,98 @@ def _upsert_requirement(
         .first()
     )
     if existing:
+        if not existing.source_id:
+            existing.source_id = src.id
+        if not existing.country_code and inst.country_code:
+            existing.country_code = inst.country_code.strip()[:2]
+        if not existing.retrieved_at:
+            existing.retrieved_at = existing.verified_at or VERIFIED_AT
+        inferred_cat = spec.get("requirement_category") or infer_canonical_requirement_category(existing, tpl)
+        if not existing.requirement_category or existing.requirement_category == "additional_institution_specific":
+            existing.requirement_category = inferred_cat
+        if existing.verification_status == "verified":
+            existing.verification_status = "verified_official"
+        if existing.fee_amount is not None and existing.fee_currency:
+            _upsert_application_fee(
+                db,
+                inst,
+                {
+                    "applicant_pathway": existing.applicant_type,
+                    "academic_year": existing.academic_year,
+                    "fee_amount": float(existing.fee_amount),
+                    "fee_currency": existing.fee_currency.strip(),
+                    "fee_waiver_available": existing.fee_waiver_available,
+                    "fee_waiver_eligibility_notes": existing.institution_specific_notes,
+                    "official_source_url": existing.source_url,
+                    "source_title": existing.source_name,
+                    "publishing_institution": inst.official_name,
+                    "verification_status": existing.verification_status,
+                },
+            )
         return existing, False
 
     req = InstitutionRequirement(
         institution_id=inst.id,
+        country_code=(inst.country_code or "").strip()[:2] or None,
         program_name_filter=spec.get("program_name"),
         cip_code=spec.get("cip_code"),
         requirement_template_id=tpl.id,
+        requirement_category=spec.get("requirement_category", "additional_institution_specific"),
+        degree_level=spec.get("degree_level", "undergraduate"),
+        degree_name=spec.get("degree_name"),
         applicant_type=spec["applicant_type"],
+        applicant_classification=spec.get("applicant_classification", "all"),
         importance=spec.get("importance", "required"),
         title_override=spec.get("title"),
+        description_override=spec.get("description_override"),
         institution_specific_notes=spec.get("notes"),
+        evidence_summary=spec.get("evidence_summary") or spec.get("notes"),
         quantity=spec.get("quantity", 1),
         minimum_value=spec.get("min_val"),
         maximum_value=spec.get("max_val"),
         fee_amount=spec.get("fee_amount"),
         fee_currency=spec.get("fee_currency"),
         fee_waiver_available=spec.get("fee_waiver"),
+        fee_waiver_eligibility_notes=spec.get("fee_waiver_notes"),
         academic_year=spec.get("academic_year", CYCLE_2026_2027),
+        intake_term=spec.get("intake_term"),
+        application_cycle=spec.get("application_cycle"),
         is_current=True,
+        rule_config=spec.get("rule_config") or {},
+        source_id=src.id,
         source_name=spec["source_name"],
         source_type=spec.get("source_type", "official_website"),
         source_url=spec["source_url"],
-        verified_at=VERIFIED_AT,
-        confidence_level=spec.get("confidence_level", "verified"),
-        verification_status=spec.get("verification_status", "verified"),
+        retrieved_at=VERIFIED_AT,
+        verified_at=VERIFIED_AT if norm_status == "verified_official" else None,
+        reviewer_name="UniGlobe Admissions Research & Verification Team" if norm_status == "verified_official" else None,
+        confidence_level=spec.get("confidence_level", "verified" if norm_status == "verified_official" else "pending_review"),
+        verification_status=norm_status,
     )
+    if req.requirement_category == "additional_institution_specific" and not spec.get("requirement_category"):
+        req.requirement_category = infer_canonical_requirement_category(req, tpl)
+
     db.add(req)
     db.flush()
+
+    if req.fee_amount is not None and req.fee_currency:
+        _upsert_application_fee(
+            db,
+            inst,
+            {
+                "applicant_pathway": req.applicant_type,
+                "applicant_classification": req.applicant_classification,
+                "academic_year": req.academic_year,
+                "fee_amount": float(req.fee_amount),
+                "fee_currency": req.fee_currency.strip(),
+                "fee_waiver_available": req.fee_waiver_available,
+                "fee_waiver_eligibility_notes": req.fee_waiver_eligibility_notes or req.institution_specific_notes,
+                "official_source_url": req.source_url,
+                "source_title": req.source_name,
+                "publishing_institution": inst.official_name,
+                "verification_status": norm_status,
+            },
+        )
 
     for cond in spec.get("conditions", []):
         db.add(
@@ -608,7 +1018,7 @@ def _upsert_requirement(
             source_name=spec["source_name"],
             collection_method="official_html",
             retrieved_at=VERIFIED_AT,
-            verified_at=VERIFIED_AT,
+            verified_at=VERIFIED_AT if norm_status == "verified_official" else None,
             academic_year=spec.get("academic_year", CYCLE_2026_2027),
             confidence_level=spec.get("confidence_level", "verified"),
             is_current=True,
@@ -622,6 +1032,16 @@ def _upsert_deadline(
     inst: Institution,
     spec: Dict[str, Any],
 ) -> bool:
+    norm_status = normalize_requirement_verification_status(spec.get("verification_status", "verified_official"))
+    src = _upsert_source(
+        db,
+        inst=inst,
+        source_title=spec["source_name"],
+        official_source_url=spec["source_url"],
+        publishing_institution=inst.official_name,
+        evidence_summary=spec.get("notes"),
+        verification_status=norm_status,
+    )
     existing = (
         db.query(Deadline)
         .filter(
@@ -634,14 +1054,25 @@ def _upsert_deadline(
         .first()
     )
     if existing:
+        if not existing.source_id:
+            existing.source_id = src.id
+        if existing.verification_status == "verified":
+            existing.verification_status = "verified_official"
+        if not existing.retrieved_at:
+            existing.retrieved_at = existing.verified_at or VERIFIED_AT
         return False
 
     dl = Deadline(
         institution_id=inst.id,
         program_name_filter=spec.get("program_name"),
         applicant_type=spec["applicant_type"],
+        applicant_classification=spec.get("applicant_classification", "all"),
+        degree_level=spec.get("degree_level", "undergraduate"),
         deadline_type=spec["deadline_type"],
         intake_term=spec["intake_term"],
+        intake_date=spec.get("intake_date"),
+        application_cycle=spec.get("application_cycle"),
+        is_rolling=bool(spec.get("is_rolling", spec["deadline_type"] == "rolling")),
         deadline_date=spec.get("deadline_date"),
         deadline_time=spec.get("deadline_time"),
         timezone=spec.get("timezone"),
@@ -650,11 +1081,14 @@ def _upsert_deadline(
         academic_year=spec.get("academic_year", CYCLE_2026_2027),
         is_current=True,
         notes=spec.get("notes"),
+        source_id=src.id,
         source_name=spec["source_name"],
         source_url=spec["source_url"],
-        verified_at=VERIFIED_AT,
-        verification_status="verified",
-        confidence_level="verified",
+        retrieved_at=VERIFIED_AT,
+        verified_at=VERIFIED_AT if norm_status == "verified_official" else None,
+        reviewer_name="UniGlobe Admissions Research & Verification Team" if norm_status == "verified_official" else None,
+        verification_status=norm_status,
+        confidence_level="verified" if norm_status == "verified_official" else "pending_review",
     )
     db.add(dl)
     db.flush()
@@ -667,7 +1101,7 @@ def _upsert_deadline(
             source_name=spec["source_name"],
             collection_method="official_html",
             retrieved_at=VERIFIED_AT,
-            verified_at=VERIFIED_AT,
+            verified_at=VERIFIED_AT if norm_status == "verified_official" else None,
             academic_year=spec.get("academic_year", CYCLE_2026_2027),
             confidence_level="verified",
             is_current=True,
@@ -1158,6 +1592,174 @@ def _build_verified_catalog() -> List[Dict[str, Any]]:
                 {"template": "secondary_qualification:national_diploma", "applicant_type": "first_year", "notes": "12 years of schooling completed (or IB/A-Levels/SAT/ACT for English-taught PEAK tracks).", "source_name": "University of Tokyo", "source_url": "https://www.u-tokyo.ac.jp/en/prospective-students/undergraduate_admissions.html"},
                 {"template": "language_proficiency:japanese_n1", "applicant_type": "first_year", "importance": "conditional", "title": "EJU + JLPT N1 (Japanese-Taught Tracks)", "min_val": "EJU + JLPT N1", "notes": "Mandatory for standard Japanese-taught faculties; not required for English-taught interdisciplinary PEAK tracks.", "source_name": "University of Tokyo", "source_url": "https://www.u-tokyo.ac.jp/en/prospective-students/undergraduate_admissions.html"},
                 {"template": "english_proficiency:toefl_ielts_det", "applicant_type": "first_year", "importance": "conditional", "title": "TOEFL iBT / IELTS (English-Taught PEAK Track)", "min_val": "TOEFL / IELTS required if non-native", "conditions": intl_english_cond, "source_name": "University of Tokyo PEAK", "source_url": "https://www.u-tokyo.ac.jp/en/prospective-students/undergraduate_admissions.html"},
+            ],
+            "deadlines": [],
+        },
+
+        # ------------------------------------------------------------------
+        # 22. Harvard University (US - IPEDS 166027) — First-Year & Transfer
+        # ------------------------------------------------------------------
+        {
+            "ipeds_unit_id": "166027",
+            "portal_urls": {
+                "admissions_website": "https://college.harvard.edu/admissions",
+                "application_portal_url": "https://college.harvard.edu/admissions/apply",
+            },
+            "requirements": [
+                {"template": "official_transcript:high_school", "requirement_category": "high_school_transcripts", "applicant_type": "first_year", "title": "Official Secondary School Transcript & Midyear Report", "notes": "Submitted with the Secondary School Report; international transcripts evaluated in native grading context.", "source_name": "Harvard College First-Year Admissions", "source_url": "https://college.harvard.edu/admissions/apply/first-year-applicants"},
+                {"template": "standardized_test:sat_act", "requirement_category": "standardized_examinations", "applicant_type": "all", "importance": "required", "title": "SAT or ACT Standardized Testing (Required)", "notes": "Harvard requires SAT or ACT scores for First-Year and Transfer applicants (AP/IB/A-Levels/National Leaving Exams accepted only in exceptional cases where SAT/ACT is inaccessible).", "source_name": "Harvard College Application Requirements", "source_url": "https://college.harvard.edu/admissions/apply/application-requirements"},
+                {"template": "personal_statement:essay", "requirement_category": "personal_statements", "applicant_type": "all", "quantity": 1, "title": "Common Application Personal Essay", "source_name": "Harvard College Admissions", "source_url": "https://college.harvard.edu/admissions/apply/application-requirements"},
+                {"template": "supplemental_essay:short_questions", "requirement_category": "supplemental_essays", "applicant_type": "first_year", "quantity": 5, "title": "Harvard College Short-Answer Supplement Questions (5 required, 150 words each)", "source_name": "Harvard College First-Year Admissions", "source_url": "https://college.harvard.edu/admissions/apply/first-year-applicants"},
+                {"template": "counselor_recommendation:school_report", "requirement_category": "counselor_recommendations", "applicant_type": "first_year", "quantity": 1, "title": "Secondary School Report & Counselor Letter", "source_name": "Harvard College Application Requirements", "source_url": "https://college.harvard.edu/admissions/apply/application-requirements"},
+                {"template": "teacher_recommendation:academic_eval", "requirement_category": "teacher_recommendations", "applicant_type": "first_year", "quantity": 2, "title": "Two Academic Teacher Evaluations", "source_name": "Harvard College Application Requirements", "source_url": "https://college.harvard.edu/admissions/apply/application-requirements"},
+                {"template": "extracurricular_activities:holistic_list", "requirement_category": "extracurricular_activities", "applicant_type": "first_year", "importance": "optional", "title": "Activities, Work & Family Responsibilities List", "source_name": "Harvard College Admissions", "source_url": "https://college.harvard.edu/admissions/apply/application-requirements"},
+                {"template": "official_transcript:college_all", "requirement_category": "college_transcripts", "applicant_type": "transfer", "title": "Official College / University Transcript(s)", "notes": "Fall-only transfer admission; applicants who already hold a bachelor's degree are ineligible.", "source_name": "Harvard College Transfer Applicants", "source_url": "https://college.harvard.edu/admissions/apply/transfer-applicants"},
+                {"template": "official_transcript:high_school", "requirement_category": "high_school_transcripts", "applicant_type": "transfer", "title": "Final High School Transcript (Transfer Requirement)", "source_name": "Harvard College Transfer Applicants", "source_url": "https://college.harvard.edu/admissions/apply/transfer-applicants"},
+                {"template": "academic_standing:good_standing", "requirement_category": "academic_qualifications", "applicant_type": "transfer", "title": "College / Dean's / Registrar's Report (Good Academic & Disciplinary Standing)", "source_name": "Harvard College Transfer Applicants", "source_url": "https://college.harvard.edu/admissions/apply/transfer-applicants"},
+                {"template": "recommendation_letter:academic_ref", "requirement_category": "academic_references", "applicant_type": "transfer", "quantity": 2, "title": "Two College Instructor Recommendations", "source_name": "Harvard College Transfer Applicants", "source_url": "https://college.harvard.edu/admissions/apply/transfer-applicants"},
+                {"template": "application_fee:undergrad_fee", "requirement_category": "application_fees", "applicant_type": "all", "fee_amount": 95.0, "fee_currency": "USD", "fee_waiver": True, "fee_waiver_notes": "Automatic fee waiver available via Common Application economic-need indicators or financial hardship request.", "notes": "$95 USD Common App fee or fee waiver.", "source_name": "Harvard College Fee Waiver Policy", "source_url": "https://college.harvard.edu/admissions/apply/application-requirements"},
+            ],
+            "deadlines": [
+                {"applicant_type": "first_year", "deadline_type": "early_action", "intake_term": "Fall 2027", "deadline_date": date(2026, 11, 1), "deadline_time": "23:59 Local", "notes": "Restrictive Early Action (non-binding; decision mid-December).", "source_name": "Harvard College First-Year Deadlines", "source_url": "https://college.harvard.edu/admissions/apply/first-year-applicants"},
+                {"applicant_type": "first_year", "deadline_type": "regular_decision", "intake_term": "Fall 2027", "deadline_date": date(2027, 1, 1), "deadline_time": "23:59 Local", "notes": "Regular Decision deadline.", "source_name": "Harvard College First-Year Deadlines", "source_url": "https://college.harvard.edu/admissions/apply/first-year-applicants"},
+                {"applicant_type": "transfer", "deadline_type": "transfer_fall", "intake_term": "Fall 2027", "deadline_date": date(2027, 3, 1), "notification_date": date(2027, 6, 1), "notes": "Fall-only transfer application deadline (no Spring transfer intake).", "source_name": "Harvard College Transfer Deadlines", "source_url": "https://college.harvard.edu/admissions/apply/transfer-applicants"},
+            ],
+        },
+
+        # ------------------------------------------------------------------
+        # 23. Howard University (US - IPEDS 131520) — First-Year, Transfer & NACES/WES
+        # ------------------------------------------------------------------
+        {
+            "ipeds_unit_id": "131520",
+            "portal_urls": {
+                "admissions_website": "https://admission.howard.edu/",
+                "application_portal_url": "https://www.commonapp.org/",
+            },
+            "requirements": [
+                {"template": "official_transcript:high_school", "requirement_category": "high_school_transcripts", "applicant_type": "all", "title": "Official High School Transcript", "notes": "Required for First-Year and Transfer applicants.", "source_name": "Howard University Undergraduate Admission", "source_url": "https://admission.howard.edu/undergraduate"},
+                {"template": "standardized_test:sat_act", "requirement_category": "standardized_examinations", "applicant_type": "first_year", "importance": "optional", "title": "SAT / ACT Standardized Testing (Test-Optional)", "notes": "SAT/ACT submission is optional for First-Year admission review.", "source_name": "Howard First-Year Admission", "source_url": "https://admission.howard.edu/undergraduate/first-year"},
+                {"template": "counselor_recommendation:school_report", "requirement_category": "counselor_recommendations", "applicant_type": "first_year", "quantity": 1, "title": "High School Counselor Recommendation", "source_name": "Howard First-Year Admission", "source_url": "https://admission.howard.edu/undergraduate/first-year"},
+                {"template": "teacher_recommendation:academic_eval", "requirement_category": "teacher_recommendations", "applicant_type": "first_year", "quantity": 1, "title": "Academic Teacher Recommendation", "source_name": "Howard First-Year Admission", "source_url": "https://admission.howard.edu/undergraduate/first-year"},
+                {"template": "portfolio:creative_audition", "requirement_category": "portfolio", "applicant_type": "first_year", "importance": "optional", "title": "Portfolio / Audition (Required Only for Chadwick A. Boseman College of Fine Arts)", "source_name": "Howard First-Year Admission", "source_url": "https://admission.howard.edu/undergraduate/first-year"},
+                {"template": "minimum_credits:transfer_min_credits", "requirement_category": "transfer_credits", "applicant_type": "transfer", "min_val": "15 semester credits", "max_val": "60 transferable credits", "notes": "Minimum 15 earned transferable credits from an accredited institution (up to 60 credits transferable).", "source_name": "Howard Transfer Admission", "source_url": "https://admission.howard.edu/undergraduate/transfer"},
+                {"template": "minimum_gpa:transfer_cumulative", "requirement_category": "academic_qualifications", "applicant_type": "transfer", "min_val": "2.50", "notes": "Minimum 2.50 cumulative GPA (2.75+ for Business/Engineering; 3.00+ for Nursing).", "source_name": "Howard Transfer Admission", "source_url": "https://admission.howard.edu/undergraduate/transfer"},
+                {"template": "prerequisite_courses:major_specific", "requirement_category": "program_prerequisites", "applicant_type": "transfer", "title": "College-Level English & Mathematics (Grade C or Better)", "min_val": "1 English + 1 Math course (C or higher)", "rule_config": {"required_subjects": [{"label": "College-Level English Composition", "keywords": ["engl", "english", "composition", "writing"]}, {"label": "College-Level Mathematics", "keywords": ["math", "calc", "algebra", "stat"]}]}, "source_name": "Howard Transfer Admission", "source_url": "https://admission.howard.edu/undergraduate/transfer"},
+                {"template": "official_transcript:college_all", "requirement_category": "college_transcripts", "applicant_type": "transfer", "title": "Official College Transcripts from All Institutions Attended", "source_name": "Howard Transfer Admission", "source_url": "https://admission.howard.edu/undergraduate/transfer"},
+                {"template": "recommendation_letter:academic_ref", "requirement_category": "recommendations", "applicant_type": "transfer", "quantity": 1, "title": "Academic Letter of Recommendation (Transfer)", "source_name": "Howard Transfer Admission", "source_url": "https://admission.howard.edu/undergraduate/transfer"},
+                {"template": "personal_statement:essay", "requirement_category": "personal_statements", "applicant_type": "all", "quantity": 1, "title": "Common App Personal Statement", "source_name": "Howard University Undergraduate Admission", "source_url": "https://admission.howard.edu/undergraduate"},
+                {"template": "credential_evaluation:foreign_eval", "requirement_category": "international_applicant_documents", "applicant_type": "all", "importance": "conditional", "title": "NACES Member Credential Evaluation (WES ICAP / ECE / IEE / SpanTran) & Certified English Translation", "notes": "Required for any secondary or post-secondary academic records completed outside the United States.", "conditions": intl_only_cond, "source_name": "Howard International Applicants", "source_url": "https://admission.howard.edu/undergraduate/international"},
+                {"template": "english_proficiency:toefl_ielts_det", "requirement_category": "english_proficiency", "applicant_type": "all", "importance": "conditional", "min_val": "TOEFL iBT 90 / IELTS 6.5", "conditions": intl_english_cond, "source_name": "Howard International Applicants", "source_url": "https://admission.howard.edu/undergraduate/international"},
+                {"template": "application_fee:undergrad_fee", "requirement_category": "application_fees", "applicant_type": "all", "fee_amount": 45.0, "fee_currency": "USD", "fee_waiver": True, "fee_waiver_notes": "Common Application fee waivers accepted for qualifying applicants.", "source_name": "Howard University Undergraduate Admission", "source_url": "https://admission.howard.edu/undergraduate"},
+            ],
+            "deadlines": [
+                {"applicant_type": "first_year", "deadline_type": "early_action", "intake_term": "Fall 2027", "deadline_date": date(2026, 11, 1), "notes": "Early Action / Early Decision deadline (Fall-only intake for First-Year).", "source_name": "Howard First-Year Deadlines", "source_url": "https://admission.howard.edu/undergraduate/first-year"},
+                {"applicant_type": "first_year", "deadline_type": "regular_decision", "intake_term": "Fall 2027", "deadline_date": date(2027, 2, 1), "source_name": "Howard First-Year Deadlines", "source_url": "https://admission.howard.edu/undergraduate/first-year"},
+                {"applicant_type": "transfer", "deadline_type": "transfer_spring", "intake_term": "Spring 2027", "deadline_date": date(2026, 11, 1), "source_name": "Howard Transfer Deadlines", "source_url": "https://admission.howard.edu/undergraduate/transfer"},
+                {"applicant_type": "transfer", "deadline_type": "transfer_fall", "intake_term": "Fall 2027", "deadline_date": date(2027, 4, 1), "source_name": "Howard Transfer Deadlines", "source_url": "https://admission.howard.edu/undergraduate/transfer"},
+            ],
+        },
+
+        # ------------------------------------------------------------------
+        # 24. Miami Dade College (US - IPEDS 135717) — International FTIC & Transfer Gateway
+        # ------------------------------------------------------------------
+        {
+            "ipeds_unit_id": "135717",
+            "portal_urls": {
+                "admissions_website": "https://www.mdc.edu/admissions/",
+                "application_portal_url": "https://www.mdc.edu/admissions/",
+            },
+            "requirements": [
+                {"template": "official_transcript:high_school", "requirement_category": "high_school_transcripts", "applicant_type": "first_year", "title": "Official High School Diploma & Transcript (Certified Translation / NACES-AICE Equivalency for Foreign Schools)", "source_name": "Miami Dade College International Students", "source_url": "https://www.mdc.edu/internationalstudents/admissions/"},
+                {"template": "official_transcript:college_all", "requirement_category": "college_transcripts", "applicant_type": "transfer", "title": "Official Prior College Transcripts (+ NACES/AICE Course-by-Course Evaluation for Foreign Degrees)", "source_name": "Miami Dade College International Students", "source_url": "https://www.mdc.edu/internationalstudents/admissions/"},
+                {"template": "credential_evaluation:foreign_eval", "requirement_category": "international_applicant_documents", "applicant_type": "all", "importance": "conditional", "title": "Passport Biographical Page & Certified English Translation / NACES-AICE Evaluation", "conditions": intl_only_cond, "source_name": "Miami Dade College International Students", "source_url": "https://www.mdc.edu/internationalstudents/admissions/"},
+                {"template": "application_fee:undergrad_fee", "requirement_category": "application_fees", "applicant_type": "all", "applicant_classification": "international", "fee_amount": 50.0, "fee_currency": "USD", "fee_waiver": False, "notes": "$50.00 USD one-time international student application processing fee.", "source_name": "Miami Dade College International Students", "source_url": "https://www.mdc.edu/internationalstudents/admissions/"},
+            ],
+            "deadlines": [
+                {"applicant_type": "all", "applicant_classification": "international", "deadline_type": "priority", "intake_term": "Spring 2027", "deadline_date": date(2026, 11, 1), "notes": "International priority deadline for I-20 processing.", "source_name": "MDC International Admissions", "source_url": "https://www.mdc.edu/internationalstudents/admissions/"},
+                {"applicant_type": "all", "applicant_classification": "international", "deadline_type": "priority", "intake_term": "Fall 2027", "deadline_date": date(2027, 7, 1), "notes": "International Fall priority deadline.", "source_name": "MDC International Admissions", "source_url": "https://www.mdc.edu/internationalstudents/admissions/"},
+            ],
+        },
+
+        # ------------------------------------------------------------------
+        # 25. Université de Montréal (CA) — Francophone Flagship for Haitian & Global Students
+        # ------------------------------------------------------------------
+        {
+            "official_name": "Université de Montréal",
+            "portal_urls": {
+                "admissions_website": "https://admission.umontreal.ca/",
+                "application_portal_url": "https://admission.umontreal.ca/",
+            },
+            "requirements": [
+                {"template": "secondary_qualification:national_diploma", "requirement_category": "academic_qualifications", "applicant_type": "first_year", "title": "DEC Québécois or Evaluated International Secondary Diploma (e.g., Haitian/French Baccalauréat)", "notes": "International secondary credentials (including Haitian Baccalauréat / NS4) are evaluated individually for Quebec DEC equivalence or placement into UdeM's Année préparatoire.", "rule_config": {"requires_manual_international_evaluation": True}, "source_name": "Université de Montréal Étudiants Internationaux", "source_url": "https://admission.umontreal.ca/admission/etudiants-internationaux/"},
+                {"template": "official_transcript:high_school", "requirement_category": "high_school_transcripts", "applicant_type": "first_year", "title": "Relevés de notes officiels du secondaire et diplôme de fin d'études", "source_name": "Université de Montréal Dépôt de la demande", "source_url": "https://admission.umontreal.ca/admission/depot-de-la-demande/"},
+                {"template": "official_transcript:college_all", "requirement_category": "college_transcripts", "applicant_type": "transfer", "title": "Relevés de notes universitaires officiels (Tous les établissements fréquentés)", "source_name": "Université de Montréal Reconnaissance des acquis", "source_url": "https://admission.umontreal.ca/admission/depot-de-la-demande/"},
+                {"template": "course_descriptions:syllabi_intl", "requirement_category": "course_descriptions", "applicant_type": "transfer", "importance": "required", "title": "Descriptions officielles de cours / Plans de cours pour équivalence de crédits", "source_name": "Université de Montréal Reconnaissance des acquis", "source_url": "https://admission.umontreal.ca/admission/depot-de-la-demande/"},
+                {"template": "language_proficiency:french_b2", "requirement_category": "french_proficiency", "applicant_type": "all", "importance": "conditional", "min_val": "TFI / DELF B2–C1 / DALF / TCF (selon le programme)", "notes": "Exigence de maîtrise du français pour les études de 1er cycle à l'UdeM.", "source_name": "Université de Montréal Exigence de français", "source_url": "https://admission.umontreal.ca/admission/etudiants-internationaux/"},
+                {"template": "application_fee:undergrad_fee", "requirement_category": "application_fees", "applicant_type": "all", "fee_amount": 106.75, "fee_currency": "CAD", "fee_waiver": False, "notes": "83.40 CAD base fee per admission term + 23.35 CAD per regular program choice (106.75 CAD for 1 program; preserved in native CAD).", "source_name": "Université de Montréal Frais d'admission", "source_url": "https://admission.umontreal.ca/admission/depot-de-la-demande/payer-les-frais/"},
+            ],
+            "deadlines": [
+                {"applicant_type": "all", "applicant_classification": "international", "deadline_type": "international", "intake_term": "Fall 2027", "deadline_date": date(2027, 2, 1), "notes": "Primary international Fall deadline for undergraduate programs (check program sheet for February 15 / March 1 variations).", "source_name": "Université de Montréal Dates limites", "source_url": "https://admission.umontreal.ca/admission/etudiants-internationaux/"},
+                {"applicant_type": "all", "applicant_classification": "international", "deadline_type": "international", "intake_term": "Winter 2027", "deadline_date": date(2026, 9, 1), "notes": "International Winter session deadline to allow CAQ and Canadian study permit processing.", "source_name": "Université de Montréal Dates limites", "source_url": "https://admission.umontreal.ca/admission/etudiants-internationaux/"},
+            ],
+        },
+
+        # ------------------------------------------------------------------
+        # 26. London School of Economics and Political Science — LSE (GB)
+        # ------------------------------------------------------------------
+        {
+            "official_name": "London School of Economics and Political Science",
+            "portal_urls": {
+                "admissions_website": "https://www.lse.ac.uk/study-at-lse/Undergraduate",
+                "application_portal_url": "https://www.ucas.com/",
+            },
+            "requirements": [
+                {"template": "secondary_qualification:national_diploma", "requirement_category": "academic_qualifications", "applicant_type": "first_year", "title": "GCE A-Levels (A*AA–AAB), IB Diploma (37–38+), or Documented International Equivalents", "source_name": "LSE Undergraduate Entry Requirements", "source_url": "https://www.lse.ac.uk/study-at-lse/Undergraduate/Prospective-Students/How-to-Apply/Entry-Requirements"},
+                {"template": "personal_statement:essay", "requirement_category": "personal_statements", "applicant_type": "all", "quantity": 1, "title": "UCAS Academic Personal Statement", "source_name": "LSE How to Apply", "source_url": "https://www.lse.ac.uk/study-at-lse/Undergraduate/Prospective-Students/How-to-Apply"},
+                {"template": "recommendation_letter:academic_ref", "requirement_category": "academic_references", "applicant_type": "all", "quantity": 1, "title": "UCAS Teacher / Academic Referee Report", "source_name": "LSE How to Apply", "source_url": "https://www.lse.ac.uk/study-at-lse/Undergraduate/Prospective-Students/How-to-Apply"},
+                {"template": "official_transcript:college_all", "requirement_category": "college_transcripts", "applicant_type": "transfer", "title": "First-Year University Transcript at UK 2:1 Equivalent (Restricted Second-Year Transfer)", "notes": "Most LSE departments do not accept 2nd-year transfers; eligible departments require UK 2:1+ university grades, original 1st-year qualification standards, and vacancy availability via UCAS Point of Entry 2.", "source_name": "LSE Second-Year Entry Policy", "source_url": "https://www.lse.ac.uk/study-at-lse/Undergraduate/Prospective-Students/How-to-Apply"},
+                {"template": "course_descriptions:syllabi_intl", "requirement_category": "course_descriptions", "applicant_type": "transfer", "importance": "required", "title": "Detailed First-Year University Syllabi Matching LSE Year 1 Curriculum", "source_name": "LSE Second-Year Entry Policy", "source_url": "https://www.lse.ac.uk/study-at-lse/Undergraduate/Prospective-Students/How-to-Apply"},
+                {"template": "english_proficiency:toefl_ielts_det", "requirement_category": "english_proficiency", "applicant_type": "all", "importance": "conditional", "min_val": "IELTS 7.0 (7.0 all components) / TOEFL iBT 107 (25 all components)", "conditions": intl_english_cond, "source_name": "LSE English Language Requirements", "source_url": "https://www.lse.ac.uk/study-at-lse/Undergraduate/Prospective-Students/How-to-Apply/English-language-requirements"},
+                {"template": "application_fee:undergrad_fee", "requirement_category": "application_fees", "applicant_type": "all", "fee_amount": 28.50, "fee_currency": "GBP", "fee_waiver": True, "notes": "Standard UCAS undergraduate application fee in native GBP (free for qualifying UK free-school-meals applicants).", "source_name": "UCAS Application Fee", "source_url": "https://www.ucas.com/undergraduate/applying-university/filling-your-ucas-undergraduate-application"},
+            ],
+            "deadlines": [
+                {"applicant_type": "all", "deadline_type": "ucas_equal_consideration", "intake_term": "Fall 2027", "deadline_date": date(2027, 1, 14), "deadline_time": "18:00 UK", "timezone": "Europe/London", "notes": "UCAS Equal Consideration deadline for LSE First-Year and eligible Point-of-Entry-2 applications.", "source_name": "LSE How to Apply", "source_url": "https://www.lse.ac.uk/study-at-lse/Undergraduate/Prospective-Students/How-to-Apply"},
+            ],
+        },
+
+        # ------------------------------------------------------------------
+        # 27. KU Leuven (BE) — European English-Taught Bachelor Flagship
+        # ------------------------------------------------------------------
+        {
+            "official_name": "KU Leuven",
+            "portal_urls": {
+                "admissions_website": "https://www.kuleuven.be/english/admissions",
+                "application_portal_url": "https://www.kuleuven.be/english/application",
+            },
+            "requirements": [
+                {"template": "secondary_qualification:national_diploma", "requirement_category": "academic_qualifications", "applicant_type": "first_year", "title": "Recognized Secondary Diploma Granting Home-Country University Access", "source_name": "KU Leuven International Admissions", "source_url": "https://www.kuleuven.be/english/admissions/degree"},
+                {"template": "official_transcript:high_school", "requirement_category": "high_school_transcripts", "applicant_type": "first_year", "title": "Official Secondary School Diploma & Transcripts", "source_name": "KU Leuven Application Instructions", "source_url": "https://www.kuleuven.be/english/application/instructions-degree"},
+                {"template": "english_proficiency:toefl_ielts_det", "requirement_category": "english_proficiency", "applicant_type": "all", "importance": "conditional", "min_val": "TOEFL iBT 79 / IELTS Academic 6.5 / Cambridge C1 (Duolingo not accepted)", "conditions": intl_english_cond, "source_name": "KU Leuven Language Requirements", "source_url": "https://www.kuleuven.be/english/admissions/lang/lang-test"},
+                {"template": "application_fee:undergrad_fee", "requirement_category": "application_fees", "applicant_type": "all", "fee_amount": 120.0, "fee_currency": "EUR", "fee_waiver": False, "notes": "120 EUR non-refundable degree-seeking application processing fee (native EUR preserved).", "source_name": "KU Leuven Application Fee", "source_url": "https://www.kuleuven.be/english/application/fee"},
+            ],
+            "deadlines": [
+                {"applicant_type": "all", "applicant_classification": "international", "deadline_type": "international", "intake_term": "Fall 2027", "deadline_date": date(2027, 3, 1), "notes": "Non-EEA visa-requiring international Bachelor application deadline.", "source_name": "KU Leuven Application Deadlines", "source_url": "https://www.kuleuven.be/english/application/deadlines"},
+            ],
+        },
+
+        # ------------------------------------------------------------------
+        # 28. Sciences Po (FR) — Researched (`official_source_unreviewed`) Awaiting Admin Sign-Off
+        # ------------------------------------------------------------------
+        {
+            "official_name": "Sciences Po",
+            "portal_urls": {
+                "admissions_website": "https://www.sciencespo.fr/admissions/en/",
+                "application_portal_url": "https://www.sciencespo.fr/admissions/en/undergraduate/",
+            },
+            "requirements": [
+                {"template": "official_transcript:high_school", "requirement_category": "high_school_transcripts", "applicant_type": "first_year", "verification_status": "official_source_unreviewed", "title": "Secondary School Transcripts (Last Three Years) & Predicted/Final Exam Grades", "notes": "Researched against Sciences Po International Undergraduate Admissions portal; awaiting administrative cycle sign-off.", "source_name": "Sciences Po Undergraduate International Admissions", "source_url": "https://www.sciencespo.fr/admissions/en/undergraduate/foreign-secondary-schools/"},
+                {"template": "personal_statement:essay", "requirement_category": "personal_statements", "applicant_type": "first_year", "verification_status": "official_source_unreviewed", "quantity": 2, "title": "Sciences Po Motivation & Written Essay Prompts", "source_name": "Sciences Po Undergraduate International Admissions", "source_url": "https://www.sciencespo.fr/admissions/en/undergraduate/foreign-secondary-schools/"},
+                {"template": "recommendation_letter:academic_ref", "requirement_category": "academic_references", "applicant_type": "first_year", "verification_status": "official_source_unreviewed", "quantity": 2, "title": "Two Academic Teacher References (Sciences Po Portal)", "source_name": "Sciences Po Undergraduate International Admissions", "source_url": "https://www.sciencespo.fr/admissions/en/undergraduate/foreign-secondary-schools/"},
+                {"template": "interview:admissions_interview", "requirement_category": "interviews", "applicant_type": "first_year", "importance": "conditional", "verification_status": "official_source_unreviewed", "title": "Shortlisted Remote Oral Interview & Image Analysis", "source_name": "Sciences Po Undergraduate International Admissions", "source_url": "https://www.sciencespo.fr/admissions/en/undergraduate/foreign-secondary-schools/"},
             ],
             "deadlines": [],
         },

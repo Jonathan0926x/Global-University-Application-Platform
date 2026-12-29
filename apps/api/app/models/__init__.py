@@ -14,11 +14,15 @@ from app.models.country import Country
 from app.models.institution import Institution, AcademicProgram, InstitutionCost
 from app.models.provenance import IngestionRun, DataProvenance, DataQualityFlag
 from app.models.requirements import (
+    RequirementSource,
     RequirementTemplate,
     InstitutionRequirement,
     RequirementCondition,
     Deadline,
+    InstitutionApplicationFee,
     CountryQualification,
+    RequirementChangeAudit,
+    RequirementIssueReport,
 )
 from app.models.articulation import (
     CourseCatalog,
@@ -90,11 +94,15 @@ __all__ = [
     "IngestionRun",
     "DataProvenance",
     "DataQualityFlag",
+    "RequirementSource",
     "RequirementTemplate",
     "InstitutionRequirement",
     "RequirementCondition",
     "Deadline",
+    "InstitutionApplicationFee",
     "CountryQualification",
+    "RequirementChangeAudit",
+    "RequirementIssueReport",
     "CourseCatalog",
     "ArticulationAgreement",
     "CourseEquivalency",

@@ -1614,6 +1614,10 @@ def attach_vault_document_to_application(
 
     db.commit()
     db.refresh(att)
+    from app.services.application_requirements_engine import sync_mutable_application_readiness
+
+    sync_mutable_application_readiness(db, app, profile)
+    db.refresh(att)
     log_security_event(
         "vault_attached_to_application",
         "attached",
@@ -1668,6 +1672,9 @@ def detach_vault_document_from_application(
 
     db.delete(att)
     db.commit()
+    from app.services.application_requirements_engine import sync_mutable_application_readiness
+
+    sync_mutable_application_readiness(db, app, profile)
     return {"detached": True, "attachment_id": str(attachment_id)}
 
 

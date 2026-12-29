@@ -1137,6 +1137,14 @@ function ApplicationsWorkspaceContent() {
                       {/* Workspace Deep-Action Buttons */}
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                         <Link
+                          href={`/applications/${app.id}/requirements`}
+                          data-testid={`open-app-requirements-${app.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-900 shadow-2xs hover:bg-emerald-100"
+                        >
+                          <ListChecks className="h-3.5 w-3.5 text-emerald-700" />
+                          <span>{t("m3.open_requirements_btn", "Requirements & Readiness")}</span>
+                        </Link>
+                        <Link
                           href={`/applications/${app.id}/builder`}
                           data-testid={`open-native-builder-${app.id}`}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:bg-indigo-700"

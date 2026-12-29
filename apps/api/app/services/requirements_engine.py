@@ -21,9 +21,12 @@ from app.models.profile import CitizenshipRecord, StudentProfile
 from app.models.requirements import (
     CountryQualification,
     Deadline,
+    InstitutionApplicationFee,
     InstitutionRequirement,
     RequirementCondition,
+    RequirementSource,
     RequirementTemplate,
+    normalize_requirement_verification_status,
 )
 from app.models.application import StandardizedTest
 from app.schemas.requirements import (
@@ -32,8 +35,14 @@ from app.schemas.requirements import (
     DeadlineSchema,
     DynamicChecklistResponseSchema,
     InstitutionAdmissionsSummarySchema,
+    InstitutionApplicationFeeSchema,
     InstitutionRequirementSchema,
     RequirementConditionSchema,
+    RequirementSourceSchema,
+)
+from app.services.application_requirements_engine import (
+    _is_effectively_verified_official,
+    infer_canonical_requirement_category,
 )
 
 
@@ -42,33 +51,48 @@ ENGLISH_MAJORITY_COUNTRIES = {"US", "GB", "CA", "AU", "NZ", "IE"}
 
 def _serialize_requirement(req: InstitutionRequirement) -> InstitutionRequirementSchema:
     tpl: RequirementTemplate = req.template
+    norm_status, _ = _is_effectively_verified_official(req.verification_status, req.expires_at)
     return InstitutionRequirementSchema(
         id=req.id,
         institution_id=req.institution_id,
+        country_code=req.country_code,
         program_id=req.program_id,
         program_name_filter=req.program_name_filter,
         cip_code=req.cip_code,
+        requirement_category=infer_canonical_requirement_category(req, tpl),
+        degree_level=req.degree_level or "undergraduate",
+        degree_name=req.degree_name,
         applicant_type=req.applicant_type,
+        applicant_classification=req.applicant_classification or "all",
         importance=req.importance,
         requirement_type=tpl.requirement_type,
         requirement_subtype=tpl.requirement_subtype,
         category=tpl.category,
         title=req.title_override or tpl.display_name,
-        description=tpl.description,
+        description=req.description_override or tpl.description,
         institution_specific_notes=req.institution_specific_notes,
+        evidence_summary=req.evidence_summary,
         quantity=req.quantity,
         minimum_value=req.minimum_value,
         maximum_value=req.maximum_value,
         fee_amount=float(req.fee_amount) if req.fee_amount is not None else None,
         fee_currency=req.fee_currency.strip() if req.fee_currency else None,
         fee_waiver_available=req.fee_waiver_available,
+        fee_waiver_eligibility_notes=req.fee_waiver_eligibility_notes,
         academic_year=req.academic_year,
+        intake_term=req.intake_term,
+        application_cycle=req.application_cycle,
+        rule_config=req.rule_config or {},
+        source_id=req.source_id,
         source_name=req.source_name,
         source_type=req.source_type,
         source_url=req.source_url,
+        retrieved_at=req.retrieved_at,
         verified_at=req.verified_at,
+        reviewer_name=req.reviewer_name,
+        expires_at=req.expires_at,
         confidence_level=req.confidence_level,
-        verification_status=req.verification_status,
+        verification_status=norm_status,
         conditions=[RequirementConditionSchema.model_validate(c) for c in req.conditions],
     )
 
@@ -118,10 +142,13 @@ def get_institution_admissions_summary(
             InstitutionRequirement.institution_id == institution.id,
             InstitutionRequirement.is_current == True,
             InstitutionRequirement.academic_year == academic_year,
+            InstitutionRequirement.verification_status != "rejected",
         )
     )
     if applicant_type:
-        req_query = req_query.filter(InstitutionRequirement.applicant_type.in_([applicant_type, "all"]))
+        req_query = req_query.filter(
+            InstitutionRequirement.applicant_type.in_([applicant_type, f"international_{applicant_type}", "all"])
+        )
 
     reqs = req_query.order_by(InstitutionRequirement.applicant_type.asc(), InstitutionRequirement.created_at.asc()).all()
 
@@ -139,11 +166,36 @@ def get_institution_admissions_summary(
             Deadline.institution_id == institution.id,
             Deadline.is_current == True,
             Deadline.academic_year == academic_year,
+            Deadline.verification_status != "rejected",
         )
     )
     if applicant_type:
         dl_query = dl_query.filter(Deadline.applicant_type.in_([applicant_type, "all"]))
     deadlines = dl_query.order_by(Deadline.deadline_date.asc().nulls_last()).all()
+
+    fee_query = (
+        db.query(InstitutionApplicationFee)
+        .filter(
+            InstitutionApplicationFee.institution_id == institution.id,
+            InstitutionApplicationFee.is_current == True,
+            InstitutionApplicationFee.academic_year == academic_year,
+            InstitutionApplicationFee.verification_status != "rejected",
+        )
+    )
+    if applicant_type:
+        fee_query = fee_query.filter(InstitutionApplicationFee.applicant_pathway.in_([applicant_type, "all"]))
+    fee_rows = fee_query.order_by(InstitutionApplicationFee.created_at.asc()).all()
+
+    src_ids = {r.source_id for r in reqs if r.source_id} | {d.source_id for d in deadlines if d.source_id} | {
+        f.source_id for f in fee_rows if f.source_id
+    }
+    sources = (
+        db.query(RequirementSource)
+        .filter(RequirementSource.id.in_(list(src_ids)), RequirementSource.is_active == True)
+        .all()
+        if src_ids
+        else []
+    )
 
     country_quals = (
         db.query(CountryQualification)
@@ -152,7 +204,12 @@ def get_institution_admissions_summary(
         .all()
     )
 
-    has_verified = len(reqs) > 0
+    serialized_reqs = [_serialize_requirement(r) for r in reqs]
+    has_researched = len(serialized_reqs) > 0
+    has_verified = any(sr.verification_status == "verified_official" for sr in serialized_reqs)
+    verif_dates = [sr.verified_at for sr in serialized_reqs if sr.verified_at is not None]
+    most_recent_verif = max(verif_dates) if verif_dates else None
+
     notice = None
     if not has_verified:
         notice = (
@@ -166,6 +223,8 @@ def get_institution_admissions_summary(
         country_code=institution.country_code,
         academic_year=academic_year,
         has_verified_requirements=has_verified,
+        has_researched_requirements=has_researched,
+        most_recent_verification_at=most_recent_verif,
         coverage_notice=notice,
         admissions_website=institution.admissions_website,
         application_portal_url=institution.application_portal_url,
@@ -174,8 +233,58 @@ def get_institution_admissions_summary(
         undergrad_application_fee=float(institution.undergrad_application_fee)
         if institution.undergrad_application_fee is not None
         else None,
-        requirements=[_serialize_requirement(r) for r in reqs],
+        requirements=serialized_reqs,
         deadlines=[_serialize_deadline(d) for d in deadlines],
+        application_fees=[
+            InstitutionApplicationFeeSchema(
+                id=f.id,
+                institution_id=f.institution_id,
+                country_code=f.country_code,
+                applicant_pathway=f.applicant_pathway,
+                applicant_classification=f.applicant_classification,
+                degree_level=f.degree_level,
+                program_name_filter=f.program_name_filter,
+                academic_year=f.academic_year,
+                intake_term=f.intake_term,
+                application_cycle=f.application_cycle,
+                fee_amount=float(f.fee_amount) if f.fee_amount is not None else None,
+                fee_currency=f.fee_currency.strip() if f.fee_currency else None,
+                is_free_application=f.is_free_application,
+                fee_waiver_available=f.fee_waiver_available,
+                fee_waiver_eligibility_notes=f.fee_waiver_eligibility_notes,
+                payment_notes=f.payment_notes,
+                source_id=f.source_id,
+                official_source_url=f.official_source_url,
+                source_title=f.source_title,
+                publishing_institution=f.publishing_institution,
+                verification_status=normalize_requirement_verification_status(f.verification_status),
+                retrieved_at=f.retrieved_at,
+                verified_at=f.verified_at,
+                reviewer_name=f.reviewer_name,
+                expires_at=f.expires_at,
+            )
+            for f in fee_rows
+        ],
+        sources=[
+            RequirementSourceSchema(
+                id=s.id,
+                institution_id=s.institution_id,
+                country_code=s.country_code,
+                source_title=s.source_title,
+                official_source_url=s.official_source_url,
+                publishing_institution=s.publishing_institution,
+                evidence_summary=s.evidence_summary,
+                source_type=s.source_type,
+                verification_status=normalize_requirement_verification_status(s.verification_status),
+                retrieved_at=s.retrieved_at,
+                verified_at=s.verified_at,
+                reviewer_name=s.reviewer_name,
+                reviewer_notes=s.reviewer_notes,
+                expires_at=s.expires_at,
+                supported_requirements_count=sum(1 for r in reqs if r.source_id == s.id),
+            )
+            for s in sources
+        ],
         country_qualifications=[CountryQualificationSchema.model_validate(q) for q in country_quals],
     )
 

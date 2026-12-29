@@ -1038,6 +1038,9 @@ def assign_recommendation_to_application(
                 break
 
     db.commit()
+    from app.services.application_requirements_engine import sync_mutable_application_readiness
+
+    sync_mutable_application_readiness(db, app, profile)
     db.refresh(ar)
     return _serialize_assignment(ar, date.today())
 
@@ -1297,6 +1300,14 @@ def _finalize_recommendation_submission(
                 break
 
     db.commit()
+    from app.services.application_requirements_engine import sync_mutable_application_readiness
+
+    inv_profile = db.query(StudentProfile).filter(StudentProfile.id == inv.profile_id).first()
+    if inv_profile:
+        for ar in linked_ars:
+            ar_app = db.query(Application).filter(Application.id == ar.application_id).first()
+            if ar_app and not is_application_snapshot_locked(ar_app):
+                sync_mutable_application_readiness(db, ar_app, inv_profile)
     log_security_event(
         "recommender_portal_submitted",
         "submitted",

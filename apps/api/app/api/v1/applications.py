@@ -450,7 +450,7 @@ def create_application_workspace(
                         satisfied_by_document_id=ev.satisfied_by_document_id,
                         satisfied_by_profile_field=ev.satisfied_by_profile_field,
                         auto_matched=ev.auto_matched,
-                        verification_status=ev.verification_status,
+                        verification_status="verified" if ev.verification_status in ("verified", "verified_official") else ev.verification_status,
                         source_url=ev.source_url,
                     )
                 )
@@ -623,7 +623,7 @@ def refresh_application_checklist(
                     satisfied_by_document_id=ev.satisfied_by_document_id,
                     satisfied_by_profile_field=ev.satisfied_by_profile_field,
                     auto_matched=ev.auto_matched,
-                    verification_status=ev.verification_status,
+                    verification_status="verified" if ev.verification_status in ("verified", "verified_official") else ev.verification_status,
                     source_url=ev.source_url,
                 )
             )

@@ -29,7 +29,7 @@ _RATE_LIMIT_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
 # (e.g. migrated by Render preDeployCommand), lifespan skips importing Alembic's
 # autogenerate plugin stack on routine restarts/cold starts while still running
 # `alembic upgrade head` automatically whenever the DB revision differs or is missing.
-EXPECTED_ALEMBIC_HEAD = "e4b9c2d71a83"
+EXPECTED_ALEMBIC_HEAD = "f7c2d8a19b64"
 
 
 @asynccontextmanager
@@ -71,6 +71,8 @@ async def lifespan(app: FastAPI):
 
             db_boot = SessionLocal()
             try:
+                from app.models.requirements import RequirementSource
+
                 inst_count = (
                     db_boot.query(func.count(Institution.id))
                     .filter(Institution.is_published == True)
@@ -78,6 +80,7 @@ async def lifespan(app: FastAPI):
                     or 0
                 )
                 prompt_count = db_boot.query(func.count(ApplicationQuestionPrompt.id)).scalar() or 0
+                req_source_count = db_boot.query(func.count(RequirementSource.id)).scalar() or 0
                 if inst_count < 7400 or prompt_count == 0:
                     from app.ingestion.production_catalog_bootstrap import bootstrap_production_catalog
 
@@ -88,6 +91,11 @@ async def lifespan(app: FastAPI):
                     stats = bootstrap_production_catalog(db_boot)
                     inst_count = int(stats.get("published_institutions") or inst_count)
                     logger.info("Production catalog bootstrap complete: %s", stats)
+                elif req_source_count == 0:
+                    from app.ingestion.requirements_seed import seed_verified_requirements
+
+                    logger.info("Running idempotent Milestone 3 verified requirements seed...")
+                    seed_verified_requirements(db_boot)
             finally:
                 db_boot.close()
         except Exception as exc:

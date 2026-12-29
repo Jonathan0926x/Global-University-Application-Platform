@@ -5543,3 +5543,629 @@ export async function submitScopedUploadedRecommendation(
   });
   return parseVaultResponse(res, "Could not upload and submit recommendation letter.");
 }
+
+// ============================================================================
+// Milestone 3: University Requirements Intelligence, Readiness Engine,
+// Source Evidence, & Administrative University Requirements Dashboard
+// ============================================================================
+
+export interface RequirementSourceItem {
+  id: string;
+  institution_id?: string | null;
+  country_code?: string | null;
+  source_title: string;
+  official_source_url: string;
+  publishing_institution: string;
+  evidence_summary?: string | null;
+  source_type: string;
+  verification_status: string;
+  retrieved_at?: string | null;
+  verified_at?: string | null;
+  reviewer_name?: string | null;
+  reviewer_notes?: string | null;
+  expires_at?: string | null;
+  supported_requirements_count: number;
+}
+
+export interface InstitutionApplicationFeeItem {
+  id: string;
+  institution_id: string;
+  country_code?: string | null;
+  applicant_pathway: string;
+  applicant_classification: string;
+  degree_level: string;
+  program_name_filter?: string | null;
+  academic_year: string;
+  intake_term?: string | null;
+  application_cycle?: string | null;
+  fee_amount?: number | null;
+  fee_currency?: string | null;
+  is_free_application: boolean;
+  fee_waiver_available?: boolean | null;
+  fee_waiver_eligibility_notes?: string | null;
+  payment_notes?: string | null;
+  source_id?: string | null;
+  official_source_url: string;
+  source_title: string;
+  publishing_institution: string;
+  verification_status: string;
+  retrieved_at?: string | null;
+  verified_at?: string | null;
+  reviewer_name?: string | null;
+  expires_at?: string | null;
+}
+
+export interface DeadlineRequirementItem {
+  id: string;
+  institution_id: string;
+  program_name_filter?: string | null;
+  applicant_type: string;
+  applicant_classification?: string;
+  degree_level?: string;
+  deadline_type: string;
+  intake_term: string;
+  intake_date?: string | null;
+  application_cycle?: string | null;
+  is_rolling?: boolean;
+  deadline_date?: string | null;
+  deadline_time?: string | null;
+  timezone?: string | null;
+  is_firm: boolean;
+  notification_date?: string | null;
+  academic_year: string;
+  notes?: string | null;
+  days_remaining?: number | null;
+  is_past?: boolean | null;
+  source_name: string;
+  source_url: string;
+  verified_at?: string | null;
+  verification_status: string;
+}
+
+export interface EvaluatedRequirementItem {
+  requirement_id: string;
+  institution_id: string;
+  requirement_category: string;
+  readiness_dimension: string;
+  title: string;
+  description?: string | null;
+  applicant_pathway: string;
+  applicant_classification: string;
+  degree_level: string;
+  degree_name?: string | null;
+  program_name_filter?: string | null;
+  academic_year: string;
+  intake_term?: string | null;
+  application_cycle?: string | null;
+  criticality: "required" | "optional" | "conditional" | "unknown" | "not_applicable" | string;
+  evaluation_state:
+    | "completed"
+    | "missing"
+    | "in_progress"
+    | "awaiting_verification"
+    | "manual_review_required"
+    | "deferred_coursework_pending"
+    | "unknown"
+    | "not_applicable"
+    | string;
+  reason: string;
+  matched_evidence: string[];
+  missing_items: string[];
+  minimum_value?: string | null;
+  maximum_value?: string | null;
+  quantity_required: number;
+  quantity_satisfied: number;
+  connected_feature: string;
+  connected_feature_href: string;
+  verification_status: string;
+  is_verified_official: boolean;
+  counts_toward_readiness: boolean;
+  source_id?: string | null;
+  source_title: string;
+  publishing_institution: string;
+  official_source_url: string;
+  evidence_summary?: string | null;
+  retrieved_at?: string | null;
+  verified_at?: string | null;
+  reviewer_name?: string | null;
+}
+
+export interface InternationalQualificationEvaluation {
+  system_code: string;
+  system_label: string;
+  country_code?: string | null;
+  education_stage?: string | null;
+  curriculum_name?: string | null;
+  examination_system?: string | null;
+  grading_scale_type?: string | null;
+  original_grade_display?: string | null;
+  subject_records: Array<Record<string, unknown>>;
+  supported_stages: string[];
+  policy_status:
+    | "documented_direct_recognition"
+    | "manual_institutional_evaluation_required"
+    | "credential_equivalency_evidence_missing"
+    | "profile_qualification_missing"
+    | string;
+  requires_manual_evaluation: boolean;
+  missing_equivalency_evidence: string[];
+  explanation: string;
+  official_sources: Array<{ source_name: string; source_url: string }>;
+}
+
+export interface ReadinessDimensionProgress {
+  dimension:
+    | "academic_qualifications"
+    | "documents"
+    | "essays"
+    | "recommendations"
+    | "examinations"
+    | "program_prerequisites"
+    | string;
+  mandatory_verified_total: number;
+  mandatory_verified_completed: number;
+  optional_total: number;
+  unknown_or_unverified_total: number;
+  manual_review_total: number;
+  progress_pct?: number | null;
+  status: string;
+}
+
+export interface ApplicationReadinessReport {
+  application_id: string;
+  institution_id: string;
+  institution_name: string;
+  country_code: string;
+  program_name?: string | null;
+  degree_level: string;
+  applicant_pathway: "first_year" | "transfer" | string;
+  applicant_classification: "domestic" | "international" | string;
+  academic_year: string;
+  intake_term?: string | null;
+  readiness_status:
+    | "not_started"
+    | "needs_attention"
+    | "in_progress"
+    | "nearly_ready"
+    | "ready_for_review"
+    | "requirements_unavailable"
+    | string;
+  readiness_percentage: number;
+  mandatory_verified_total: number;
+  mandatory_verified_completed: number;
+  mandatory_verified_missing: number;
+  optional_total: number;
+  conditional_total: number;
+  unknown_total: number;
+  awaiting_verification_total: number;
+  manual_review_total: number;
+  has_verified_requirements: boolean;
+  partial_evaluation_warning?: string | null;
+  deferred_coursework_notice?: string | null;
+  is_snapshot_locked: boolean;
+  evaluated_from_frozen_snapshot: boolean;
+  most_recent_verification_at?: string | null;
+  non_admission_probability_disclaimer: string;
+  non_submission_disclaimer: string;
+  dimensions: ReadinessDimensionProgress[];
+}
+
+export interface ApplicationRequirementsEvaluationPayload {
+  readiness: ApplicationReadinessReport;
+  international_qualification: InternationalQualificationEvaluation;
+  applicable_requirements: EvaluatedRequirementItem[];
+  mandatory_requirements: EvaluatedRequirementItem[];
+  optional_requirements: EvaluatedRequirementItem[];
+  conditional_requirements: EvaluatedRequirementItem[];
+  unknown_requirements: EvaluatedRequirementItem[];
+  completed_requirements: EvaluatedRequirementItem[];
+  missing_requirements: EvaluatedRequirementItem[];
+  awaiting_verification_requirements: EvaluatedRequirementItem[];
+  manual_review_requirements: EvaluatedRequirementItem[];
+  deadlines: DeadlineRequirementItem[];
+  application_fees: InstitutionApplicationFeeItem[];
+  sources: RequirementSourceItem[];
+}
+
+export interface InstitutionRequirementsOverviewSummary {
+  institution_id: string;
+  official_name: string;
+  country_code: string;
+  academic_year: string;
+  has_researched_requirements: boolean;
+  has_verified_requirements: boolean;
+  total_requirements: number;
+  verified_official_count: number;
+  awaiting_review_count: number;
+  expired_or_conflicting_count: number;
+  first_year_requirements_count: number;
+  transfer_requirements_count: number;
+  categories_covered: string[];
+  most_recent_verification_at?: string | null;
+  coverage_notice?: string | null;
+  deadlines: DeadlineRequirementItem[];
+  application_fees: InstitutionApplicationFeeItem[];
+  sources: RequirementSourceItem[];
+}
+
+export interface RequirementIssueReportItem {
+  id: string;
+  application_id?: string | null;
+  institution_id: string;
+  institution_name?: string | null;
+  requirement_id?: string | null;
+  requirement_title?: string | null;
+  applicant_pathway: string;
+  issue_type: string;
+  description: string;
+  suggested_official_url?: string | null;
+  status: string;
+  admin_resolution_notes?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+}
+
+export interface RequirementChangeAuditItem {
+  id: string;
+  entity_type: string;
+  requirement_id?: string | null;
+  source_id?: string | null;
+  institution_id?: string | null;
+  action: string;
+  from_verification_status?: string | null;
+  to_verification_status?: string | null;
+  actor_user_id?: string | null;
+  actor_email?: string | null;
+  actor_role: string;
+  reason_or_notes?: string | null;
+  change_diff: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AdminCountryCoverageMetric {
+  country_code: string;
+  total_catalog_institutions: number;
+  researched_institutions: number;
+  verified_institutions: number;
+  first_year_verified_institutions: number;
+  transfer_verified_institutions: number;
+}
+
+export interface AdminRequirementRow {
+  id: string;
+  institution_id: string;
+  institution_name: string;
+  country_code: string;
+  requirement_category: string;
+  title: string;
+  description?: string | null;
+  institution_specific_notes?: string | null;
+  applicant_type: string;
+  applicant_classification: string;
+  degree_level: string;
+  degree_name?: string | null;
+  program_name_filter?: string | null;
+  academic_year: string;
+  intake_term?: string | null;
+  application_cycle?: string | null;
+  importance: string;
+  quantity: number;
+  minimum_value?: string | null;
+  maximum_value?: string | null;
+  fee_amount?: number | null;
+  fee_currency?: string | null;
+  fee_waiver_available?: boolean | null;
+  verification_status: string;
+  source_id?: string | null;
+  source_name: string;
+  source_url: string;
+  evidence_summary?: string | null;
+  retrieved_at?: string | null;
+  verified_at?: string | null;
+  reviewer_name?: string | null;
+  reviewer_notes?: string | null;
+  expires_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface AdminRequirementsDashboardPayload {
+  total_catalog_institutions: number;
+  institutions_with_researched_requirements: number;
+  institutions_with_verified_requirements: number;
+  first_year_researched_institutions: number;
+  first_year_verified_institutions: number;
+  transfer_researched_institutions: number;
+  transfer_verified_institutions: number;
+  total_requirement_records: number;
+  verified_official_requirements: number;
+  requirements_awaiting_review: number;
+  expired_requirements: number;
+  conflicting_requirements: number;
+  rejected_requirements: number;
+  missing_source_evidence_count: number;
+  open_student_issue_reports: number;
+  supported_categories: string[];
+  supported_verification_statuses: string[];
+  coverage_by_country: AdminCountryCoverageMetric[];
+  requirements: AdminRequirementRow[];
+  sources: RequirementSourceItem[];
+  issue_reports: RequirementIssueReportItem[];
+}
+
+export interface AdminRequirementCreatePayload {
+  institution_id: string;
+  requirement_category: string;
+  title: string;
+  description?: string | null;
+  institution_specific_notes?: string | null;
+  applicant_pathway?: string;
+  applicant_classification?: string;
+  degree_level?: string;
+  degree_name?: string | null;
+  program_name_filter?: string | null;
+  academic_year?: string;
+  intake_term?: string | null;
+  application_cycle?: string | null;
+  importance?: string;
+  quantity?: number;
+  minimum_value?: string | null;
+  maximum_value?: string | null;
+  fee_amount?: number | null;
+  fee_currency?: string | null;
+  fee_waiver_available?: boolean | null;
+  fee_waiver_eligibility_notes?: string | null;
+  verification_status?: string;
+  source: {
+    source_title: string;
+    official_source_url: string;
+    publishing_institution: string;
+    evidence_summary?: string | null;
+    source_type?: string;
+  };
+}
+
+export async function fetchInstitutionRequirementsSummary(
+  institutionId: string,
+  academicYear: string = "2026-2027"
+): Promise<InstitutionRequirementsOverviewSummary> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(
+    `${base}/institutions/${encodeURIComponent(institutionId)}/requirements/summary?academic_year=${encodeURIComponent(academicYear)}`
+  );
+  return parseBuilderResponse<InstitutionRequirementsOverviewSummary>(
+    res,
+    "Could not load institution requirements summary."
+  );
+}
+
+export async function fetchApplicationRequirementsEvaluation(
+  applicationId: string
+): Promise<ApplicationRequirementsEvaluationPayload> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/applications/${encodeURIComponent(applicationId)}/requirements`, {
+    headers: { ...auth.getAuthHeader() },
+  });
+  return parseBuilderResponse<ApplicationRequirementsEvaluationPayload>(
+    res,
+    "Could not load application requirements evaluation."
+  );
+}
+
+export async function fetchApplicationReadinessReport(
+  applicationId: string
+): Promise<ApplicationReadinessReport> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(
+    `${base}/applications/${encodeURIComponent(applicationId)}/requirements/readiness`,
+    {
+      headers: { ...auth.getAuthHeader() },
+    }
+  );
+  return parseBuilderResponse<ApplicationReadinessReport>(
+    res,
+    "Could not load application readiness report."
+  );
+}
+
+export async function refreshApplicationRequirementsReadiness(
+  applicationId: string
+): Promise<ApplicationRequirementsEvaluationPayload> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(
+    `${base}/applications/${encodeURIComponent(applicationId)}/requirements/refresh`,
+    {
+      method: "POST",
+      headers: { ...auth.getAuthHeader() },
+    }
+  );
+  return parseBuilderResponse<ApplicationRequirementsEvaluationPayload>(
+    res,
+    "Could not recalculate application readiness."
+  );
+}
+
+export async function reportApplicationRequirementIssue(
+  applicationId: string,
+  payload: {
+    requirement_id?: string | null;
+    issue_type: string;
+    description: string;
+    suggested_official_url?: string | null;
+  }
+): Promise<RequirementIssueReportItem> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(
+    `${base}/applications/${encodeURIComponent(applicationId)}/requirements/report-issue`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth.getAuthHeader() },
+      body: JSON.stringify(payload),
+    }
+  );
+  return parseBuilderResponse<RequirementIssueReportItem>(
+    res,
+    "Could not submit requirement issue report."
+  );
+}
+
+export async function fetchAdminUniversityRequirementsDashboard(
+  params: {
+    q?: string;
+    country?: string;
+    applicant_pathway?: string;
+    verification_status?: string;
+    category?: string;
+    limit?: number;
+  } = {},
+  customHeaders?: Record<string, string>
+): Promise<AdminRequirementsDashboardPayload> {
+  const base = resolveApiBaseUrl();
+  const qs = new URLSearchParams();
+  if (params.q) qs.set("q", params.q);
+  if (params.country) qs.set("country", params.country);
+  if (params.applicant_pathway) qs.set("applicant_pathway", params.applicant_pathway);
+  if (params.verification_status) qs.set("verification_status", params.verification_status);
+  if (params.category) qs.set("category", params.category);
+  if (params.limit) qs.set("limit", String(params.limit));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const res = await fetch(`${base}/admin/university-requirements${suffix}`, {
+    headers: customHeaders ? { ...customHeaders } : { ...auth.getAuthHeader() },
+  });
+  return parseBuilderResponse<AdminRequirementsDashboardPayload>(
+    res,
+    "Could not load administrative university requirements dashboard."
+  );
+}
+
+export async function createAdminUniversityRequirement(
+  payload: AdminRequirementCreatePayload,
+  customHeaders?: Record<string, string>
+): Promise<AdminRequirementRow> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/admin/university-requirements`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(customHeaders ? customHeaders : auth.getAuthHeader()),
+    },
+    body: JSON.stringify(payload),
+  });
+  return parseBuilderResponse<AdminRequirementRow>(res, "Could not create university requirement.");
+}
+
+export async function updateAdminUniversityRequirement(
+  requirementId: string,
+  payload: Record<string, unknown>,
+  customHeaders?: Record<string, string>
+): Promise<AdminRequirementRow> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/admin/university-requirements/${encodeURIComponent(requirementId)}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      ...(customHeaders ? customHeaders : auth.getAuthHeader()),
+    },
+    body: JSON.stringify(payload),
+  });
+  return parseBuilderResponse<AdminRequirementRow>(res, "Could not update university requirement.");
+}
+
+export async function decideAdminUniversityRequirement(
+  requirementId: string,
+  action: "verify" | "reject" | "expire",
+  reviewerNotes: string,
+  customHeaders?: Record<string, string>
+): Promise<AdminRequirementRow> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(
+    `${base}/admin/university-requirements/${encodeURIComponent(requirementId)}/${action}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(customHeaders ? customHeaders : auth.getAuthHeader()),
+      },
+      body: JSON.stringify({ reviewer_notes: reviewerNotes }),
+    }
+  );
+  return parseBuilderResponse<AdminRequirementRow>(
+    res,
+    `Could not ${action} university requirement.`
+  );
+}
+
+export async function fetchAdminRequirementChangeHistory(
+  requirementId: string,
+  customHeaders?: Record<string, string>
+): Promise<RequirementChangeAuditItem[]> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(
+    `${base}/admin/university-requirements/${encodeURIComponent(requirementId)}/history`,
+    {
+      headers: customHeaders ? { ...customHeaders } : { ...auth.getAuthHeader() },
+    }
+  );
+  return parseBuilderResponse<RequirementChangeAuditItem[]>(
+    res,
+    "Could not load requirement audit history."
+  );
+}
+
+export async function bulkImportAdminUniversityRequirements(
+  items: AdminRequirementCreatePayload[],
+  importNotes?: string,
+  customHeaders?: Record<string, string>
+): Promise<{ imported_count: number; items: AdminRequirementRow[] }> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(`${base}/admin/university-requirements/bulk-import`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(customHeaders ? customHeaders : auth.getAuthHeader()),
+    },
+    body: JSON.stringify({ items, import_notes: importNotes }),
+  });
+  return parseBuilderResponse(res, "Bulk requirement import failed.");
+}
+
+export async function exportAdminUniversityRequirements(
+  format: "json" | "csv",
+  params: { country?: string; verification_status?: string } = {},
+  customHeaders?: Record<string, string>
+): Promise<string> {
+  const base = resolveApiBaseUrl();
+  const qs = new URLSearchParams({ format });
+  if (params.country) qs.set("country", params.country);
+  if (params.verification_status) qs.set("verification_status", params.verification_status);
+  const res = await fetch(`${base}/admin/university-requirements/export?${qs.toString()}`, {
+    headers: customHeaders ? { ...customHeaders } : { ...auth.getAuthHeader() },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new NativeBuilderApiError(err?.detail || "Export failed.", res.status);
+  }
+  return res.text();
+}
+
+export async function resolveAdminRequirementIssueReport(
+  issueId: string,
+  payload: { status: "resolved" | "dismissed" | "under_review"; admin_resolution_notes: string },
+  customHeaders?: Record<string, string>
+): Promise<RequirementIssueReportItem> {
+  const base = resolveApiBaseUrl();
+  const res = await fetch(
+    `${base}/admin/university-requirements/issues/${encodeURIComponent(issueId)}/resolve`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(customHeaders ? customHeaders : auth.getAuthHeader()),
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+  return parseBuilderResponse<RequirementIssueReportItem>(
+    res,
+    "Could not update student issue report."
+  );
+}

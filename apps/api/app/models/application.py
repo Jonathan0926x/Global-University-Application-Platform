@@ -117,7 +117,7 @@ class ApplicationRequirementStatus(Base):
     satisfied_by_document_id = Column(UUID(as_uuid=True), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
     satisfied_by_profile_field = Column(String(200), nullable=True)
     auto_matched = Column(Boolean, default=False, nullable=False)
-    verification_status = Column(String(30), nullable=True)
+    verification_status = Column(String(40), nullable=True)
     source_url = Column(Text, nullable=True)
     updated_at = Column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow)
 

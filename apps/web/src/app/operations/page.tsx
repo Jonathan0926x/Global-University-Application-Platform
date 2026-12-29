@@ -440,13 +440,22 @@ export default function OperationsConsolePage() {
         {/* Header */}
         <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-zinc-200 pb-6">
           <div>
-            <Link
-              href="/applications"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
-              {t("ops.back_to_apps", "Back to Applications & Routing")}
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/applications"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+                {t("ops.back_to_apps", "Back to Applications & Routing")}
+              </Link>
+              <Link
+                href="/admin/university-requirements"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-900 hover:bg-indigo-100"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-indigo-700" />
+                <span>{t("m3.admin.title", "University Requirements & Source Verification Console")} →</span>
+              </Link>
+            </div>
             <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
               {t("ops.title", "Verification & Trust Operations Console")}
             </h1>

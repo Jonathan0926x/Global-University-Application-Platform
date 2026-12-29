@@ -4744,4 +4744,378 @@ export const MVP_TRANSLATIONS: Record<string, Record<string, string>> = {
     "fr-FR": "Je confirme avoir soumis cette candidature sur le portail officiel externe de l'université, et je comprends que cet enregistrement verrouille définitivement l'instantané du profil et les réponses de cette candidature (marqué comme soumission externe déclarée par l'étudiant, non vérifiée par l'établissement).",
     "ht-HT": "Mwen konfime mwen te soumèt aplikasyon sa a sou pòtay ofisyèl ekstèn inivèsite a, epi mwen konprann aksyon sa a ap fèmen pèmanan kopi pwofil ak repons aplikasyon sa a (make kòm Soumisyon Ekstèn Etidyan an Deklare, enstitisyon an poko verifye l).",
   },
+
+  // =========================================================================
+  // Milestone 3: University Requirements Intelligence & Application Readiness
+  // =========================================================================
+  "m3.open_requirements_btn": {
+    "en-US": "Requirements & Readiness",
+    "fr-FR": "Exigences et préparation",
+    "ht-HT": "Kondisyon ak Preparasyon",
+  },
+  "m3.page_eyebrow": {
+    "en-US": "University Requirements Intelligence",
+    "fr-FR": "Intelligence des exigences universitaires",
+    "ht-HT": "Entèlijans Kondisyon Inivèsite",
+  },
+  "m3.back_to_applications": {
+    "en-US": "Back to Application Workspaces",
+    "fr-FR": "Retour aux candidatures",
+    "ht-HT": "Retounen nan Aplikasyon yo",
+  },
+  "m3.open_builder_link": {
+    "en-US": "Open Application Builder",
+    "fr-FR": "Ouvrir le générateur de candidature",
+    "ht-HT": "Louvri Espas Aplikasyon an",
+  },
+  "m3.refresh_readiness_btn": {
+    "en-US": "Recalculate Readiness",
+    "fr-FR": "Recalculer la préparation",
+    "ht-HT": "Rekalkile Preparasyon",
+  },
+  "m3.report_issue_btn": {
+    "en-US": "Report Incorrect Requirement",
+    "fr-FR": "Signaler une exigence inexacte",
+    "ht-HT": "Siyale yon Kondisyon ki Pa Egzak",
+  },
+  "m3.meta.program": {
+    "en-US": "Program / Major",
+    "fr-FR": "Programme / Filière",
+    "ht-HT": "Pwogram / Espesyalite",
+  },
+  "m3.meta.pathway": {
+    "en-US": "Applicant Pathway",
+    "fr-FR": "Parcours candidat",
+    "ht-HT": "Pakou Kandida",
+  },
+  "m3.meta.classification": {
+    "en-US": "Classification",
+    "fr-FR": "Classification",
+    "ht-HT": "Klasifikasyon",
+  },
+  "m3.meta.intake": {
+    "en-US": "Intended Intake",
+    "fr-FR": "Rentrée visée",
+    "ht-HT": "Trimès Antre",
+  },
+  "m3.meta.academic_year": {
+    "en-US": "Academic Cycle",
+    "fr-FR": "Cycle académique",
+    "ht-HT": "Sik Akademik",
+  },
+  "m3.meta.last_verified": {
+    "en-US": "Most Recent Official Verification",
+    "fr-FR": "Dernière vérification officielle",
+    "ht-HT": "Dènye Verifikasyon Ofisyèl",
+  },
+  "m3.class.international": {
+    "en-US": "International Applicant",
+    "fr-FR": "Candidat international",
+    "ht-HT": "Kandida Entènasyonal",
+  },
+  "m3.class.domestic": {
+    "en-US": "Domestic Applicant",
+    "fr-FR": "Candidat national",
+    "ht-HT": "Kandida Nasyonal",
+  },
+  "m3.readiness.heading": {
+    "en-US": "Application Readiness Assessment",
+    "fr-FR": "Évaluation de l'état de préparation",
+    "ht-HT": "Evalyasyon Nivo Preparasyon Aplikasyon an",
+  },
+  "m3.readiness.mandatory_counter": {
+    "en-US": "{done} of {total} mandatory verified requirements completed",
+    "fr-FR": "{done} sur {total} exigences obligatoires vérifiées complétées",
+    "ht-HT": "{done} sou {total} kondisyon obligatwa verifye fini",
+  },
+  "m3.readiness.disclaimer_prob": {
+    "en-US": "Readiness measures documented preparation requirements only — it is NEVER an admission probability or guarantee.",
+    "fr-FR": "La préparation mesure uniquement les pièces documentées — il ne s'agit JAMAIS d'une probabilité ou garantie d'admission.",
+    "ht-HT": "Preparasyon mezire sèlman kondisyon dokimante yo — li PA JANM yon pwobabilite oswa garanti admisyon.",
+  },
+  "m3.readiness.disclaimer_submit": {
+    "en-US": "Completing this checklist prepares your workspace inside UniGlobe and does NOT submit an application to the university.",
+    "fr-FR": "Compléter cette liste prépare votre dossier dans UniGlobe mais ne soumet PAS votre candidature à l'université.",
+    "ht-HT": "Fini lis sa a prepare dosye ou sou UniGlobe epi li PA soumèt aplikasyon an bay inivèsite a.",
+  },
+  "m3.readiness.snapshot_locked_notice": {
+    "en-US": "Submitted Application Snapshot Locked — requirements are evaluated against your immutable submitted snapshot and pinned document versions.",
+    "fr-FR": "Instantané de candidature soumise verrouillé — les exigences sont évaluées sur votre instantané immuable et vos versions de documents figées.",
+    "ht-HT": "Kopi Aplikasyon Soumèt la Fèmen — kondisyon yo evalye sou kopi fiks aplikasyon ou te soumèt la ak vèsyon dokiman ki tache yo.",
+  },
+  "m3.status.not_started": {
+    "en-US": "Not started",
+    "fr-FR": "Non commencé",
+    "ht-HT": "Poko kòmanse",
+  },
+  "m3.status.needs_attention": {
+    "en-US": "Needs attention",
+    "fr-FR": "Attention requise",
+    "ht-HT": "Mande atansyon",
+  },
+  "m3.status.in_progress": {
+    "en-US": "In progress",
+    "fr-FR": "En cours",
+    "ht-HT": "An pwogrè",
+  },
+  "m3.status.nearly_ready": {
+    "en-US": "Nearly ready",
+    "fr-FR": "Presque prêt",
+    "ht-HT": "Prèske pare",
+  },
+  "m3.status.ready_for_review": {
+    "en-US": "Ready for review",
+    "fr-FR": "Prêt pour révision",
+    "ht-HT": "Pare pou revizyon",
+  },
+  "m3.status.requirements_unavailable": {
+    "en-US": "Requirements unavailable",
+    "fr-FR": "Exigences non disponibles",
+    "ht-HT": "Kondisyon poko disponib",
+  },
+  "m3.dim.academic_qualifications": {
+    "en-US": "Academic Qualifications",
+    "fr-FR": "Qualifications académiques",
+    "ht-HT": "Kalifikasyon Akademik",
+  },
+  "m3.dim.documents": {
+    "en-US": "Documents",
+    "fr-FR": "Documents",
+    "ht-HT": "Dokiman",
+  },
+  "m3.dim.essays": {
+    "en-US": "Essays",
+    "fr-FR": "Essais et textes",
+    "ht-HT": "Redaksyon ak Esè",
+  },
+  "m3.dim.recommendations": {
+    "en-US": "Recommendations",
+    "fr-FR": "Recommandations",
+    "ht-HT": "Rekòmandasyon",
+  },
+  "m3.dim.examinations": {
+    "en-US": "Examinations & Language",
+    "fr-FR": "Examens et langues",
+    "ht-HT": "Egzamen ak Lang",
+  },
+  "m3.dim.program_prerequisites": {
+    "en-US": "Program Prerequisites",
+    "fr-FR": "Prérequis du programme",
+    "ht-HT": "Pre-reki Pwogram nan",
+  },
+  "m3.qual.heading": {
+    "en-US": "International Qualification & Native Grading Evaluation",
+    "fr-FR": "Qualification internationale et barème d'origine",
+    "ht-HT": "Kalifikasyon Entènasyonal ak Echèl Nòt Orijinal",
+  },
+  "m3.qual.original_grade": {
+    "en-US": "Original Grade Preserved",
+    "fr-FR": "Note d'origine conservée",
+    "ht-HT": "Nòt Orijinal Konsève",
+  },
+  "m3.qual.no_fake_gpa": {
+    "en-US": "No synthetic 4.0 GPA conversion applied",
+    "fr-FR": "Aucune conversion artificielle sur 4.0 appliquée",
+    "ht-HT": "Okenn konvèsyon GPA 4.0 envante pa aplike",
+  },
+  "m3.qual.policy.documented_direct_recognition": {
+    "en-US": "Documented Direct Recognition",
+    "fr-FR": "Reconnaissance directe documentée",
+    "ht-HT": "Rekonesans Dirèk Dokimante",
+  },
+  "m3.qual.policy.manual_institutional_evaluation_required": {
+    "en-US": "Manual Institutional Evaluation Required",
+    "fr-FR": "Évaluation institutionnelle individuelle requise",
+    "ht-HT": "Evalyasyon Endividyèl Inivèsite a Obligatwa",
+  },
+  "m3.qual.policy.credential_equivalency_evidence_missing": {
+    "en-US": "Equivalency Evidence Missing",
+    "fr-FR": "Justificatif d'équivalence manquant",
+    "ht-HT": "Prèv Ekivalans Manke",
+  },
+  "m3.qual.policy.profile_qualification_missing": {
+    "en-US": "Qualification Not Yet Entered",
+    "fr-FR": "Qualification non encore renseignée",
+    "ht-HT": "Kalifikasyon Poko Antre",
+  },
+  "m3.sec.outstanding_mandatory": {
+    "en-US": "Outstanding Mandatory Verified Requirements",
+    "fr-FR": "Exigences obligatoires vérifiées en attente",
+    "ht-HT": "Kondisyon Obligatwa Verifye ki Rete",
+  },
+  "m3.sec.manual_and_deferred": {
+    "en-US": "Manual Review & Deferred Coursework Items",
+    "fr-FR": "Éléments à examen manuel et cours reportés",
+    "ht-HT": "Eleman pou Revizyon Manyèl ak Kou ki Anrejistre pou Pita",
+  },
+  "m3.sec.completed": {
+    "en-US": "Completed Requirements",
+    "fr-FR": "Exigences complétées",
+    "ht-HT": "Kondisyon ki Fini",
+  },
+  "m3.sec.optional_conditional": {
+    "en-US": "Optional & Conditional Requirements (Do Not Reduce Readiness)",
+    "fr-FR": "Exigences facultatives et conditionnelles (ne réduisent pas la préparation)",
+    "ht-HT": "Kondisyon Opsyonèl ak Kondisyonèl (Pa Bese Pousantaj Preparasyon)",
+  },
+  "m3.sec.unknown_unverified": {
+    "en-US": "Unknown & Awaiting-Verification Items",
+    "fr-FR": "Éléments inconnus ou en attente de vérification",
+    "ht-HT": "Kondisyon Enkoni oswa k ap Tann Verifikasyon",
+  },
+  "m3.sec.deadlines_fees": {
+    "en-US": "Official Deadlines & Application Costs",
+    "fr-FR": "Dates limites officielles et frais de candidature",
+    "ht-HT": "Dat Limit Ofisyèl ak Frè Aplikasyon",
+  },
+  "m3.sec.sources": {
+    "en-US": "Official Supporting Sources & Provenance",
+    "fr-FR": "Sources officielles et traçabilité",
+    "ht-HT": "Sous Ofisyèl ak Trasabilite",
+  },
+  "m3.action.document_vault": {
+    "en-US": "Open Document Vault",
+    "fr-FR": "Ouvrir le coffre-fort de documents",
+    "ht-HT": "Louvri Kòf Dokiman an",
+  },
+  "m3.action.recommendations": {
+    "en-US": "Manage Recommendations",
+    "fr-FR": "Gérer les recommandations",
+    "ht-HT": "Jere Rekòmandasyon yo",
+  },
+  "m3.action.application_builder": {
+    "en-US": "Write Essays in Builder",
+    "fr-FR": "Rédiger les essais",
+    "ht-HT": "Ekri Esè nan Espas la",
+  },
+  "m3.action.student_profile_testing": {
+    "en-US": "Update Test Scores on Profile",
+    "fr-FR": "Mettre à jour les résultats de tests",
+    "ht-HT": "Mete Nòt Egzamen sou Pwofil",
+  },
+  "m3.action.academic_history": {
+    "en-US": "Update Academic History & Coursework",
+    "fr-FR": "Mettre à jour le parcours et les cours",
+    "ht-HT": "Mete Istwa Akademik ak Kou yo Ajou",
+  },
+  "m3.action.deadlines_and_fees": {
+    "en-US": "View Deadlines & Fees",
+    "fr-FR": "Voir dates limites et frais",
+    "ht-HT": "Wè Dat Limit ak Frè",
+  },
+  "m3.verif.verified_official": {
+    "en-US": "Verified Official Source",
+    "fr-FR": "Source officielle vérifiée",
+    "ht-HT": "Sous Ofisyèl Verifye",
+  },
+  "m3.verif.official_source_unreviewed": {
+    "en-US": "Official Source (Unreviewed)",
+    "fr-FR": "Source officielle (non révisée)",
+    "ht-HT": "Sous Ofisyèl (Poko Revize)",
+  },
+  "m3.verif.secondary_source": {
+    "en-US": "Secondary Source",
+    "fr-FR": "Source secondaire",
+    "ht-HT": "Sous Segondè",
+  },
+  "m3.verif.unverified": {
+    "en-US": "Unverified",
+    "fr-FR": "Non vérifié",
+    "ht-HT": "Poko Verifye",
+  },
+  "m3.verif.conflicting_information": {
+    "en-US": "Conflicting Information",
+    "fr-FR": "Informations contradictoires",
+    "ht-HT": "Enfòmasyon ki an Kontradiksyon",
+  },
+  "m3.verif.expired": {
+    "en-US": "Expired",
+    "fr-FR": "Expiré",
+    "ht-HT": "Ekspire",
+  },
+  "m3.verif.rejected": {
+    "en-US": "Rejected",
+    "fr-FR": "Rejeté",
+    "ht-HT": "Rejte",
+  },
+  "m3.issue.modal_title": {
+    "en-US": "Report Inaccurate or Outdated University Requirement",
+    "fr-FR": "Signaler une exigence universitaire inexacte ou obsolète",
+    "ht-HT": "Siyale yon Kondisyon Inivèsite ki Pa Egzak oswa ki Ansyen",
+  },
+  "m3.issue.type_label": {
+    "en-US": "Issue Category",
+    "fr-FR": "Catégorie du signalement",
+    "ht-HT": "Kategori Pwoblèm nan",
+  },
+  "m3.issue.desc_label": {
+    "en-US": "What appears inaccurate or outdated?",
+    "fr-FR": "Qu'est-ce qui semble inexact ou obsolète ?",
+    "ht-HT": "Kisa ki parèt pa egzak oswa ki chanje?",
+  },
+  "m3.issue.url_label": {
+    "en-US": "Official University URL (optional, HTTPS)",
+    "fr-FR": "URL officielle de l'université (facultatif, HTTPS)",
+    "ht-HT": "Lyen Ofisyèl Inivèsite a (opsyonèl, HTTPS)",
+  },
+  "m3.issue.submit_btn": {
+    "en-US": "Submit Report for Admin Review",
+    "fr-FR": "Envoyer le signalement pour vérification",
+    "ht-HT": "Voye Siyalman an pou Revizyon Admin",
+  },
+  "m3.issue.submitted_ok": {
+    "en-US": "Thank you — your report has been queued for administrative source verification.",
+    "fr-FR": "Merci — votre signalement a été transmis pour vérification administrative des sources.",
+    "ht-HT": "Mèsi — siyalman ou an anrejistre pou ekip administrasyon an verifye sous ofisyèl la.",
+  },
+  "m3.admin.title": {
+    "en-US": "University Requirements & Source Verification Console",
+    "fr-FR": "Console d'administration des exigences universitaires et des sources",
+    "ht-HT": "Konsòl Administrasyon Kondisyon Inivèsite ak Verifikasyon Sous",
+  },
+  "m3.admin.subtitle": {
+    "en-US": "Independent tracking of total catalog institutions, researched requirements, and officially verified admissions rules.",
+    "fr-FR": "Suivi indépendant du catalogue total, des établissements recherchés et des exigences officiellement vérifiées.",
+    "ht-HT": "Swivi separe ant total enstitisyon nan katalòg la, sa ki gen rechèch, ak sa ki verifye ofisyèlman.",
+  },
+  "m3.admin.kpi_total_catalog": {
+    "en-US": "Total Catalog Institutions",
+    "fr-FR": "Total établissements catalogue",
+    "ht-HT": "Total Enstitisyon nan Katalòg",
+  },
+  "m3.admin.kpi_researched": {
+    "en-US": "Researched Institutions",
+    "fr-FR": "Établissements recherchés",
+    "ht-HT": "Enstitisyon ak Rechèch",
+  },
+  "m3.admin.kpi_verified": {
+    "en-US": "Officially Verified Institutions",
+    "fr-FR": "Établissements officiellement vérifiés",
+    "ht-HT": "Enstitisyon Verifye Ofisyèlman",
+  },
+  "m3.admin.kpi_awaiting": {
+    "en-US": "Awaiting Review",
+    "fr-FR": "En attente de révision",
+    "ht-HT": "Ap Tann Revizyon",
+  },
+  "m3.admin.kpi_expired_conflict": {
+    "en-US": "Expired / Conflicting",
+    "fr-FR": "Expirés / Contradictoires",
+    "ht-HT": "Ekspire / Kontradiktwa",
+  },
+  "m3.admin.kpi_missing_evidence": {
+    "en-US": "Missing Evidence Summary",
+    "fr-FR": "Résumé de preuve manquant",
+    "ht-HT": "Rezime Prèv Manke",
+  },
+  "m3.admin.forbidden_title": {
+    "en-US": "Administrative Privileges Required (HTTP 403 Forbidden)",
+    "fr-FR": "Privilèges administratifs requis (HTTP 403 Accès refusé)",
+    "ht-HT": "Privilèj Administratè Obligatwa (HTTP 403 Aksè Refize)",
+  },
+  "m3.admin.forbidden_body": {
+    "en-US": "Students are strictly prohibited from creating, modifying, or approving official university admission requirements.",
+    "fr-FR": "Les comptes étudiants ne sont pas autorisés à créer, modifier ou approuver des exigences officielles d'admission.",
+    "ht-HT": "Kont etidyan pa gen okenn pèmisyon pou kreye, modifye, oswa apwouve kondisyon ofisyèl admisyon inivèsite yo.",
+  },
 };

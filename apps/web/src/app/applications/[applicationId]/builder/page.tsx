@@ -932,6 +932,14 @@ export default function NativeApplicationBuilderPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href={`/applications/${state.application.id}/requirements`}
+              data-testid="builder-open-requirements-link"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-950 shadow-2xs hover:bg-emerald-100"
+            >
+              <ClipboardCheck className="h-4 w-4 text-emerald-700" />
+              <span>{t("m3.open_requirements_btn", "Requirements & Readiness")}</span>
+            </Link>
             {!isLockedSubmitted && (
               <button
                 type="button"
